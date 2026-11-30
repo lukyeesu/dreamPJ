@@ -169,7 +169,7 @@ export const DEFAULT_PERMISSION_MATRIX = {
   admin: {
     label: 'แอดมิน (Admin)',
     code: '11',
-    allowed_pages: ['Calendar', 'Plans', 'Finance', 'Quotations', 'Inventory', 'Locations', 'Artists', 'Customers', 'Staff', 'Analytics', 'Settings'],
+    allowed_pages: ['Calendar', 'Plans', 'Checklists', 'Finance', 'Quotations', 'Inventory', 'Locations', 'Artists', 'Customers', 'Staff', 'Analytics', 'Settings'],
     can_edit_pricing: true,
     can_delete_project: true,
     can_borrow_tools: true,
@@ -178,7 +178,7 @@ export const DEFAULT_PERMISSION_MATRIX = {
   technician: {
     label: 'ช่างจัดดอกไม้ (Technician)',
     code: '21',
-    allowed_pages: ['Calendar', 'Plans', 'Inventory', 'Locations', 'Artists'],
+    allowed_pages: ['Calendar', 'Plans', 'Checklists', 'Inventory', 'Locations', 'Artists'],
     can_edit_pricing: false,
     can_delete_project: false,
     can_borrow_tools: true,
@@ -187,7 +187,7 @@ export const DEFAULT_PERMISSION_MATRIX = {
   driver: {
     label: 'พนักงานจัดส่ง (Driver)',
     code: '31',
-    allowed_pages: ['Calendar', 'Plans', 'Locations'],
+    allowed_pages: ['Calendar', 'Plans', 'Checklists', 'Locations'],
     can_edit_pricing: false,
     can_delete_project: false,
     can_borrow_tools: false,
@@ -207,6 +207,7 @@ export const DEFAULT_PERMISSION_MATRIX = {
 export const SYSTEM_MODULES = [
   { id: 'Calendar', label: 'ปฏิทิน & คิวงาน (Calendar)', tag: 'calendar', desc: 'ตารางคิวงานจัดดอกไม้ ส่งมอบ นัดหมาย' },
   { id: 'Plans', label: 'แผนงาน & โปรเจกต์ (Plans)', tag: 'plans', desc: 'การจัดการโปรเจกต์ สเปกจัดฉาก ช่างหน้างาน' },
+  { id: 'Checklists', label: 'เช็กลิสต์เตรียมงาน (Checklists)', tag: 'checklists', desc: 'รายการเตรียมชิ้นงาน แยกพับธนบัตร และสแกนยืมเครื่องมือไปหน้างาน' },
   { id: 'Finance', label: 'การเงิน & รายรับ-รายจ่าย (Finance)', tag: 'finance', desc: 'ยอดจ้าง เงินศิลปิน รายจ่ายจริง กำไรสุทธิ สลิป' },
   { id: 'Quotations', label: 'คำนวณราคา (Pricing)', tag: 'quotations', desc: 'คำนวณต้นทุนฉาก/ดอกไม้ ประเมินราคาและออกใบเสนอราคา PDF' },
   { id: 'Inventory', label: 'คลังพัสดุ & ยืม-คืน (Inventory)', tag: 'inventory', desc: 'สต็อกพัสดุ โฟม/ขาตั้ง และประวัติยืม-คืนอุปกรณ์' },
@@ -235,6 +236,7 @@ const SETTINGS_CATEGORIES = [
 
 const DRIVE_FOLDER_TYPES = [
   { value: 'reference', label: 'รูปภาพอ้างอิง / รูปงาน' },
+  { value: 'checklists', label: 'รูปเช็กลิสต์เตรียมงาน (แยกจากโปรเจกต์)' },
   { value: 'slips', label: 'สลิปโอนเงินลูกค้า' },
   { value: 'inventory', label: 'รูปสินค้าในคลัง' },
   { value: 'profiles', label: 'รูปโปรไฟล์พนักงาน' },

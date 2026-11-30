@@ -16,6 +16,7 @@ import {
   TrendingUp,
   TrendingDown,
   Clipboard,
+  ClipboardCheck,
   CheckCircle,
   Clock,
   AlertCircle,
@@ -114,6 +115,7 @@ import Finance from './Finance';
 import Calendar from './Calendar';
 import Analytics from './Analytics';
 import Plans from './Plans';
+import Checklists from './Checklists';
 import Settings from './Settings';
 import Locations from './Locations';
 import Artists from './Artists';
@@ -217,6 +219,7 @@ import { supabase, getActiveClient } from './services/supabaseClient';
 const navItems = [
   { name: 'Calendar', icon: CalendarIcon, label: 'ปฏิทินงาน', shortLabel: 'ปฏิทิน' },
   { name: 'Plans', icon: List, label: 'แผนงาน', shortLabel: 'แผนงาน' },
+  { name: 'Checklists', icon: ClipboardCheck, label: 'เช็กลิสต์เตรียมงาน', shortLabel: 'เช็กลิสต์' },
   { name: 'Finance', icon: Wallet, label: 'การเงิน', shortLabel: 'การเงิน' },
   { name: 'Quotations', icon: Calculator, label: 'คำนวณราคา', shortLabel: 'คำนวณราคา' },
   { name: 'Inventory', icon: Package, label: 'คลังพัสดุ', shortLabel: 'คลังพัสดุ' },
@@ -232,6 +235,7 @@ const navItems = [
 const TAB_ROUTES = {
   Calendar: 'calendar',
   Plans: 'plans',
+  Checklists: 'checklists',
   Finance: 'finance',
   Quotations: 'quotations',
   Inventory: 'inventory',
@@ -248,6 +252,9 @@ const ROUTE_TO_TAB = {
   calendar: 'Calendar',
   plansview: 'Plans',
   plans: 'Plans',
+  checklistsview: 'Checklists',
+  checklists: 'Checklists',
+  checklist: 'Checklists',
   financeview: 'Finance',
   finance: 'Finance',
   quotationsview: 'Quotations',
@@ -646,7 +653,7 @@ const App = () => {
     if (found) return found.folderId.trim();
     if (type === 'reference') return driveFolderId;
     if (type === 'assets') return assetsDriveFolderId;
-    if (type === 'profiles' || type === 'artists' || type === 'inventory') {
+    if (type === 'profiles' || type === 'artists' || type === 'inventory' || type === 'checklists') {
       const assetsFolder = driveFolders.find(f => f.type === 'assets' && f.folderId && f.folderId.trim() !== '');
       return assetsFolder ? assetsFolder.folderId.trim() : (assetsDriveFolderId || '');
     }
@@ -1477,7 +1484,10 @@ const App = () => {
     currentH: 0
   });
 
-  const EXPAND_TARGET_H = 156; // Height of secondary 4-column 2-row icon grid in px
+  const mobileDrawerRowCount = Math.max(1, Math.ceil(Math.max(0, allowedNavItems.length - 3) / 4));
+  const EXPAND_TARGET_H = mobileDrawerRowCount <= 2 ? 156 : mobileDrawerRowCount * 76 + 12;
+  const expandTargetHRef = useRef(EXPAND_TARGET_H);
+  expandTargetHRef.current = EXPAND_TARGET_H;
 
   // Sync visual position of the SINGLE nav box and backdrop with state changes
   useEffect(() => {
@@ -1513,7 +1523,7 @@ const App = () => {
         }, 280);
       }
     }
-  }, [isMobileNavExpanded]);
+  }, [isMobileNavExpanded, EXPAND_TARGET_H]);
 
   const wasDraggingNavRef = useRef(false);
 
@@ -1541,6 +1551,7 @@ const App = () => {
 
       const diffY = curY - startY;
       const diffX = curX - startX;
+      const targetH = expandTargetHRef.current;
 
       if (hasTriggeredDrag) {
         if (navDragStateRef.current.isDragging) {
@@ -1548,14 +1559,14 @@ const App = () => {
           if (isMobileNavExpanded) {
             // Dragging down from expanded (diffY > 0 collapses)
             const pulledDown = diffY;
-            nextH = Math.max(0, Math.min(EXPAND_TARGET_H, EXPAND_TARGET_H - pulledDown));
+            nextH = Math.max(0, Math.min(targetH, targetH - pulledDown));
           } else {
             // Dragging up from collapsed (diffY < 0 expands)
             const pulledUp = -diffY;
-            if (pulledUp <= EXPAND_TARGET_H) {
+            if (pulledUp <= targetH) {
               nextH = Math.max(0, pulledUp);
             } else {
-              nextH = EXPAND_TARGET_H + (pulledUp - EXPAND_TARGET_H) * 0.25;
+              nextH = targetH + (pulledUp - targetH) * 0.25;
             }
           }
           navDragStateRef.current.currentH = nextH;
@@ -1563,19 +1574,20 @@ const App = () => {
           if (!rafIdRef.current) {
             rafIdRef.current = requestAnimationFrame(() => {
               rafIdRef.current = null;
+              const rafTargetH = expandTargetHRef.current;
               if (expandSectionRef.current && navDragStateRef.current.isDragging) {
                 expandSectionRef.current.style.height = `${navDragStateRef.current.currentH}px`;
-                const progress = Math.min(1, navDragStateRef.current.currentH / EXPAND_TARGET_H);
+                const progress = Math.min(1, navDragStateRef.current.currentH / rafTargetH);
                 expandSectionRef.current.style.opacity = progress.toFixed(3);
               }
               if (backdropRef.current && navDragStateRef.current.isDragging) {
-                const progress = Math.min(1, navDragStateRef.current.currentH / EXPAND_TARGET_H);
+                const progress = Math.min(1, navDragStateRef.current.currentH / rafTargetH);
                 backdropRef.current.style.opacity = progress.toFixed(3);
                 backdropRef.current.style.visibility = progress > 0.05 ? 'visible' : 'hidden';
               }
               if (handlePillRef.current && navDragStateRef.current.isDragging) {
                 // Squeeze animation: narrow and slightly taller like squeezed rubber pill, darker slate color without colored tint
-                const progress = Math.min(1, Math.max(0, navDragStateRef.current.currentH / EXPAND_TARGET_H));
+                const progress = Math.min(1, Math.max(0, navDragStateRef.current.currentH / rafTargetH));
                 const scaleX = (0.75 - progress * 0.1).toFixed(2);
                 const scaleY = (1.3 + progress * 0.15).toFixed(2);
                 handlePillRef.current.style.transform = `scale(${scaleX}, ${scaleY})`;
@@ -1610,7 +1622,7 @@ const App = () => {
           startY: startY,
           startTime: startTime,
           isDragging: true,
-          currentH: isMobileNavExpanded ? EXPAND_TARGET_H : 0
+          currentH: isMobileNavExpanded ? targetH : 0
         };
 
         if (expandEl) {
@@ -1681,7 +1693,7 @@ const App = () => {
 
       if (shouldExpand) {
         if (expandEl) {
-          expandEl.style.height = `${EXPAND_TARGET_H}px`;
+          expandEl.style.height = `${expandTargetHRef.current}px`;
           expandEl.style.opacity = '1';
           expandEl.style.pointerEvents = 'auto';
         }
@@ -5759,6 +5771,22 @@ const App = () => {
           </PersistentPage>
         )}
 
+        {/* --- Tab: Checklists --- */}
+        {visitedTabs.has('Checklists') && (
+          <PersistentPage active={activeTab === 'Checklists'} className="block">
+            <Checklists
+              activities={allActivities}
+              allProjects={allActivities}
+              userProfile={userProfile}
+              checklistDriveFolderId={getFolderIdByType('checklists')}
+              driveUploadUrl={GOOGLE_SCRIPT_URL}
+              isActive={activeTab === 'Checklists'}
+              showToast={showToast}
+              shopInfo={shopInfo}
+            />
+          </PersistentPage>
+        )}
+
         {/* --- Tab 5: Finance --- */}
         {visitedTabs.has('Finance') && (
           <PersistentPage active={activeTab === 'Finance'} className="block min-h-full pb-24 md:pb-6">
@@ -6310,6 +6338,10 @@ const App = () => {
 
           const singlePageCreateMap = {
             Plans: { label: 'เพิ่มแผนงาน', onClick: () => openModal() },
+            Checklists: {
+              label: 'เพิ่มลิสรายการ',
+              onClick: () => window.dispatchEvent(new CustomEvent('trigger-create-checklist'))
+            },
             Calendar: { label: 'เพิ่มงาน', onClick: () => openModal() },
             Locations: {
               label: 'เพิ่มสถานที่',
@@ -6725,6 +6757,7 @@ const App = () => {
               const shortLabelMap = {
                 Calendar: 'ปฏิทิน',
                 Plans: 'แผนงาน',
+                Checklists: 'เช็กลิสต์',
                 Finance: 'การเงิน',
                 Quotations: 'คำนวณราคา',
                 Inventory: 'คลังพัสดุ',

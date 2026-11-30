@@ -86,7 +86,7 @@ export const DEFAULT_PERMISSION_MATRIX = {
   admin: {
     label: 'แอดมิน (Admin)',
     code: '11',
-    allowed_pages: ['Calendar', 'Plans', 'Finance', 'Quotations', 'Inventory', 'Locations', 'Artists', 'Customers', 'Staff', 'Analytics', 'Settings'],
+    allowed_pages: ['Calendar', 'Plans', 'Checklists', 'Finance', 'Quotations', 'Inventory', 'Locations', 'Artists', 'Customers', 'Staff', 'Analytics', 'Settings'],
     can_edit_pricing: true,
     can_delete_project: true,
     can_borrow_tools: true,
@@ -95,7 +95,7 @@ export const DEFAULT_PERMISSION_MATRIX = {
   technician: {
     label: 'ช่างจัดดอกไม้ (Technician)',
     code: '21',
-    allowed_pages: ['Calendar', 'Plans', 'Inventory', 'Locations', 'Artists'],
+    allowed_pages: ['Calendar', 'Plans', 'Checklists', 'Inventory', 'Locations', 'Artists'],
     can_edit_pricing: false,
     can_delete_project: false,
     can_borrow_tools: true,
@@ -104,7 +104,7 @@ export const DEFAULT_PERMISSION_MATRIX = {
   driver: {
     label: 'พนักงานจัดส่ง (Driver)',
     code: '31',
-    allowed_pages: ['Calendar', 'Plans', 'Locations'],
+    allowed_pages: ['Calendar', 'Plans', 'Checklists', 'Locations'],
     can_edit_pricing: false,
     can_delete_project: false,
     can_borrow_tools: false,

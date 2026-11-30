@@ -1,0 +1,44 @@
+name: Supabase Keep-Alive Ping
+
+on:
+  schedule:
+    # Runs every 5 days at 02:00 UTC (09:00 Asia/Bangkok) to prevent Supabase 7-day inactivity pause
+    # Max gap across month boundaries is always <= 5 days (e.g. 26th -> 1st = 3-5 days)
+    - cron: '0 2 */5 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ping Supabase Postgres (shop_settings)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::Missing SUPABASE_URL or SUPABASE_ANON_KEY in GitHub Repository Secrets."
+            exit 1
+          fi
+
+          BASE_URL="${SUPABASE_URL%/}"
+          HTTP_STATUS=$(curl -sS -o /tmp/supabase_ping.out -w "%{http_code}" \
+            --max-time 20 \
+            -H "apikey: ${SUPABASE_ANON_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
+            -H "Accept: application/json" \
+            "${BASE_URL}/rest/v1/shop_settings?select=id&limit=1")
+
+          echo "Supabase keep-alive HTTP status: ${HTTP_STATUS}"
+
+          if [ "$HTTP_STATUS" -lt 200 ] || [ "$HTTP_STATUS" -ge 300 ]; then
+            echo "::error::Supabase keep-alive failed with HTTP ${HTTP_STATUS}"
+            cat /tmp/supabase_ping.out
+            exit 1
+          fi
+
+          echo "Supabase project is awake and responding normally."

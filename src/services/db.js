@@ -43,6 +43,11 @@ db.version(6).stores({
   inventory_field_rounds: 'id, round_code, status'
 });
 
+db.version(7).stores({
+  checklist_documents: 'id, doc_number, project_id, version, updated_at, readiness_status',
+  project_checklist_items: 'id, document_id, project_id, parent_id, [document_id+section], status, sort_order, denomination, unit_code, updated_at'
+});
+
 // ป้องกัน Safari / มือถือ ลบแคชทิ้งด้วย Storage Persistence
 if (typeof window !== 'undefined' && navigator.storage && navigator.storage.persist) {
   navigator.storage.persist().then(persistent => {

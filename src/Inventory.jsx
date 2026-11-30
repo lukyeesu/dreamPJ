@@ -384,7 +384,24 @@ export default function Inventory({
     setIsMobileCartOpen(false);
   }, []);
 
-  // Handle barcode / QR scan result (Smart Auto-Detect in Game Mode: Available -> Bag, Borrowed -> Instant Return!)
+  const emitChecklistToolReturned = useCallback((unitMatch) => {
+    if (typeof BroadcastChannel === 'undefined' || !unitMatch?.unit_code) return;
+    try {
+      const bc = new BroadcastChannel('flower2u_global_sync');
+      bc.postMessage({
+        type: 'CHECKLIST_UPDATED',
+        projectId: unitMatch.project_id || null,
+        unitCode: unitMatch.unit_code
+      });
+      setTimeout(() => {
+        try { bc.close(); } catch { /* noop */ }
+      }, 250);
+    } catch {
+      // Ignore BroadcastChannel errors in restricted environments
+    }
+  }, []);
+
+  // Handle barcode / QR scan result (Smart Auto-Detect: Available -> Bag/Cart, Borrowed -> Instant 1-Step Return!)
   const handleScanCode = useCallback(async (scannedCode) => {
     const code = String(scannedCode || '').trim();
     if (!code) return;
@@ -406,6 +423,7 @@ export default function Inventory({
           // Instant 1-Step Return!
           try {
             await returnTools({ returns: [{ unit_code: unitMatch.unit_code, condition: 'good' }] });
+            emitChecklistToolReturned(unitMatch);
             setIsScannerOpen(false);
             showToast(`คืนสำเร็จ! รับ "${itemMatch?.name || 'อุปกรณ์'} (${unitMatch.unit_code})" กลับเข้าคลังแล้ว`);
             await refreshSummary();
@@ -476,6 +494,23 @@ export default function Inventory({
 
     const itemMatch = items.find(it => String(it.id) === String(unitMatch.item_id)) || (unitMatch.item ? {...unitMatch.item, item_type: 'asset'} : null);
     if (unitMatch) setAssetUnits(prev => [...new Map([...prev, unitMatch].map(unit => [unit.unit_code, unit])).values()]);
+
+    const isBorrowed = String(unitMatch.status || '').toUpperCase() === 'BORROWED' || Boolean(unitMatch.borrowed_by) || Boolean(unitMatch.active_recipient);
+    if (isBorrowed) {
+      // Instant 1-Step Return when scanning an already-borrowed tool at the Warehouse
+      try {
+        await returnTools({ returns: [{ unit_code: unitMatch.unit_code, condition: 'good' }] });
+        emitChecklistToolReturned(unitMatch);
+        setIsScannerOpen(false);
+        showToast(`คืนสำเร็จ! รับ "${itemMatch?.name || unitMatch.item?.name || unitMatch.unit_code}" กลับเข้าคลังแล้ว`);
+        await refreshSummary();
+        await refreshOperations();
+      } catch (err) {
+        showToast(err.message || `รับคืน ${unitMatch.unit_code} ไม่สำเร็จ`, 'error');
+      }
+      return;
+    }
+
     if (!itemMatch) {
       showToast(`รหัส "${code}" ไม่มีรายการพัสดุที่สอดคล้องในฐานข้อมูล`, 'error');
       return;
@@ -490,7 +525,7 @@ export default function Inventory({
 
     const isUnitAvailable = String(unitMatch.status || '').toUpperCase() === 'AVAILABLE' && !unitMatch.borrowed_by;
     if (!isUnitAvailable) {
-      showToast(`เครื่องมือรหัส "${unitMatch.unit_code}" ถูกยืมอยู่แล้ว (ผู้ถือครอง: ${unitMatch.borrowed_by || 'ไม่ระบุ'})`, 'error');
+      showToast(`เครื่องมือรหัส "${unitMatch.unit_code}" ไม่พร้อมให้เบิกใช้งานในขณะนี้ (สถานะ: ${unitMatch.status || 'ไม่ระบุ'})`, 'error');
       return;
     }
 
@@ -527,7 +562,7 @@ export default function Inventory({
     });
 
     showToast(`เพิ่ม "${itemMatch.name} (${unitMatch.unit_code})" ลงในตะกร้าแล้ว`);
-  }, [assetUnits, items, setAssetUnits, viewExperience, scannerIntent, cartItems, showToast, refreshSummary, refreshOperations]);
+  }, [assetUnits, items, setAssetUnits, viewExperience, scannerIntent, cartItems, showToast, refreshSummary, refreshOperations, emitChecklistToolReturned]);
 
   // Submit Issue Cart transaction (Atomic mixed cart via createIssue with stable idempotency key)
   const handleSubmitIssueCart = async (payload, onSuccess) => {
