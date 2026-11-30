@@ -1584,6 +1584,52 @@ export default function ProjectChecklistModal({
     setPendingFocusId(newId);
   };
 
+  // Inline toggle parent card between normal Workpiece <-> Banknote (cascades to children)
+  const handleToggleItemKind = (targetItem) => {
+    const currentlyBanknote = isBanknoteItem(targetItem);
+    const nextDenom = currentlyBanknote ? null : 100;
+    const nextQty = currentlyBanknote
+      ? Math.max(1, Number(targetItem.required_qty ?? targetItem.quantity) || 1)
+      : Math.max(1, Number(targetItem.required_qty ?? targetItem.quantity) === 1 ? 10 : Number(targetItem.required_qty ?? targetItem.quantity) || 10);
+
+    setDraftItems((prev) =>
+      prev.map((it) => {
+        if (it.id === targetItem.id) {
+          return {
+            ...it,
+            item_kind: currentlyBanknote ? 'task' : 'banknote',
+            denomination: nextDenom,
+            description: currentlyBanknote ? '' : `ธนบัตร ${nextDenom} บาท`,
+            quantity: nextQty,
+            required_qty: nextQty,
+            unit: currentlyBanknote ? 'ชิ้น' : 'ใบ',
+            metadata: {
+              ...(it.metadata || {}),
+              item_kind: currentlyBanknote ? 'task' : 'banknote',
+              denomination: nextDenom,
+              source_type: currentlyBanknote ? 'manual' : 'manual_banknote'
+            }
+          };
+        }
+        if (it.parent_id === targetItem.id) {
+          return {
+            ...it,
+            item_kind: currentlyBanknote ? 'subtask' : 'banknote',
+            denomination: nextDenom,
+            unit: currentlyBanknote ? 'ชิ้น' : 'ใบ',
+            metadata: {
+              ...(it.metadata || {}),
+              item_kind: currentlyBanknote ? 'subtask' : 'banknote',
+              denomination: nextDenom
+            }
+          };
+        }
+        return it;
+      })
+    );
+    setPendingFocusId(targetItem.id);
+  };
+
   // Inline change denomination on any Banknote card (cascades denomination to sub-items)
   const handleChangeBanknoteDenomination = (itemId, nextDenomRaw) => {
     const nextDenom = Number(nextDenomRaw) || 100;
@@ -2865,16 +2911,39 @@ export default function ProjectChecklistModal({
                               </div>
                             )}
 
-                            {/* Edit Mode Row Action: Show + แยกรายการย่อย here only when no sub-items yet (delete via swipe left) */}
-                            {isEditing && subItems.length === 0 && (
-                              <div className="flex items-center gap-2 pt-1">
+                            {/* Edit Mode Row Actions: + แยกรายการย่อย (when no subs yet) + inline Workpiece <-> Banknote switch */}
+                            {isEditing && (
+                              <div className="flex flex-wrap items-center gap-2 pt-1">
+                                {subItems.length === 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleInstantAddSubItem(item)}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-violet-50 hover:text-violet-700 text-slate-600 text-[11px] font-bold transition-colors cursor-pointer"
+                                  >
+                                    <Plus className="w-3 h-3" />
+                                    <span>แยกรายการย่อย</span>
+                                  </button>
+                                )}
                                 <button
                                   type="button"
-                                  onClick={() => handleInstantAddSubItem(item)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-violet-50 hover:text-violet-700 text-slate-600 text-[11px] font-bold transition-colors cursor-pointer"
+                                  onClick={() => handleToggleItemKind(item)}
+                                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                                    isBanknote
+                                      ? 'bg-slate-100 hover:bg-violet-50 hover:text-violet-700 text-slate-600'
+                                      : 'bg-emerald-50/80 hover:bg-emerald-100 text-emerald-700'
+                                  }`}
                                 >
-                                  <Plus className="w-3 h-3" />
-                                  <span>แยกรายการย่อย</span>
+                                  {isBanknote ? (
+                                    <>
+                                      <Package className="w-3 h-3" />
+                                      <span>เปลี่ยนเป็นชิ้นงาน</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Banknote className="w-3 h-3" />
+                                      <span>เปลี่ยนเป็นธนบัตร</span>
+                                    </>
+                                  )}
                                 </button>
                               </div>
                             )}
@@ -3065,107 +3134,37 @@ export default function ProjectChecklistModal({
                 </div>
               )}
 
-              {/* ==================== SINGLE "+ เพิ่มรายการ" BUTTON & QUICK CHOICE MENU (EDIT MODE ONLY) ==================== */}
+              {/* ==================== INSTANT 1-CLICK "+ เพิ่มรายการ" BUTTON (EDIT MODE ONLY) ==================== */}
               {isEditing && (
                 <div className="pt-1 space-y-2.5" ref={addMenuRef}>
                   <button
                     type="button"
-                    onClick={() => {
-                      if (projectImportTab !== null) {
-                        setProjectImportTab(null);
-                      }
-                      setIsAddMenuOpen((v) => !v);
-                    }}
-                    className={`w-full py-3 px-4 rounded-2xl border-2 border-dashed text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer bg-white ${
-                      isAddMenuOpen
-                        ? 'border-violet-400 bg-violet-50/40 text-violet-700'
-                        : 'border-slate-300 hover:border-violet-400 hover:bg-violet-50/40 text-slate-700 hover:text-violet-700'
-                    }`}
+                    onClick={handleInstantAddWorkItem}
+                    className="w-full py-3 px-4 rounded-2xl border-2 border-dashed border-slate-300 hover:border-violet-400 hover:bg-violet-50/40 text-slate-700 hover:text-violet-700 text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer bg-white"
                   >
-                    <Plus
-                      className={`w-4 h-4 shrink-0 transition-transform duration-150 ${
-                        isAddMenuOpen ? 'rotate-45' : ''
-                      }`}
-                    />
+                    <Plus className="w-4 h-4 shrink-0" />
                     <span>เพิ่มรายการ</span>
                   </button>
 
-                  {isAddMenuOpen && (
-                    <div className="rounded-2xl bg-white border border-slate-200 shadow-sm divide-y divide-slate-100 overflow-hidden animate-in fade-in duration-150">
+                  {draftProjectId && (
+                    <div className="flex justify-center">
                       <button
                         type="button"
-                        onClick={handleInstantAddWorkItem}
-                        className="w-full px-4 py-3 text-left flex items-center gap-3 hover:bg-violet-50/50 transition-colors cursor-pointer"
+                        onClick={() => {
+                          setSelectedImportRefs([]);
+                          setProjectImportTab((prev) =>
+                            prev !== null
+                              ? null
+                              : importableWorkItems.length === 0 && projectSupportBanknotes.length > 0
+                                ? 'banknotes'
+                                : 'items'
+                          );
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-violet-700 hover:bg-violet-50 transition-colors cursor-pointer"
                       >
-                        <div className="w-9 h-9 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center shrink-0">
-                          <Plus className="w-4 h-4" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-bold text-slate-800">เพิ่มรายการชิ้นงานใหม่</p>
-                          <p className="text-xs text-slate-400">เพิ่มแถวพิมพ์ชื่อชิ้นงาน จำนวน และแนบรูปได้ทันที</p>
-                        </div>
+                        <FolderKanban className="w-3.5 h-3.5 shrink-0" />
+                        <span>ดึงชิ้นงาน / ธนบัตรจากโปรเจกต์ {draftProjectId}</span>
                       </button>
-
-                      <button
-                        type="button"
-                        onClick={handleInstantAddBanknote}
-                        className="w-full px-4 py-3 text-left flex items-center gap-3 hover:bg-emerald-50/50 transition-colors cursor-pointer"
-                      >
-                        <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-                          <Banknote className="w-4 h-4" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-bold text-slate-800">เพิ่มรายการธนบัตร</p>
-                          <p className="text-xs text-slate-400">เลือกชนิดแบงค์ (1000/500/100/50/20) และจำนวนใบ</p>
-                        </div>
-                      </button>
-
-                      {draftProjectId && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setIsAddMenuOpen(false);
-                            setSelectedImportRefs([]);
-                            setProjectImportTab('items');
-                          }}
-                          className="w-full px-4 py-3 text-left flex items-center gap-3 hover:bg-violet-50/50 transition-colors cursor-pointer"
-                        >
-                          <div className="w-9 h-9 rounded-xl bg-slate-100 text-violet-600 flex items-center justify-center shrink-0">
-                            <FolderKanban className="w-4 h-4" />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-sm font-bold text-slate-800">
-                              ดึงชิ้นงานจากโปรเจกต์ {draftProjectId}
-                            </p>
-                            <p className="text-xs text-slate-400">
-                              มี {importableWorkItems.length} รายการบนโปรเจกต์
-                            </p>
-                          </div>
-                        </button>
-                      )}
-
-                      {draftProjectId && projectSupportBanknotes.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setIsAddMenuOpen(false);
-                            setProjectImportTab('banknotes');
-                          }}
-                          className="w-full px-4 py-3 text-left flex items-center gap-3 hover:bg-emerald-50/50 transition-colors cursor-pointer"
-                        >
-                          <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
-                            <Sparkles className="w-4 h-4" />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-sm font-bold text-slate-800">
-                              ดึงธนบัตรซัพพอร์ตจากโปรเจกต์ {draftProjectId}
-                            </p>
-                            <p className="text-xs text-slate-400">
-                              มี {projectSupportBanknotes.length} ชนิด (อัปเดตจำนวนอัตโนมัติเมื่อโอนเพิ่ม)
-                            </p>
-                          </div>
-                        </button>
-                      )}
                     </div>
                   )}
 
