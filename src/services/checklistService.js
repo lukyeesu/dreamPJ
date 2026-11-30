@@ -1456,11 +1456,15 @@ export async function scanAndBorrowToolForChecklist({
 // =============================================================================
 
 async function compressChecklistImageToJpegDataUrl(file) {
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file?.type)) {
+  const mime = String(file?.type || '').toLowerCase();
+  if (mime && !mime.startsWith('image/')) {
     throw new Error('กรุณาเลือกรูปภาพไฟล์ JPG, PNG หรือ WebP');
   }
-  if (!file.size || file.size > 8 * 1024 * 1024) {
-    throw new Error('ขนาดรูปภาพต้องไม่เกิน 8 MB');
+  if (!file?.size) {
+    throw new Error('ไม่พบข้อมูลไฟล์รูปภาพ กรุณาลองใหม่');
+  }
+  if (file.size > 50 * 1024 * 1024) {
+    throw new Error('ไฟล์รูปภาพมีขนาดใหญ่เกิน 50 MB กรุณาลดขนาดไฟล์ก่อนอัปโหลด');
   }
 
   const localUrl = URL.createObjectURL(file);
@@ -1473,30 +1477,50 @@ async function compressChecklistImageToJpegDataUrl(file) {
       throw new Error('ไม่สามารถอ่านไฟล์รูปภาพนี้ได้');
     }
 
-    const maxEdge = 1200;
-    const ratio = Math.min(
-      1,
-      maxEdge / Math.max(image.naturalWidth, image.naturalHeight)
-    );
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio));
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * ratio));
+    const MAX_DATA_URL_CHARS = 2.4 * 1024 * 1024;
+    const renderAt = (maxEdge, quality) => {
+      const ratio = Math.min(
+        1,
+        maxEdge / Math.max(image.naturalWidth, image.naturalHeight)
+      );
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * ratio));
 
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      throw new Error('อุปกรณ์นี้ไม่สามารถเตรียมรูปภาพได้ กรุณาลองเบราว์เซอร์อื่น');
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        throw new Error('อุปกรณ์นี้ไม่สามารถเตรียมรูปภาพได้ กรุณาลองเบราว์เซอร์อื่น');
+      }
+
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL('image/jpeg', quality);
+    };
+
+    // High-quality adaptive compression: keep crisp detail (up to 1600px @ 0.92), stepping down only if needed
+    const attempts = [
+      [1600, 0.92],
+      [1600, 0.86],
+      [1400, 0.82],
+      [1200, 0.78]
+    ];
+
+    let dataUrl = '';
+    for (const [edge, quality] of attempts) {
+      dataUrl = renderAt(edge, quality);
+      if (
+        dataUrl.startsWith('data:image/jpeg;base64,') &&
+        dataUrl.length <= MAX_DATA_URL_CHARS
+      ) {
+        return dataUrl;
+      }
     }
 
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
-    if (
-      !dataUrl.startsWith('data:image/jpeg;base64,') ||
-      dataUrl.length > 2.5 * 1024 * 1024
-    ) {
-      throw new Error('รูปภาพมีขนาดใหญ่เกินไป กรุณาลดขนาดรูปแล้วลองใหม่');
+    if (!dataUrl.startsWith('data:image/jpeg;base64,')) {
+      throw new Error('ไม่สามารถแปลงไฟล์รูปภาพนี้ได้ กรุณาลองไฟล์อื่น');
     }
     return dataUrl;
   } finally {

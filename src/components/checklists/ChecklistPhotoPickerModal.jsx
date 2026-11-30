@@ -64,11 +64,15 @@ export default function ChecklistPhotoPickerModal({
 
   const [activeTab, setActiveTab] = useState(() => (albumList.length > 0 ? 'album' : 'upload'));
   const [isUploading, setIsUploading] = useState(false);
+  const [isDragOver, setIsDragOver] = useState(false);
+  const dragDepthRef = useRef(0);
   const fileInputRef = useRef(null);
 
   useEffect(() => {
     if (isOpen) {
       setActiveTab(albumList.length > 0 ? 'album' : 'upload');
+      setIsDragOver(false);
+      dragDepthRef.current = 0;
     }
   }, [isOpen, albumList.length]);
 
@@ -120,11 +124,19 @@ export default function ChecklistPhotoPickerModal({
     onChangePhotos?.(nextUrls, nextUploaded);
   };
 
-  const handleFileSelected = async (e) => {
-    const files = Array.from(e.target.files || []);
-    e.target.value = '';
-    if (files.length === 0) return;
+  const uploadFiles = async (rawFiles) => {
+    if (isUploading) return;
+    const files = Array.from(rawFiles || []).filter(
+      (f) => f && (!f.type || f.type.startsWith('image/'))
+    );
+    if (files.length === 0) {
+      if (rawFiles && rawFiles.length > 0) {
+        showToast?.('กรุณาเลือกหรือลากไฟล์รูปภาพ (JPG, PNG, WebP)', 'error');
+      }
+      return;
+    }
 
+    setActiveTab('upload');
     setIsUploading(true);
     let nextUrls = [...selectedUrls];
     let nextUploaded = [...normalizedUploaded];
@@ -167,12 +179,76 @@ export default function ChecklistPhotoPickerModal({
     }
   };
 
+  const handleFileSelected = async (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    await uploadFiles(files);
+  };
+
+  const handleDragEnter = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (isUploading) return;
+    dragDepthRef.current += 1;
+    setIsDragOver(true);
+  };
+
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.dataTransfer) {
+      e.dataTransfer.dropEffect = 'copy';
+    }
+    if (!isUploading && !isDragOver) {
+      setIsDragOver(true);
+    }
+  };
+
+  const handleDragLeave = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) {
+      setIsDragOver(false);
+    }
+  };
+
+  const handleDrop = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragDepthRef.current = 0;
+    setIsDragOver(false);
+    if (isUploading) return;
+    const droppedFiles = e.dataTransfer?.files;
+    if (droppedFiles && droppedFiles.length > 0) {
+      await uploadFiles(droppedFiles);
+    }
+  };
+
+  const handlePaste = async (e) => {
+    if (isUploading) return;
+    const items = Array.from(e.clipboardData?.items || []);
+    const pastedImages = items
+      .filter((it) => it.kind === 'file' && it.type.startsWith('image/'))
+      .map((it) => it.getAsFile())
+      .filter(Boolean);
+    if (pastedImages.length > 0) {
+      e.preventDefault();
+      await uploadFiles(pastedImages);
+    }
+  };
+
   return createPortal(
     <div
       className="fixed inset-0 z-[115] bg-slate-900/55 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4 animate-in fade-in duration-150"
       role="dialog"
       aria-modal="true"
       aria-label="เลือกรูปภาพประกอบรายการ"
+      onDragEnter={handleDragEnter}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+      onPaste={handlePaste}
     >
       <div className="bg-white w-full sm:max-w-lg max-h-[88dvh] rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200/80 flex flex-col overflow-hidden animate-in zoom-in-95 duration-150">
         {/* Header */}
@@ -305,21 +381,31 @@ export default function ChecklistPhotoPickerModal({
                 type="button"
                 disabled={isUploading}
                 onClick={() => fileInputRef.current?.click()}
-                className="w-full py-9 px-4 rounded-2xl border-2 border-dashed border-slate-300 hover:border-violet-400 hover:bg-violet-50/40 transition-colors flex flex-col items-center justify-center gap-2.5 text-center cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+                className={`w-full py-9 px-4 rounded-2xl border-2 border-dashed transition-all flex flex-col items-center justify-center gap-2.5 text-center cursor-pointer disabled:opacity-60 disabled:cursor-wait ${
+                  isDragOver
+                    ? 'border-violet-500 bg-violet-50/80 ring-4 ring-violet-500/15 scale-[1.01]'
+                    : 'border-slate-300 hover:border-violet-400 hover:bg-violet-50/40'
+                }`}
               >
                 <div className="w-12 h-12 rounded-2xl bg-violet-50 text-violet-600 flex items-center justify-center">
                   {isUploading ? (
                     <Loader2 className="w-6 h-6 animate-spin" />
+                  ) : isDragOver ? (
+                    <Upload className="w-6 h-6 animate-bounce" />
                   ) : (
                     <Camera className="w-6 h-6" />
                   )}
                 </div>
                 <div>
                   <p className="text-sm font-bold text-slate-800">
-                    {isUploading ? 'กำลังย่อขนาดและอัปโหลดรูปภาพ...' : 'แตะเพื่อถ่ายรูปหรือเลือกรูปจากเครื่อง'}
+                    {isUploading
+                      ? 'กำลังย่อขนาดและอัปโหลดรูปภาพ...'
+                      : isDragOver
+                        ? 'ปล่อยรูปภาพที่นี่เพื่ออัปโหลด'
+                        : 'ลากรูปมาวาง หรือแตะเพื่อเลือกรูปจากเครื่อง'}
                   </p>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    รองรับไฟล์ JPG, PNG, WebP (ไม่เกิน 8 MB ต่อรูป)
+                    รองรับไฟล์ JPG, PNG, WebP (บีบอัดขนาดอัตโนมัติโดยคงความคมชัด) หรือวางด้วย Ctrl+V
                   </p>
                 </div>
               </button>

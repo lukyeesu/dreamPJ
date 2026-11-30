@@ -395,6 +395,24 @@ const App = () => {
   const [isUserProfileModalOpen, setIsUserProfileModalOpen] = useState(false);
   const [settingsDefaultCategory, setSettingsDefaultCategory] = useState('permissions');
 
+  // Close desktop sidebar profile popup when clicking/tapping anywhere outside it or pressing Escape
+  useEffect(() => {
+    if (!isProfileMenuOpen) return undefined;
+    const handleOutsidePointerDown = (e) => {
+      if (e.target?.closest?.('[data-profile-popup="true"]')) return;
+      setIsProfileMenuOpen(false);
+    };
+    const handleEscape = (e) => {
+      if (e.key === 'Escape') setIsProfileMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', handleOutsidePointerDown, true);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutsidePointerDown, true);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [isProfileMenuOpen]);
+
   // Role-Based Permissions Matrix
   const [permissionMatrix, setPermissionMatrix] = useState(() => {
     try {
@@ -6184,6 +6202,7 @@ const App = () => {
 
             <div className="p-3 border-t border-slate-100/80 shrink-0">
               <div
+                data-profile-popup="true"
                 onClick={() => {
                   if (isDraggingSidebarRef.current) return;
                   setIsProfileMenuOpen((prev) => !prev);
@@ -6219,16 +6238,11 @@ const App = () => {
 
           {/* Profile Popup Menu at Bottom-Left (kept outside overflow-hidden so popup is never clipped) */}
           {isProfileMenuOpen && (
-            <>
-              <div
-                data-sidebar-no-drag="true"
-                className="fixed inset-0 z-40"
-                onClick={() => setIsProfileMenuOpen(false)}
-              />
-              <div
-                data-sidebar-no-drag="true"
-                className={`absolute ${isSidebarCollapsed ? 'left-20 bottom-3' : 'left-3 bottom-[84px]'} bg-white rounded-3xl shadow-2xl border border-slate-100 p-2.5 w-72 sm:w-80 z-50 animate-in fade-in zoom-in-95 origin-bottom-left flex flex-col gap-1.5`}
-              >
+            <div
+              data-profile-popup="true"
+              data-sidebar-no-drag="true"
+              className={`absolute ${isSidebarCollapsed ? 'left-20 bottom-3' : 'left-3 bottom-[84px]'} bg-white rounded-3xl shadow-2xl border border-slate-100 p-2.5 w-72 sm:w-80 z-50 animate-in fade-in zoom-in-95 origin-bottom-left flex flex-col gap-1.5`}
+            >
                 {/* Top User Card */}
                 <div
                   onClick={() => {
@@ -6318,7 +6332,6 @@ const App = () => {
                   </div>
                 </button>
               </div>
-            </>
           )}
         </aside>
       )}
