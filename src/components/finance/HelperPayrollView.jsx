@@ -690,10 +690,16 @@ function HelperPayrollView({
       setSelectedStaffId(String(data.staffId));
       await onRefreshPayroll?.();
       setIsDailyModalOpen(false);
+      const hasOutOfPeriodDate = data.dates.some(
+        (d) => (startDate && d < startDate) || (endDate && d > endDate)
+      );
+      const baseMsg = `บันทึกค่าจ้างเหมาทั้งวัน ${data.dates.length} วัน (รวม ฿${formatCurrency(
+        data.amountPerDay * data.dates.length
+      )}) เรียบร้อย`;
       showToast(
-        `บันทึกค่าจ้างเหมาทั้งวัน ${data.dates.length} วัน (รวม ฿${formatCurrency(
-          data.amountPerDay * data.dates.length
-        )}) เรียบร้อย`,
+        hasOutOfPeriodDate
+          ? `${baseMsg} (วันที่ที่เลือกอยู่นอกงวด "${periodLabel}" กดเปลี่ยนเดือนด้านบนเพื่อดูรายการ)`
+          : baseMsg,
         'success'
       );
     } catch (err) {

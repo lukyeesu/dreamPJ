@@ -651,3 +651,163 @@ export async function settleHelperBalance(rawInput) {
   }
   return settlementRow;
 }
+
+export function subscribeToRealtimePayrollAndAttendance() {
+  if (!supabase || typeof supabase.channel !== 'function') {
+    return () => {};
+  }
+
+  let payrollTimer = null;
+  let attendanceTimer = null;
+  let pendingPayrollCount = 0;
+  let pendingSingleExpenseDetail = null;
+
+  const schedulePayrollRefresh = (expenseDetail = null) => {
+    pendingPayrollCount += 1;
+    pendingSingleExpenseDetail = pendingPayrollCount === 1 ? expenseDetail : null;
+    if (payrollTimer) clearTimeout(payrollTimer);
+    payrollTimer = setTimeout(() => {
+      const detail = pendingPayrollCount === 1 ? pendingSingleExpenseDetail : null;
+      payrollTimer = null;
+      pendingPayrollCount = 0;
+      pendingSingleExpenseDetail = null;
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          detail
+            ? new CustomEvent('f2u_helper_payroll_updated', { detail })
+            : new CustomEvent('f2u_helper_payroll_updated')
+        );
+      }
+    }, 250);
+  };
+
+  const scheduleAttendanceRefresh = () => {
+    if (attendanceTimer) clearTimeout(attendanceTimer);
+    attendanceTimer = setTimeout(() => {
+      attendanceTimer = null;
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('f2u_attendance_updated'));
+      }
+    }, 250);
+  };
+
+  const clearAttendanceDeltaMeta = async () => {
+    if (!db?.sync_meta) return;
+    await db.sync_meta.where('key').startsWith('attendance_delta_').delete().catch(() => {});
+  };
+
+  const channel = supabase
+    .channel('realtime-payroll-attendance-channel')
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'employee_payroll' },
+      async (payload) => {
+        try {
+          if ((payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') && payload.new?.id) {
+            if (db?.employee_payroll) {
+              await db.employee_payroll.put(payload.new).catch(() => {});
+            }
+            await invalidatePayrollSyncCache(payload.new.staff_id, [payload.new.entry_date]);
+            schedulePayrollRefresh();
+          } else if (payload.eventType === 'DELETE' && payload.old?.id) {
+            if (db?.employee_payroll) {
+              await db.employee_payroll.delete(payload.old.id).catch(() => {});
+            }
+            await invalidatePayrollSyncCache(
+              payload.old.staff_id || '',
+              payload.old.entry_date ? [payload.old.entry_date] : []
+            );
+            schedulePayrollRefresh();
+          }
+        } catch {
+          // Ignore realtime handler errors
+        }
+      }
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'project_expenses' },
+      async (payload) => {
+        try {
+          const isHelperExpense = Boolean(
+            payload.new?.helper_staff_id || payload.old?.helper_staff_id
+          );
+
+          if (payload.eventType === 'DELETE') {
+            const oldId = payload.old?.id;
+            if (!oldId) return;
+            let shouldReact = isHelperExpense;
+            if (!shouldReact && db?.project_expenses) {
+              const existing = await db.project_expenses.get(oldId).catch(() => null);
+              shouldReact = Boolean(existing?.helper_staff_id);
+            }
+            if (!shouldReact) return;
+            if (db?.project_expenses) {
+              await db.project_expenses.delete(oldId).catch(() => {});
+            }
+            recentPersonalPayrollCache.clear();
+            recentProjectWagesCache.clear();
+            schedulePayrollRefresh();
+            return;
+          }
+
+          if (!isHelperExpense || !payload.new?.id) return;
+
+          if (db?.project_expenses) {
+            await db.project_expenses.put(payload.new).catch(() => {});
+          }
+          recentPersonalPayrollCache.clear();
+          recentProjectWagesCache.clear();
+
+          const payoutChanged =
+            payload.eventType === 'UPDATE' &&
+            payload.new.payout_status !== undefined &&
+            (payload.old?.payout_status === undefined ||
+              payload.new.payout_status !== payload.old.payout_status);
+
+          schedulePayrollRefresh(
+            payoutChanged
+              ? {
+                  expenseId: payload.new.id,
+                  payoutStatus: payload.new.payout_status === 'paid' ? 'paid' : 'unpaid'
+                }
+              : null
+          );
+        } catch {
+          // Ignore realtime handler errors
+        }
+      }
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'staff_attendance' },
+      async (payload) => {
+        try {
+          if ((payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') && payload.new?.id) {
+            if (db?.staff_attendance) {
+              await db.staff_attendance.put(payload.new).catch(() => {});
+            }
+            await clearAttendanceDeltaMeta();
+            scheduleAttendanceRefresh();
+          } else if (payload.eventType === 'DELETE' && payload.old?.id) {
+            if (db?.staff_attendance) {
+              await db.staff_attendance.delete(payload.old.id).catch(() => {});
+            }
+            await clearAttendanceDeltaMeta();
+            scheduleAttendanceRefresh();
+          }
+        } catch {
+          // Ignore realtime handler errors
+        }
+      }
+    )
+    .subscribe();
+
+  return () => {
+    if (payrollTimer) clearTimeout(payrollTimer);
+    if (attendanceTimer) clearTimeout(attendanceTimer);
+    payrollTimer = null;
+    attendanceTimer = null;
+    supabase.removeChannel(channel);
+  };
+}

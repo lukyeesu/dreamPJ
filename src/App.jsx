@@ -163,7 +163,8 @@ import {
   syncDeletedRecords,
   resetProjectLoadCache,
   DEFAULT_STAFF_MEMBERS,
-  DEFAULT_PAYMENT_STATUSES
+  DEFAULT_PAYMENT_STATUSES,
+  getStaffAuthEmailCandidates
 } from './services/syncService';
 
 const BANKNOTE_DENOMINATION_OPTIONS = [
@@ -185,7 +186,8 @@ import {
   mergeProjectWageItems,
   isWageExpenseCategory,
   detectSameDayWageOverlap,
-  sumDailyWagesInRange
+  sumDailyWagesInRange,
+  subscribeToRealtimePayrollAndAttendance
 } from './services/helperPayrollService.js';
 
 const makeClientUuid = () =>
@@ -1880,13 +1882,20 @@ const App = () => {
           setUserProfile(profile);
 
           // 🛡️ ประสานงานเซสชัน Supabase Auth สำหรับ RLS สิทธิ์ authenticated
-          supabase.auth.getSession().then(({ data: { session } }) => {
-            if (!session && profile.username) {
-              const authEmail = (profile.email && profile.email.includes('@'))
-                ? profile.email.trim()
-                : `${(profile.username || '').toLowerCase()}@flower2u.internal`;
+          supabase.auth.getSession().then(async ({ data: { session } }) => {
+            if (!session && (profile.username || profile.email)) {
+              const savedAuthEmail = sessionStorage.getItem('nexus_auth_email');
+              const candidates = Array.from(new Set([savedAuthEmail, ...getStaffAuthEmailCandidates(profile)].filter(Boolean)));
               const authPass = sessionStorage.getItem('nexus_auth_pass') || '100000';
-              supabase.auth.signInWithPassword({ email: authEmail, password: authPass }).catch(() => {});
+              for (const candidateEmail of candidates) {
+                try {
+                  const { data, error } = await supabase.auth.signInWithPassword({ email: candidateEmail, password: authPass });
+                  if (!error && data?.session) {
+                    sessionStorage.setItem('nexus_auth_email', candidateEmail);
+                    break;
+                  }
+                } catch {}
+              }
             }
           });
         } catch (e) {}
@@ -2502,6 +2511,9 @@ const App = () => {
           }
         });
 
+        // เปิดรับ Realtime Payroll & Attendance ข้ามอุปกรณ์
+        const unsubPayrollRealtime = subscribeToRealtimePayrollAndAttendance();
+
         const handleLocalStaffUpdated = (e) => {
           if (e?.detail) applyRealtimeStaffProfile(e.detail);
         };
@@ -2546,6 +2558,7 @@ const App = () => {
           if (typeof unsubStaff === 'function') unsubStaff();
           if (typeof unsubscribe === 'function') unsubscribe();
           if (typeof unsubSettings === 'function') unsubSettings();
+          unsubPayrollRealtime?.();
         };
     }
   }, [isLoggedIn]);
@@ -2934,13 +2947,17 @@ const App = () => {
 
           // เข้าสู่ระบบ Supabase Auth เพื่อรับ Token สิทธิ์ authenticated สำหรับ RLS
           try {
-            const authEmail = (foundUser.email && foundUser.email.includes('@'))
-              ? foundUser.email.trim()
-              : `${(foundUser.username || '').toLowerCase()}@flower2u.internal`;
+            const candidates = getStaffAuthEmailCandidates(foundUser);
             const rawPass = String(pass || '123456');
             const authPass = rawPass.length >= 6 ? rawPass : rawPass.padEnd(6, '0');
             sessionStorage.setItem('nexus_auth_pass', authPass);
-            await supabase.auth.signInWithPassword({ email: authEmail, password: authPass });
+            for (const candidateEmail of candidates) {
+              const { data, error } = await supabase.auth.signInWithPassword({ email: candidateEmail, password: authPass });
+              if (!error && data?.session) {
+                sessionStorage.setItem('nexus_auth_email', candidateEmail);
+                break;
+              }
+            }
           } catch (e) {
             console.warn('Supabase Auth sign-in notice:', e?.message);
           }

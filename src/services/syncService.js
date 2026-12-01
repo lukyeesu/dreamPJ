@@ -3515,8 +3515,7 @@ export async function saveStaffSync(staffData) {
             const authUser = sessionRes?.data?.session?.user;
             if (authUser && typeof client.auth.updateUser === 'function') {
               const authEmail = String(authUser.email || '').trim().toLowerCase();
-              const cleanUsername = String(payload.username || '').replace(/[^a-zA-Z0-9_-]/g, '').toLowerCase() || 'staff';
-              const internalEmail = `${cleanUsername}@flower2u.internal`;
+              const internalEmail = resolveStaffAuthEmail(payload);
               const targetEmail = String(payload.email || '').trim().toLowerCase();
               const metaUser = String(authUser.user_metadata?.username || '').trim().toLowerCase();
               if (
@@ -3531,8 +3530,12 @@ export async function saveStaffSync(staffData) {
           } catch (_) {}
         }
 
-        // 🛡️ Auto-register to Supabase Auth when creating new staff or setting password
-        if (!isUpdate || rawInputPassword.length > 0) {
+        // 🛡️ Auto-register to Supabase Auth when creating new staff, changing password, or renaming username/email
+        const prevUsername = String(existingLocal?.username || '').trim().toLowerCase();
+        const nextUsername = String(payload.username || '').trim().toLowerCase();
+        const prevEmail = String(existingLocal?.email || '').trim().toLowerCase();
+        const nextEmail = String(payload.email || '').trim().toLowerCase();
+        if (!isUpdate || rawInputPassword.length > 0 || (prevUsername && prevUsername !== nextUsername) || prevEmail !== nextEmail) {
           try {
             const authRes = await syncStaffToSupabaseAuth({
               ...payload,
@@ -3560,6 +3563,35 @@ export async function saveStaffSync(staffData) {
   }
 }
 
+export function resolveStaffAuthEmail(staff = {}) {
+  const s = staff || {};
+  const rawEmail = String(s.email || '').trim().toLowerCase();
+  if (rawEmail.includes('@')) return rawEmail;
+
+  const rawUsername = String(s.username || s.name || '').trim();
+  const cleanUsername = rawUsername.replace(/[^a-zA-Z0-9_-]/g, '').toLowerCase();
+  if (cleanUsername) return `${cleanUsername}@flower2u.internal`;
+
+  const cleanId = String(s.id || s.staffCode || s.staff_code || '').trim().replace(/[^a-zA-Z0-9_-]/g, '').toLowerCase();
+  if (cleanId) return `staff_${cleanId}@flower2u.internal`;
+
+  return 'staff@flower2u.internal';
+}
+
+export function getStaffAuthEmailCandidates(staff = {}) {
+  const s = staff || {};
+  const candidates = [];
+  const primary = resolveStaffAuthEmail(s);
+  if (primary) candidates.push(primary);
+
+  const cleanId = String(s.id || s.staffCode || s.staff_code || '').trim().replace(/[^a-zA-Z0-9_-]/g, '').toLowerCase();
+  if (cleanId) {
+    const idEmail = `staff_${cleanId}@flower2u.internal`;
+    if (!candidates.includes(idEmail)) candidates.push(idEmail);
+  }
+  return candidates;
+}
+
 /**
  * ซิงก์ผู้ใช้พนักงานเข้าสู่ Supabase Auth (auth.users)
  * รองรับทั้งกรณีมี email จริง หรือกรณีไม่มี email จะสร้างเป็น username@flower2u.internal
@@ -3573,10 +3605,7 @@ export async function syncStaffToSupabaseAuth(staffData) {
     const rawUsername = (staffData.username || staffData.name || '').trim();
     if (!rawUsername) return { success: false, error: 'No username' };
 
-    const cleanUsername = rawUsername.replace(/[^a-zA-Z0-9_-]/g, '').toLowerCase() || 'staff';
-    const email = (staffData.email && staffData.email.includes('@'))
-      ? staffData.email.trim()
-      : `${cleanUsername}@flower2u.internal`;
+    const email = resolveStaffAuthEmail(staffData);
 
     // Supabase Auth requires minimum 6 characters for password (never default to predictable '123456')
     const rawPass = String(staffData.password || '').trim() || `unset_${generateSecureHex(24)}`;
