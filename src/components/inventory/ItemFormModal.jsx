@@ -1,8 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { useForm, Controller } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import {
   X,
-  Plus,
   Package,
   Layers,
   Wrench,
@@ -15,6 +16,23 @@ import StatusDropdown from '../common/StatusDropdown.jsx';
 import InventoryItemImage from './InventoryItemImage.jsx';
 import { useWarehouseCommandKey } from '../../hooks/useWarehouseCommandKey.js';
 import { useModalCloseGuard } from '../../hooks/useModalCloseGuard.jsx';
+import { inventoryItemFormSchema } from '../../schemas/inventorySchema.js';
+
+const buildItemDefaults = (editingItem, defaultItemType) => ({
+  id: editingItem?.id,
+  name: editingItem?.name || '',
+  code: editingItem?.code || '',
+  category_id: editingItem?.category_id || '',
+  item_type: editingItem?.item_type || defaultItemType || 'consumable',
+  unit: editingItem?.unit || 'ชิ้น',
+  current_stock: editingItem?.current_stock ?? 0,
+  min_alert_threshold: editingItem?.min_alert_threshold ?? 5,
+  average_cost: editingItem?.average_cost ?? 0,
+  storage_location: editingItem?.storage_location || '',
+  color: editingItem?.color || '',
+  size: editingItem?.size || '',
+  status: editingItem?.status || 'in_service'
+});
 
 /**
  * ItemFormModal Component
@@ -40,20 +58,28 @@ export default function ItemFormModal({
   onUploadImage,
   isSubmitting = false
 }) {
-  const [name, setName] = useState(editingItem?.name || '');
-  const [code, setCode] = useState(editingItem?.code || '');
-  const [categoryId, setCategoryId] = useState(editingItem?.category_id || '');
-  const [itemType, setItemType] = useState(editingItem?.item_type || defaultItemType);
+  const {
+    register,
+    control,
+    handleSubmit,
+    watch,
+    setValue,
+    setError,
+    reset,
+    formState: { errors, isDirty }
+  } = useForm({
+    resolver: zodResolver(inventoryItemFormSchema),
+    defaultValues: buildItemDefaults(editingItem, defaultItemType)
+  });
+
+  const name = watch('name');
+  const itemType = watch('item_type');
+  const categoryId = watch('category_id');
+
   const [imageUrl, setImageUrl] = useState(editingItem?.image_url || '');
-  const [unit, setUnit] = useState(editingItem?.unit || 'ชิ้น');
   const [initialStock, setInitialStock] = useState('0');
-  const [openingStockReason, setOpeningStockReason] = useState('ยอดยกมาเริ่มต้น');
-  const [minAlertThreshold, setMinAlertThreshold] = useState(String(editingItem?.min_alert_threshold ?? 5));
-  const [storageLocation, setStorageLocation] = useState(editingItem?.storage_location || '');
-  const [color, setColor] = useState(editingItem?.color || '');
-  const [size, setSize] = useState(editingItem?.size || '');
-  const [averageCost, setAverageCost] = useState(String(editingItem?.average_cost ?? 0));
-  const [status, setStatus] = useState(editingItem?.status || 'in_service');
+  const [openingStockReason, setOpeningStockReason] = useState(editingItem ? '' : 'ยอดยกมาเริ่มต้น');
+  const [initialStockError, setInitialStockError] = useState('');
 
   // Serialized unit quick-add for tools
   const [newUnitCode, setNewUnitCode] = useState('');
@@ -65,43 +91,17 @@ export default function ItemFormModal({
   const previouslyFocusedRef = useRef(null);
   const { getKey, clearKey } = useWarehouseCommandKey();
 
-  // Sync state with editingItem on change during render
-  const [prevEditingItem, setPrevEditingItem] = useState(editingItem);
-  if (editingItem !== prevEditingItem) {
-    setPrevEditingItem(editingItem);
+  // Sync form state when editingItem, defaultItemType, or isOpen changes
+  useEffect(() => {
+    if (!isOpen) return;
+    reset(buildItemDefaults(editingItem, defaultItemType));
     setImageUrl(editingItem?.image_url || '');
-    if (editingItem) {
-      setName(editingItem.name || '');
-      setCode(editingItem.code || '');
-      setCategoryId(editingItem.category_id || '');
-      setItemType(editingItem.item_type || 'consumable');
-      setUnit(editingItem.unit || 'ชิ้น');
-      setMinAlertThreshold(editingItem.min_alert_threshold !== undefined ? String(editingItem.min_alert_threshold) : '5');
-      setStorageLocation(editingItem.storage_location || '');
-      setColor(editingItem.color || '');
-      setSize(editingItem.size || '');
-      setAverageCost(editingItem.average_cost !== undefined ? String(editingItem.average_cost) : '0');
-      setStatus(editingItem.status || 'in_service');
-      setInitialStock('0');
-      setOpeningStockReason('');
-    } else {
-      setName('');
-      setCode('');
-      setItemType(defaultItemType || 'consumable');
-      setCategoryId('');
-      setUnit('ชิ้น');
-      setInitialStock('0');
-      setOpeningStockReason('ยอดยกมาเริ่มต้น');
-      setMinAlertThreshold('5');
-      setStorageLocation('');
-      setColor('');
-      setSize('');
-      setAverageCost('0');
-      setStatus('in_service');
-    }
+    setInitialStock('0');
+    setOpeningStockReason(editingItem ? '' : 'ยอดยกมาเริ่มต้น');
+    setInitialStockError('');
     setNewUnitCode('');
     setNewUnitNotes('');
-  }
+  }, [editingItem, defaultItemType, isOpen, reset]);
 
   // Save and restore focus
   useEffect(() => {
@@ -112,32 +112,21 @@ export default function ItemFormModal({
     }
   }, [isOpen]);
 
-  const isSyncedOpen = isOpen && editingItem === prevEditingItem;
+  const hasExtraDirty = Boolean(
+    imageUrl !== (editingItem?.image_url || '') ||
+    (!editingItem && (initialStock !== '0' || openingStockReason !== 'ยอดยกมาเริ่มต้น')) ||
+    newUnitCode.trim() ||
+    newUnitNotes.trim()
+  );
+
   const {
     requestClose,
     closeConfirmDialog,
   } = useModalCloseGuard({
-    isOpen: isSyncedOpen,
+    isOpen,
     onClose,
     shouldConfirm: true,
-    watch: isSyncedOpen ? [
-      name,
-      code,
-      categoryId,
-      itemType,
-      imageUrl,
-      unit,
-      initialStock,
-      openingStockReason,
-      minAlertThreshold,
-      storageLocation,
-      color,
-      size,
-      averageCost,
-      status,
-      newUnitCode,
-      newUnitNotes,
-    ] : null,
+    dirty: isDirty || hasExtraDirty,
     disabled: isSubmitting || isLocalPending,
     listenEscape: true,
   });
@@ -161,42 +150,41 @@ export default function ItemFormModal({
     finally { isPendingRef.current = false; setIsLocalPending(false); }
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const onValidSubmit = async (data) => {
     if (isPendingRef.current || pending) return;
 
-    if (!name.trim()) {
-      setToastMessage({ type: 'error', text: 'กรุณาระบุชื่อรายการพัสดุ' });
-      return;
-    }
-    if (!Number.isSafeInteger(Number(minAlertThreshold)) || Number(minAlertThreshold) < 0 || !Number.isFinite(Number(averageCost)) || Number(averageCost) < 0) {
-      setToastMessage({ type: 'error', text: 'เกณฑ์แจ้งเตือนต้องเป็นจำนวนเต็ม และต้นทุนต้องเป็นตัวเลขตั้งแต่ศูนย์ขึ้นไป' });
+    if (!Number.isSafeInteger(Number(data.min_alert_threshold)) || Number(data.min_alert_threshold) < 0) {
+      setError('min_alert_threshold', {
+        type: 'manual',
+        message: 'เกณฑ์แจ้งเตือนต้องเป็นจำนวนเต็มตั้งแต่ศูนย์ขึ้นไป'
+      });
       return;
     }
 
     const payload = {
       id: editingItem?.id,
-      name: name.trim(),
-      code: code.trim(),
-      category_id: categoryId || null,
-      item_type: itemType,
-      unit: unit.trim() || 'ชิ้น',
-      min_alert_threshold: Number(minAlertThreshold),
-      storage_location: storageLocation.trim(),
-      color: color.trim(),
-      size: size.trim(),
-      average_cost: Number(averageCost),
-      status: status || 'in_service'
+      name: data.name.trim(),
+      code: (data.code || '').trim(),
+      category_id: data.category_id || null,
+      item_type: data.item_type,
+      unit: (data.unit || '').trim() || 'ชิ้น',
+      min_alert_threshold: Number(data.min_alert_threshold),
+      storage_location: (data.storage_location || '').trim(),
+      color: (data.color || '').trim(),
+      size: (data.size || '').trim(),
+      average_cost: Number(data.average_cost),
+      status: data.status || 'in_service'
     };
     if (supportsItemImages) payload.image_url = imageUrl || null;
 
     // Only allow setting initial stock & opening stock reason for brand new items
     if (!editingItem) {
-      const rawStock = itemType === 'asset' ? '0' : String(initialStock).trim();
+      const rawStock = data.item_type === 'asset' ? '0' : String(initialStock).trim();
       if (rawStock !== '' && (!/^\d+$/.test(rawStock) || Number(rawStock) < 0)) {
-        setToastMessage({ type: 'error', text: 'ยอดยกมาเริ่มต้นต้องเป็นจำนวนเต็มบวกหรือศูนย์ (ไม่อนุญาตทศนิยม)' });
+        setInitialStockError('ยอดยกมาเริ่มต้นต้องเป็นจำนวนเต็มบวกหรือศูนย์ (ไม่อนุญาตทศนิยม)');
         return;
       }
+      setInitialStockError('');
       const parsedStock = Number(rawStock) || 0;
       payload.initial_stock = parsedStock;
       payload.opening_stock_reason = parsedStock > 0 ? (openingStockReason.trim() || 'ยอดยกมาเริ่มต้น') : '';
@@ -339,7 +327,7 @@ export default function ItemFormModal({
         </header>
 
         {/* Scrollable Form Body */}
-        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+        <form onSubmit={handleSubmit(onValidSubmit)} noValidate className="flex flex-col flex-1 min-h-0 overflow-hidden">
           <div className="p-4 sm:p-5 space-y-4 flex-1 overflow-y-auto min-w-0">
             <div className="flex items-start gap-3 rounded-2xl bg-slate-50 border border-slate-200 p-3">
               <InventoryItemImage item={{name: name || 'รูปสินค้า', image_url: imageUrl}} className="w-20 h-20 sm:w-24 sm:h-24" />
@@ -371,11 +359,11 @@ export default function ItemFormModal({
                       type="button"
                       disabled={Boolean(editingItem) || lockItemType || pending}
                       onClick={() => {
-                        setItemType(t.id);
+                        setValue('item_type', t.id, { shouldDirty: true, shouldValidate: true });
                         if (categoryId) {
                           const selectedCat = categories.find((c) => c.id === categoryId);
                           if (selectedCat && String(selectedCat.type || 'consumable').toLowerCase() !== t.id) {
-                            setCategoryId('');
+                            setValue('category_id', '', { shouldDirty: true });
                           }
                         }
                       }}
@@ -410,13 +398,14 @@ export default function ItemFormModal({
                 </label>
                 <input
                   type="text"
-                  required
                   disabled={pending}
                   placeholder="เช่น ดอกกุหลาบประดิษฐ์, กรรไกรตัดแต่ง..."
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full min-h-[44px] px-3 bg-white border border-slate-200 rounded-xl text-sm sm:text-sm text-slate-900 outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
+                  {...register('name')}
+                  className={`w-full min-h-[44px] px-3 bg-white border rounded-xl text-sm sm:text-sm text-slate-900 outline-hidden focus:border-[var(--theme-main,#8b5cf6)] ${errors.name ? 'border-rose-400' : 'border-slate-200'}`}
                 />
+                {errors.name && (
+                  <p className="text-xs text-rose-600 mt-1">{errors.name.message}</p>
+                )}
               </div>
 
               <div>
@@ -425,8 +414,7 @@ export default function ItemFormModal({
                   type="text"
                   disabled={pending}
                   placeholder="เช่น FLW-001, TOOL-002..."
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
+                  {...register('code')}
                   className="w-full min-h-[44px] px-3 bg-white border border-slate-200 rounded-xl text-sm sm:text-sm text-slate-900 outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
                 />
               </div>
@@ -436,30 +424,36 @@ export default function ItemFormModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-sm font-bold text-slate-700 mb-1">หมวดหมู่พัสดุ:</label>
-                <StatusDropdown
-                  value={categoryId}
-                  onChange={(val) => setCategoryId(val)}
-                  disabled={pending}
-                  placeholder="-- ไม่ระบุหมวดหมู่ --"
-                  showDot={false}
-                  options={[
-                    { value: '', label: '-- ไม่ระบุหมวดหมู่ --' },
-                    ...categories
-                      .filter((c) => {
-                        if (!c) return false;
-                        if (editingItem?.category_id && c.id === editingItem.category_id) return true;
-                        if (c.is_active === false) return false;
-                        return (
-                          String(c.type || 'consumable').toLowerCase() ===
-                          String(itemType || 'consumable').toLowerCase()
-                        );
-                      })
-                      .map((c) => ({
-                        value: c.id,
-                        label: c.name
-                      }))
-                  ]}
-                  className="w-full"
+                <Controller
+                  name="category_id"
+                  control={control}
+                  render={({ field }) => (
+                    <StatusDropdown
+                      value={field.value || ''}
+                      onChange={(val) => field.onChange(val)}
+                      disabled={pending}
+                      placeholder="-- ไม่ระบุหมวดหมู่ --"
+                      showDot={false}
+                      options={[
+                        { value: '', label: '-- ไม่ระบุหมวดหมู่ --' },
+                        ...categories
+                          .filter((c) => {
+                            if (!c) return false;
+                            if (editingItem?.category_id && c.id === editingItem.category_id) return true;
+                            if (c.is_active === false) return false;
+                            return (
+                              String(c.type || 'consumable').toLowerCase() ===
+                              String(itemType || 'consumable').toLowerCase()
+                            );
+                          })
+                          .map((c) => ({
+                            value: c.id,
+                            label: c.name
+                          }))
+                      ]}
+                      className="w-full"
+                    />
+                  )}
                 />
               </div>
 
@@ -469,13 +463,14 @@ export default function ItemFormModal({
                 </label>
                 <input
                   type="text"
-                  required
                   disabled={pending}
                   placeholder="เช่น ชิ้น, ก้าน, ม้วน, แพ็ค, ตัว..."
-                  value={unit}
-                  onChange={(e) => setUnit(e.target.value)}
-                  className="w-full min-h-[44px] px-3 bg-white border border-slate-200 rounded-xl text-sm sm:text-sm text-slate-900 outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
+                  {...register('unit')}
+                  className={`w-full min-h-[44px] px-3 bg-white border rounded-xl text-sm sm:text-sm text-slate-900 outline-hidden focus:border-[var(--theme-main,#8b5cf6)] ${errors.unit ? 'border-rose-400' : 'border-slate-200'}`}
                 />
+                {errors.unit && (
+                  <p className="text-xs text-rose-600 mt-1">{errors.unit.message}</p>
+                )}
               </div>
             </div>
 
@@ -487,8 +482,7 @@ export default function ItemFormModal({
                   type="text"
                   disabled={pending}
                   placeholder="เช่น แดง, ขาว, ชมพู..."
-                  value={color}
-                  onChange={(e) => setColor(e.target.value)}
+                  {...register('color')}
                   className="w-full min-h-[44px] px-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
                 />
               </div>
@@ -499,8 +493,7 @@ export default function ItemFormModal({
                   type="text"
                   disabled={pending}
                   placeholder="เช่น S, M, L, 60cm..."
-                  value={size}
-                  onChange={(e) => setSize(e.target.value)}
+                  {...register('size')}
                   className="w-full min-h-[44px] px-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
                 />
               </div>
@@ -511,8 +504,7 @@ export default function ItemFormModal({
                   type="text"
                   disabled={pending}
                   placeholder="เช่น ชั้น A3, ตู้ B..."
-                  value={storageLocation}
-                  onChange={(e) => setStorageLocation(e.target.value)}
+                  {...register('storage_location')}
                   className="w-full min-h-[44px] px-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
                 />
               </div>
@@ -533,9 +525,15 @@ export default function ItemFormModal({
                       disabled={pending}
                       placeholder="จำนวนเริ่มต้น (จำนวนเต็ม)..."
                       value={initialStock}
-                      onChange={(e) => setInitialStock(e.target.value)}
-                      className="w-full min-h-[44px] px-3 bg-white border border-slate-200 rounded-xl text-sm sm:text-sm font-bold text-slate-900 outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
+                      onChange={(e) => {
+                        setInitialStock(e.target.value);
+                        if (initialStockError) setInitialStockError('');
+                      }}
+                      className={`w-full min-h-[44px] px-3 bg-white border rounded-xl text-sm sm:text-sm font-bold text-slate-900 outline-hidden focus:border-[var(--theme-main,#8b5cf6)] ${initialStockError ? 'border-rose-400' : 'border-slate-200'}`}
                     />
+                    {initialStockError && (
+                      <p className="text-xs text-rose-600 mt-1">{initialStockError}</p>
+                    )}
                   </div>
                   <div>
                     <input
@@ -552,7 +550,7 @@ export default function ItemFormModal({
             )}
 
             {!editingItem && itemType === 'asset' && <p className="rounded-xl p-3 bg-[var(--theme-light,#ede9fe)] text-sm text-[var(--theme-ink,#4c1d95)]">บันทึกรายการก่อน แล้วเพิ่มรหัสแต่ละชิ้น เช่น SC-001 เพื่อยืม–คืนและพิมพ์ฉลาก</p>}
-            <details className="rounded-xl border border-slate-200 p-3">
+            <details open={Boolean(errors.min_alert_threshold || errors.average_cost)} className="rounded-xl border border-slate-200 p-3">
               <summary className="min-h-[44px] flex items-center text-sm font-bold text-slate-700 cursor-pointer">รายละเอียดเพิ่มเติม · จุดเตือนและต้นทุน</summary>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
@@ -562,10 +560,12 @@ export default function ItemFormModal({
                   min="0"
                   step="1"
                   disabled={pending}
-                  value={minAlertThreshold}
-                  onChange={(e) => setMinAlertThreshold(e.target.value)}
-                  className="w-full min-h-[44px] px-3 bg-white border border-slate-200 rounded-xl text-sm sm:text-sm text-slate-900 outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
+                  {...register('min_alert_threshold')}
+                  className={`w-full min-h-[44px] px-3 bg-white border rounded-xl text-sm sm:text-sm text-slate-900 outline-hidden focus:border-[var(--theme-main,#8b5cf6)] ${errors.min_alert_threshold ? 'border-rose-400' : 'border-slate-200'}`}
                 />
+                {errors.min_alert_threshold && (
+                  <p className="text-xs text-rose-600 mt-1">{errors.min_alert_threshold.message}</p>
+                )}
               </div>
 
               <div>
@@ -575,10 +575,12 @@ export default function ItemFormModal({
                   min="0"
                   step="0.01"
                   disabled={pending}
-                  value={averageCost}
-                  onChange={(e) => setAverageCost(e.target.value)}
-                  className="w-full min-h-[44px] px-3 bg-white border border-slate-200 rounded-xl text-sm sm:text-sm text-slate-900 outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
+                  {...register('average_cost')}
+                  className={`w-full min-h-[44px] px-3 bg-white border rounded-xl text-sm sm:text-sm text-slate-900 outline-hidden focus:border-[var(--theme-main,#8b5cf6)] ${errors.average_cost ? 'border-rose-400' : 'border-slate-200'}`}
                 />
+                {errors.average_cost && (
+                  <p className="text-xs text-rose-600 mt-1">{errors.average_cost.message}</p>
+                )}
               </div>
             </div>
 
@@ -637,7 +639,7 @@ export default function ItemFormModal({
             </button>
             <button
               type="submit"
-              disabled={pending || !name.trim()}
+              disabled={pending}
               className="min-h-[44px] px-5 py-2 bg-[var(--theme-main,#8b5cf6)] hover:bg-[var(--theme-hover,#7c3aed)] text-[var(--theme-on-main,#ffffff)] rounded-xl text-sm sm:text-sm font-bold shadow-xs transition disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
             >
               {pending && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}

@@ -1,5 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import {
   X,
   UserPlus,
@@ -8,6 +10,15 @@ import {
 import Toast from '../common/Toast.jsx';
 import { useWarehouseCommandKey } from '../../hooks/useWarehouseCommandKey.js';
 import { useModalCloseGuard } from '../../hooks/useModalCloseGuard.jsx';
+import { recipientFormSchema } from '../../schemas/miscFormsSchema.js';
+
+const RECIPIENT_DEFAULTS = {
+  name: '',
+  recipientType: 'casual_helper',
+  contactInfo: '',
+  primaryReceiverName: '',
+  memberNames: ''
+};
 
 /**
  * AddRecipientModal Component
@@ -25,11 +36,22 @@ export default function AddRecipientModal({
   onAddRecipient,
   isSubmitting = false
 }) {
-  const [name, setName] = useState('');
-  const [recipientType, setRecipientType] = useState('casual_helper'); // 'casual_helper' | 'staff' | 'team'
-  const [primaryReceiverName, setPrimaryReceiverName] = useState('');
-  const [memberNamesText, setMemberNamesText] = useState('');
-  const [phone, setPhone] = useState('');
+  const {
+    register,
+    handleSubmit,
+    watch,
+    setValue,
+    setError,
+    clearErrors,
+    reset,
+    formState: { errors, isDirty }
+  } = useForm({
+    resolver: zodResolver(recipientFormSchema),
+    defaultValues: RECIPIENT_DEFAULTS
+  });
+
+  const recipientType = watch('recipientType');
+
   const [notes, setNotes] = useState('');
   const [toastMessage, setToastMessage] = useState(null);
   const [isLocalPending, setIsLocalPending] = useState(false);
@@ -48,11 +70,7 @@ export default function AddRecipientModal({
   }, [isOpen]);
 
   const doClose = () => {
-    setName('');
-    setRecipientType('casual_helper');
-    setPrimaryReceiverName('');
-    setMemberNamesText('');
-    setPhone('');
+    reset(RECIPIENT_DEFAULTS);
     setNotes('');
     setToastMessage(null);
     onClose?.();
@@ -65,7 +83,7 @@ export default function AddRecipientModal({
     isOpen,
     onClose: doClose,
     shouldConfirm: true,
-    watch: isOpen ? [name, recipientType, primaryReceiverName, memberNamesText, phone, notes] : null,
+    dirty: Boolean(isDirty || notes.trim()),
     disabled: isSubmitting || isLocalPending,
     listenEscape: true,
   });
@@ -74,25 +92,22 @@ export default function AddRecipientModal({
 
   const pending = isSubmitting || isLocalPending;
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const onValidSubmit = async (data) => {
     if (isPendingRef.current || pending) return;
-
-    if (!name.trim()) {
-      setToastMessage({ type: 'error', text: 'กรุณาระบุชื่อผู้รับของหรือชื่อทีม' });
-      return;
-    }
 
     let actionName = 'create_recipient';
     let payload = null;
 
-    if (recipientType === 'team') {
-      if (!primaryReceiverName.trim()) {
-        setToastMessage({ type: 'error', text: 'กรุณาระบุชื่อหัวหน้าทีม/ผู้รับของหลัก' });
+    if (data.recipientType === 'team') {
+      if (!(data.primaryReceiverName || '').trim()) {
+        setError('primaryReceiverName', {
+          type: 'manual',
+          message: 'กรุณาระบุชื่อหัวหน้าทีม/ผู้รับของหลัก'
+        });
         return;
       }
 
-      const members = memberNamesText
+      const members = (data.memberNames || '')
         .split(/[,\n]/)
         .map((s) => s.trim())
         .filter(Boolean);
@@ -100,18 +115,20 @@ export default function AddRecipientModal({
       actionName = 'create_team';
       payload = {
         isTeam: true,
-        name: name.trim(),
-        primaryReceiverName: primaryReceiverName.trim(),
+        name: data.name.trim(),
+        primaryReceiverName: data.primaryReceiverName.trim(),
         memberNames: members,
         notes: notes.trim()
       };
     } else {
+      const phoneTrimmed = (data.contactInfo || '').trim();
+      const notesTrimmed = notes.trim();
       actionName = 'create_recipient';
       payload = {
         isTeam: false,
-        name: name.trim(),
-        recipientType: recipientType === 'staff' ? 'staff' : 'casual_helper',
-        contactInfo: phone.trim() ? `${phone.trim()}${notes.trim() ? ` (${notes.trim()})` : ''}` : notes.trim(),
+        name: data.name.trim(),
+        recipientType: data.recipientType === 'staff' ? 'staff' : 'casual_helper',
+        contactInfo: phoneTrimmed ? `${phoneTrimmed}${notesTrimmed ? ` (${notesTrimmed})` : ''}` : notesTrimmed,
         is_active: true
       };
     }
@@ -132,10 +149,7 @@ export default function AddRecipientModal({
         const result = onAddRecipient(fullPayload, () => {
           callbackFired = true;
           clearKey(actionName);
-          setName('');
-          setPrimaryReceiverName('');
-          setMemberNamesText('');
-          setPhone('');
+          reset(RECIPIENT_DEFAULTS);
           setNotes('');
           isPendingRef.current = false;
           setIsLocalPending(false);
@@ -148,10 +162,7 @@ export default function AddRecipientModal({
           if (confirmedResult?.success === false) throw new Error(confirmedResult.error || 'Save failed');
           if (!callbackFired && isPendingRef.current) {
             clearKey(actionName);
-            setName('');
-            setPrimaryReceiverName('');
-            setMemberNamesText('');
-            setPhone('');
+            reset(RECIPIENT_DEFAULTS);
             setNotes('');
             isPendingRef.current = false;
             setIsLocalPending(false);
@@ -205,7 +216,7 @@ export default function AddRecipientModal({
         </header>
 
         {/* Scrollable Form Body */}
-        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+        <form onSubmit={handleSubmit(onValidSubmit)} noValidate className="flex flex-col flex-1 min-h-0 overflow-hidden">
           <div className="p-4 sm:p-5 space-y-3.5 flex-1 overflow-y-auto min-w-0">
             {/* Recipient Type */}
             <div>
@@ -219,7 +230,10 @@ export default function AddRecipientModal({
                   <button
                     key={t.id}
                     type="button"
-                    onClick={() => setRecipientType(t.id)}
+                    onClick={() => {
+                      setValue('recipientType', t.id, { shouldDirty: true, shouldValidate: true });
+                      if (t.id !== 'team') clearErrors('primaryReceiverName');
+                    }}
                     disabled={pending}
                     className={`min-h-[44px] p-2 rounded-xl text-sm font-bold border transition text-left cursor-pointer ${
                       recipientType === t.id
@@ -241,13 +255,14 @@ export default function AddRecipientModal({
               </label>
               <input
                 type="text"
-                required
                 disabled={pending}
                 placeholder={recipientType === 'team' ? 'เช่น ทีมช่างติดตั้ง A' : 'เช่น ป้านิด, พี่เอก...'}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full min-h-[44px] px-3 bg-white border border-slate-200 rounded-xl text-sm sm:text-sm text-slate-900 outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
+                {...register('name')}
+                className={`w-full min-h-[44px] px-3 bg-white border rounded-xl text-sm sm:text-sm text-slate-900 outline-hidden focus:border-[var(--theme-main,#8b5cf6)] ${errors.name ? 'border-rose-400' : 'border-slate-200'}`}
               />
+              {errors.name && (
+                <p className="text-xs text-rose-600 mt-1">{errors.name.message}</p>
+              )}
             </div>
 
             {/* Team specifics */}
@@ -259,13 +274,14 @@ export default function AddRecipientModal({
                   </label>
                   <input
                     type="text"
-                    required
                     disabled={pending}
                     placeholder="เช่น ช่างบอย (ผู้เซ็นรับผิดชอบของ)"
-                    value={primaryReceiverName}
-                    onChange={(e) => setPrimaryReceiverName(e.target.value)}
-                    className="w-full min-h-[44px] px-3 bg-white border border-slate-200 rounded-xl text-sm sm:text-sm text-slate-900 outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
+                    {...register('primaryReceiverName')}
+                    className={`w-full min-h-[44px] px-3 bg-white border rounded-xl text-sm sm:text-sm text-slate-900 outline-hidden focus:border-[var(--theme-main,#8b5cf6)] ${errors.primaryReceiverName ? 'border-rose-400' : 'border-slate-200'}`}
                   />
+                  {errors.primaryReceiverName && (
+                    <p className="text-xs text-rose-600 mt-1">{errors.primaryReceiverName.message}</p>
+                  )}
                 </div>
 
                 <div>
@@ -276,10 +292,12 @@ export default function AddRecipientModal({
                     rows={2}
                     disabled={pending}
                     placeholder="เช่น ช่างเอก, ช่างต้อม, ป้านิด"
-                    value={memberNamesText}
-                    onChange={(e) => setMemberNamesText(e.target.value)}
-                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm sm:text-sm outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
+                    {...register('memberNames')}
+                    className={`w-full px-3 py-2 bg-white border rounded-xl text-sm sm:text-sm outline-hidden focus:border-[var(--theme-main,#8b5cf6)] ${errors.memberNames ? 'border-rose-400' : 'border-slate-200'}`}
                   />
+                  {errors.memberNames && (
+                    <p className="text-xs text-rose-600 mt-1">{errors.memberNames.message}</p>
+                  )}
                 </div>
               </>
             )}
@@ -292,10 +310,12 @@ export default function AddRecipientModal({
                   type="tel"
                   disabled={pending}
                   placeholder="เช่น 081-234-5678"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className="w-full min-h-[44px] px-3 bg-white border border-slate-200 rounded-xl text-sm sm:text-sm text-slate-900 outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
+                  {...register('contactInfo')}
+                  className={`w-full min-h-[44px] px-3 bg-white border rounded-xl text-sm sm:text-sm text-slate-900 outline-hidden focus:border-[var(--theme-main,#8b5cf6)] ${errors.contactInfo ? 'border-rose-400' : 'border-slate-200'}`}
                 />
+                {errors.contactInfo && (
+                  <p className="text-xs text-rose-600 mt-1">{errors.contactInfo.message}</p>
+                )}
               </div>
             )}
 
@@ -325,7 +345,7 @@ export default function AddRecipientModal({
             </button>
             <button
               type="submit"
-              disabled={pending || !name.trim()}
+              disabled={pending}
               className="min-h-[44px] px-5 py-2 bg-[var(--theme-main,#8b5cf6)] hover:bg-[var(--theme-hover,#7c3aed)] text-[var(--theme-on-main,#ffffff)] rounded-xl text-sm sm:text-sm font-bold shadow-xs transition disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
             >
               {pending && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}

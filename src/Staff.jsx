@@ -32,7 +32,8 @@ import {
   ShieldAlert,
   UserX,
   User,
-  Loader2
+  Loader2,
+  Clock
 } from 'lucide-react';
 import { db } from './services/db';
 import {
@@ -49,12 +50,66 @@ import ModernDateTimePicker from './components/common/ModernDateTimePicker';
 import StatusDropdown from './components/common/StatusDropdown';
 import SuspendStaffModal from './components/modals/SuspendStaffModal';
 import PasswordResetLinkModal from './components/modals/PasswordResetLinkModal';
+import StaffAttendanceTab from './components/staff/StaffAttendanceTab';
 import { formatDate, processImageUrl } from './utils/formatters';
+import { resolveRolePermissions } from './utils/rolePermissions';
+import {
+  getMonthBoundsDateStr,
+  mergeProjectWageItems,
+  detectSameDayWageOverlap,
+  computeHelperStatement,
+  buildHelperLineSummaryText,
+  loadHelperPayrollBundleLocalFirst,
+  addHelperDailyWages,
+  addHelperAdvance,
+  toggleDailyWagePaidStatus,
+  toggleProjectWagePaidStatus,
+  settleHelperBalance
+} from './services/helperPayrollService';
 import { useStickyFilter } from './hooks/useStickyFilter';
 import { useModalCloseGuard } from './hooks/useModalCloseGuard';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { staffFormSchema } from './schemas/staffSchema';
+
+const THAI_MONTHS_FULL = [
+  'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+  'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
+];
+
+function getLocalTodayDateStr() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function getRelativeYearMonthStr(monthOffset = 0) {
+  const now = new Date();
+  const d = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function formatYearMonthTH(ym) {
+  const [yStr, mStr] = String(ym || '').split('-');
+  const y = Number(yStr);
+  const m = Number(mStr);
+  if (!y || !m || m < 1 || m > 12) return ym || '';
+  return `${THAI_MONTHS_FULL[m - 1]} ${y + 543}`;
+}
+
+function extractPickerDateStr(e) {
+  const raw = typeof e === 'string' ? e : e?.target?.value ?? '';
+  return String(raw).slice(0, 10);
+}
+
+function formatDateOnlyTH(dateStr) {
+  if (!dateStr) return 'ไม่ระบุวันที่';
+  const clean = String(dateStr).slice(0, 10);
+  const formatted = formatDate(`${clean}T00:00:00`);
+  return formatted ? formatted.split(' ')[0] : clean;
+}
 
 const GOOGLE_DRIVE_UPLOAD_URL = import.meta.env.VITE_GOOGLE_APPS_SCRIPT_URL || '';
 
@@ -165,9 +220,13 @@ function Staff({
   isCreateOpen = false,
   onCloseCreate,
   onRefresh,
-  profilesDriveFolderId = ''
+  profilesDriveFolderId = '',
+  helperLedger: helperLedgerProp = null,
+  remoteProjectWages: remoteProjectWagesProp = null,
+  onRefreshHelperPayroll
 }) {
   const { isFilterStuck, filterSentinelRef } = useStickyFilter();
+  const [activeStaffTab, setActiveStaffTab] = useState('directory');
   const [staffList, setStaffList] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
@@ -222,6 +281,11 @@ function Staff({
     return merged;
   }, [customRoles]);
 
+  const viewerPerms = useMemo(
+    () => resolveRolePermissions(currentUser, customRoles),
+    [currentUser, customRoles]
+  );
+
   // Edit / Create Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isViewOnly, setIsViewOnly] = useState(false);
@@ -258,6 +322,7 @@ function Staff({
       address: '',
       emergency_contact: '',
       avatar_url: '',
+      default_daily_wage: 0,
       is_active: true
     }
   });
@@ -378,6 +443,369 @@ function Staff({
   // Detail Modal State
   const [selectedStaff, setSelectedStaff] = useState(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
+  const [detailModalTab, setDetailModalTab] = useState('profile');
+
+  // Helper Payroll & Dossier Section 5 State (Finance / Admin RBAC-gated)
+  const [localLedger, setLocalLedger] = useState(null);
+  const [localRemoteWages, setLocalRemoteWages] = useState(null);
+  const [expenseStatusOverrides, setExpenseStatusOverrides] = useState({});
+  const [dossierPeriodMode, setDossierPeriodMode] = useState('this_month');
+  const [dossierCustomStart, setDossierCustomStart] = useState(
+    () => getMonthBoundsDateStr(getRelativeYearMonthStr(0)).startDate
+  );
+  const [dossierCustomEnd, setDossierCustomEnd] = useState(
+    () => getMonthBoundsDateStr(getRelativeYearMonthStr(0)).endDate
+  );
+  const [activeQuickAction, setActiveQuickAction] = useState(null);
+  const [dailyWageForm, setDailyWageForm] = useState(() => ({
+    date: getLocalTodayDateStr(),
+    amount: '',
+    note: '',
+    paidImmediately: false
+  }));
+  const [advanceForm, setAdvanceForm] = useState(() => ({
+    date: getLocalTodayDateStr(),
+    amount: '',
+    note: ''
+  }));
+  const [settleForm, setSettleForm] = useState(() => ({
+    date: getLocalTodayDateStr(),
+    note: ''
+  }));
+  const [isSubmittingPayroll, setIsSubmittingPayroll] = useState(false);
+  const [togglingWageId, setTogglingWageId] = useState(null);
+
+  useEffect(() => {
+    if (Array.isArray(helperLedgerProp)) {
+      setLocalLedger(helperLedgerProp);
+    }
+  }, [helperLedgerProp]);
+
+  useEffect(() => {
+    if (Array.isArray(remoteProjectWagesProp)) {
+      setLocalRemoteWages(remoteProjectWagesProp);
+    }
+  }, [remoteProjectWagesProp]);
+
+  useEffect(() => {
+    if (!viewerPerms.canManageCash) return undefined;
+    let cancelled = false;
+
+    const syncPayrollBundle = () => {
+      loadHelperPayrollBundleLocalFirst(({ ledgerEntries, remoteProjectWages }) => {
+        if (cancelled) return;
+        setLocalLedger(ledgerEntries || []);
+        setLocalRemoteWages(remoteProjectWages || []);
+      });
+    };
+
+    if (!Array.isArray(helperLedgerProp) || !Array.isArray(remoteProjectWagesProp)) {
+      syncPayrollBundle();
+    }
+
+    const handlePayrollUpdated = () => {
+      syncPayrollBundle();
+    };
+
+    window.addEventListener('f2u_helper_payroll_updated', handlePayrollUpdated);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('f2u_helper_payroll_updated', handlePayrollUpdated);
+    };
+  }, [viewerPerms.canManageCash, helperLedgerProp, remoteProjectWagesProp]);
+
+  const effectiveLedger = useMemo(
+    () => (Array.isArray(localLedger) ? localLedger : Array.isArray(helperLedgerProp) ? helperLedgerProp : []),
+    [localLedger, helperLedgerProp]
+  );
+
+  const effectiveRemoteWages = useMemo(
+    () =>
+      Array.isArray(localRemoteWages)
+        ? localRemoteWages
+        : Array.isArray(remoteProjectWagesProp)
+          ? remoteProjectWagesProp
+          : [],
+    [localRemoteWages, remoteProjectWagesProp]
+  );
+
+  const patchedActivitiesForPayroll = useMemo(() => {
+    if (!viewerPerms.canManageCash) return [];
+    if (Object.keys(expenseStatusOverrides).length === 0) return activities;
+    return (activities || []).map((act) => {
+      if (!act || !Array.isArray(act.expenses)) return act;
+      let touched = false;
+      const nextExpenses = act.expenses.map((ex) => {
+        const ov = ex?.id ? expenseStatusOverrides[String(ex.id)] : null;
+        if (!ov) return ex;
+        touched = true;
+        return {
+          ...ex,
+          payoutStatus: ov.payoutStatus,
+          payout_status: ov.payoutStatus,
+          settlementId: ov.settlementId,
+          settlement_id: ov.settlementId
+        };
+      });
+      return touched ? { ...act, expenses: nextExpenses } : act;
+    });
+  }, [activities, expenseStatusOverrides, viewerPerms.canManageCash]);
+
+  const mergedProjectWageItems = useMemo(() => {
+    if (!viewerPerms.canManageCash) return [];
+    return mergeProjectWageItems(effectiveRemoteWages, patchedActivitiesForPayroll);
+  }, [viewerPerms.canManageCash, effectiveRemoteWages, patchedActivitiesForPayroll]);
+
+  const selectedStaffTargetId = selectedStaff?.id || selectedStaff?.staff_code || '';
+
+  useEffect(() => {
+    setDetailModalTab('profile');
+    setActiveQuickAction(null);
+    const today = getLocalTodayDateStr();
+    setDailyWageForm({ date: today, amount: '', note: '', paidImmediately: false });
+    setAdvanceForm({ date: today, amount: '', note: '' });
+    setSettleForm({ date: today, note: '' });
+  }, [selectedStaffTargetId, isDetailModalOpen]);
+
+  const dossierDateRange = useMemo(() => {
+    if (dossierPeriodMode === 'this_month') {
+      const ym = getRelativeYearMonthStr(0);
+      const { startDate, endDate } = getMonthBoundsDateStr(ym);
+      return { startDate, endDate, periodLabel: `เดือนนี้ (${formatYearMonthTH(ym)})` };
+    }
+    if (dossierPeriodMode === 'last_month') {
+      const ym = getRelativeYearMonthStr(-1);
+      const { startDate, endDate } = getMonthBoundsDateStr(ym);
+      return { startDate, endDate, periodLabel: `เดือนที่แล้ว (${formatYearMonthTH(ym)})` };
+    }
+    if (dossierPeriodMode === 'custom') {
+      let s = dossierCustomStart || '';
+      let e = dossierCustomEnd || '';
+      if (s && e && s > e) {
+        const tmp = s;
+        s = e;
+        e = tmp;
+      }
+      const label =
+        s || e
+          ? `${s ? formatDateOnlyTH(s) : 'เริ่มต้น'} - ${e ? formatDateOnlyTH(e) : 'ปัจจุบัน'}`
+          : 'ทุกช่วงเวลา';
+      return { startDate: s, endDate: e, periodLabel: label };
+    }
+    return { startDate: '', endDate: '', periodLabel: 'ทั้งหมดทุกงวด' };
+  }, [dossierPeriodMode, dossierCustomStart, dossierCustomEnd]);
+
+  const dossierStatement = useMemo(() => {
+    if (!viewerPerms.canManageCash || !isDetailModalOpen || !selectedStaffTargetId) {
+      return null;
+    }
+    return computeHelperStatement({
+      staffId: selectedStaffTargetId,
+      projectWageItems: mergedProjectWageItems,
+      ledgerEntries: effectiveLedger,
+      startDate: dossierDateRange.startDate,
+      endDate: dossierDateRange.endDate
+    });
+  }, [
+    viewerPerms.canManageCash,
+    isDetailModalOpen,
+    selectedStaffTargetId,
+    mergedProjectWageItems,
+    effectiveLedger,
+    dossierDateRange.startDate,
+    dossierDateRange.endDate
+  ]);
+
+  const dailyOverlapWarning = useMemo(() => {
+    if (
+      !viewerPerms.canManageCash ||
+      activeQuickAction !== 'daily' ||
+      !selectedStaffTargetId ||
+      !dailyWageForm.date
+    ) {
+      return { hasOverlap: false, message: '' };
+    }
+    return detectSameDayWageOverlap({
+      staffId: selectedStaffTargetId,
+      dateStr: dailyWageForm.date,
+      addingType: 'DAILY_WAGE',
+      projectWageItems: mergedProjectWageItems,
+      ledgerEntries: effectiveLedger
+    });
+  }, [
+    viewerPerms.canManageCash,
+    activeQuickAction,
+    selectedStaffTargetId,
+    dailyWageForm.date,
+    mergedProjectWageItems,
+    effectiveLedger
+  ]);
+
+  const handleSubmitDailyWage = async (e) => {
+    if (e) e.preventDefault();
+    if (!viewerPerms.canManageCash || !selectedStaffTargetId || isSubmittingPayroll) return;
+    const amt = Number(dailyWageForm.amount);
+    if (!dailyWageForm.date) {
+      showToast('กรุณาเลือกวันที่ทำงาน', 'error');
+      return;
+    }
+    if (!Number.isFinite(amt) || amt <= 0) {
+      showToast('กรุณาระบุจำนวนเงินค่าจ้างให้มากกว่า 0 บาท', 'error');
+      return;
+    }
+    setIsSubmittingPayroll(true);
+    try {
+      const staffDisplayName =
+        selectedStaff?.name || selectedStaff?.nickname || selectedStaff?.username || '';
+      await addHelperDailyWages({
+        staffId: selectedStaffTargetId,
+        staffName: staffDisplayName,
+        dates: [dailyWageForm.date],
+        amountPerDay: amt,
+        note: dailyWageForm.note,
+        paidImmediately: Boolean(dailyWageForm.paidImmediately)
+      });
+      if (typeof onRefreshHelperPayroll === 'function') onRefreshHelperPayroll();
+      showToast('บันทึกค่าจ้างรายวันเรียบร้อย', 'success');
+      setDailyWageForm({
+        date: getLocalTodayDateStr(),
+        amount: '',
+        note: '',
+        paidImmediately: false
+      });
+      setActiveQuickAction(null);
+    } catch (err) {
+      showToast(err?.message || 'ไม่สามารถบันทึกค่าจ้างรายวันได้', 'error');
+    } finally {
+      setIsSubmittingPayroll(false);
+    }
+  };
+
+  const handleSubmitAdvance = async (e) => {
+    if (e) e.preventDefault();
+    if (!viewerPerms.canManageCash || !selectedStaffTargetId || isSubmittingPayroll) return;
+    const amt = Number(advanceForm.amount);
+    if (!advanceForm.date) {
+      showToast('กรุณาเลือกวันที่เบิกล่วงหน้า', 'error');
+      return;
+    }
+    if (!Number.isFinite(amt) || amt <= 0) {
+      showToast('กรุณาระบุจำนวนเงินเบิกล่วงหน้าให้มากกว่า 0 บาท', 'error');
+      return;
+    }
+    setIsSubmittingPayroll(true);
+    try {
+      const staffDisplayName =
+        selectedStaff?.name || selectedStaff?.nickname || selectedStaff?.username || '';
+      await addHelperAdvance({
+        staffId: selectedStaffTargetId,
+        staffName: staffDisplayName,
+        dateStr: advanceForm.date,
+        amount: amt,
+        note: advanceForm.note
+      });
+      if (typeof onRefreshHelperPayroll === 'function') onRefreshHelperPayroll();
+      showToast('บันทึกยอดเบิกล่วงหน้าเรียบร้อย', 'success');
+      setAdvanceForm({
+        date: getLocalTodayDateStr(),
+        amount: '',
+        note: ''
+      });
+      setActiveQuickAction(null);
+    } catch (err) {
+      showToast(err?.message || 'ไม่สามารถบันทึกยอดเบิกล่วงหน้าได้', 'error');
+    } finally {
+      setIsSubmittingPayroll(false);
+    }
+  };
+
+  const handleCopyLineSummary = async () => {
+    if (!viewerPerms.canManageCash || !dossierStatement || !selectedStaff) return;
+    const baseName = selectedStaff.name || selectedStaff.username || 'ทีมงาน';
+    const staffLabel = selectedStaff.nickname ? `${baseName} (${selectedStaff.nickname})` : baseName;
+    const summaryText = buildHelperLineSummaryText({
+      staffName: staffLabel,
+      periodLabel: dossierDateRange.periodLabel,
+      statement: dossierStatement
+    });
+    try {
+      await navigator.clipboard.writeText(summaryText);
+      showToast('คัดลอกสรุปค่าจ้างสำหรับส่ง LINE เรียบร้อย', 'success');
+    } catch {
+      showToast('ไม่สามารถคัดลอกข้อความไปยังคลิปบอร์ดได้', 'error');
+    }
+  };
+
+  const handleConfirmSettleBalance = async (e) => {
+    if (e) e.preventDefault();
+    if (!viewerPerms.canManageCash || !selectedStaffTargetId || !dossierStatement || isSubmittingPayroll) {
+      return;
+    }
+    if (dossierStatement.closingBalance <= 0) {
+      showToast('ไม่มียอดคงเหลือค้างโอนในงวดนี้', 'error');
+      return;
+    }
+    setIsSubmittingPayroll(true);
+    try {
+      const staffDisplayName =
+        selectedStaff?.name || selectedStaff?.nickname || selectedStaff?.username || '';
+      const settlementRow = await settleHelperBalance({
+        staffId: selectedStaffTargetId,
+        staffName: staffDisplayName,
+        settlementDate: settleForm.date || getLocalTodayDateStr(),
+        amountToSettle: dossierStatement.closingBalance,
+        note: settleForm.note || `โอนเคลียร์ยอดค่าจ้าง (${dossierDateRange.periodLabel})`,
+        settleableWorkItems: dossierStatement.settleableWorkItems
+      });
+      const settledProjectIds = (dossierStatement.settleableWorkItems || [])
+        .filter((i) => i.kind === 'PROJECT_WAGE')
+        .map((i) => String(i.id));
+      if (settledProjectIds.length > 0) {
+        setExpenseStatusOverrides((prev) => {
+          const next = { ...prev };
+          settledProjectIds.forEach((pid) => {
+            next[pid] = { payoutStatus: 'paid', settlementId: settlementRow?.id || 'settled' };
+          });
+          return next;
+        });
+      }
+      if (typeof onRefreshHelperPayroll === 'function') onRefreshHelperPayroll();
+      showToast(`โอนเคลียร์ยอด ฿${dossierStatement.closingBalance.toLocaleString()} เรียบร้อย`, 'success');
+      setSettleForm({ date: getLocalTodayDateStr(), note: '' });
+      setActiveQuickAction(null);
+    } catch (err) {
+      showToast(err?.message || 'ไม่สามารถบันทึกการโอนเคลียร์ยอดได้', 'error');
+    } finally {
+      setIsSubmittingPayroll(false);
+    }
+  };
+
+  const handleToggleWageItemPaid = async (item) => {
+    if (!viewerPerms.canManageCash || !item?.id || item.settlementId || togglingWageId) return;
+    const nextPaid = item.payoutStatus !== 'paid';
+    const toggleKey = `${item.kind}:${item.id}`;
+    setTogglingWageId(toggleKey);
+    try {
+      if (item.kind === 'DAILY_WAGE') {
+        await toggleDailyWagePaidStatus(item.id, nextPaid);
+      } else if (item.kind === 'PROJECT_WAGE') {
+        await toggleProjectWagePaidStatus(item.id, nextPaid);
+        setExpenseStatusOverrides((prev) => ({
+          ...prev,
+          [String(item.id)]: { payoutStatus: nextPaid ? 'paid' : 'unpaid', settlementId: null }
+        }));
+      }
+      if (typeof onRefreshHelperPayroll === 'function') onRefreshHelperPayroll();
+      showToast(
+        nextPaid ? 'อัปเดตสถานะเป็น "จ่ายแล้ว" เรียบร้อย' : 'เปลี่ยนสถานะกลับเป็น "รอจ่าย" เรียบร้อย',
+        'success'
+      );
+    } catch (err) {
+      showToast(err?.message || 'ไม่สามารถเปลี่ยนสถานะการจ่ายเงินได้', 'error');
+    } finally {
+      setTogglingWageId(null);
+    }
+  };
 
   // Initial Load & Live Cross-Device Staff Sync
   useEffect(() => {
@@ -438,7 +866,8 @@ function Staff({
         ) {
           return;
         }
-        if (isDetailModalOpen) setIsDetailModalOpen(false);
+        if (isDetailModalOpen && activeQuickAction) setActiveQuickAction(null);
+        else if (isDetailModalOpen) setIsDetailModalOpen(false);
         else if (isModalOpen) requestCloseModal();
       }
     };
@@ -447,6 +876,7 @@ function Staff({
   }, [
     isModalOpen,
     isDetailModalOpen,
+    activeQuickAction,
     isModalCloseConfirmOpen,
     resetLinkData,
     suspendModal.isOpen,
@@ -503,6 +933,7 @@ function Staff({
       address: '',
       emergency_contact: '',
       avatar_url: '',
+      default_daily_wage: 0,
       is_active: true
     });
     setAvatarError(false);
@@ -534,6 +965,7 @@ function Staff({
       address: staff.address || '',
       emergency_contact: staff.emergency_contact || '',
       avatar_url: staff.avatar_url || staff.profile_image_url || staff.image || '',
+      default_daily_wage: Number(staff.default_daily_wage) || 0,
       is_active: staff.is_active !== undefined ? staff.is_active : true
     });
     setAvatarError(false);
@@ -585,6 +1017,7 @@ function Staff({
         address: (formData.address || '').trim(),
         emergency_contact: (formData.emergency_contact || '').trim(),
         avatar_url: (formData.avatar_url || '').trim(),
+        default_daily_wage: Math.max(0, Number(formData.default_daily_wage) || 0),
         is_active: formData.is_active
       };
 
@@ -815,6 +1248,45 @@ function Staff({
 
   return (
     <div className="flex flex-col gap-6 pb-24 md:pb-12 animate-fadeIn max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+      {/* Top Segmented Switcher: Staff Directory vs Time Attendance */}
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div className="inline-flex items-center p-1 rounded-2xl bg-slate-100/90 border border-slate-200/80 shadow-2xs">
+          <button
+            type="button"
+            onClick={() => setActiveStaffTab('directory')}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
+              activeStaffTab === 'directory'
+                ? 'bg-white text-indigo-700 shadow-sm ring-1 ring-slate-200/60'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Users className="w-4 h-4" />
+            <span>รายชื่อพนักงาน</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveStaffTab('attendance')}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
+              activeStaffTab === 'attendance'
+                ? 'bg-white text-indigo-700 shadow-sm ring-1 ring-slate-200/60'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Clock className="w-4 h-4" />
+            <span>เวลาเข้า-ออกงาน</span>
+          </button>
+        </div>
+      </div>
+
+      {activeStaffTab === 'attendance' ? (
+        <StaffAttendanceTab
+          staffList={staffList}
+          currentUser={currentUser}
+          canManagePayroll={viewerPerms.canManageCash}
+          onRefreshPayroll={onRefreshHelperPayroll}
+        />
+      ) : (
+        <>
       {/* 1. Header KPI Cards (Interactive Quick Filters) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 sm:gap-4">
         {/* Total Staff */}
@@ -1171,6 +1643,7 @@ function Staff({
                             type="button"
                             onClick={() => {
                               setSelectedStaff(staff);
+                              setDetailModalTab('profile');
                               setIsDetailModalOpen(true);
                             }}
                             className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer"
@@ -1302,6 +1775,7 @@ function Staff({
                     type="button"
                     onClick={() => {
                       setSelectedStaff(staff);
+                      setDetailModalTab('profile');
                       setIsDetailModalOpen(true);
                     }}
                     className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition flex items-center gap-1 cursor-pointer"
@@ -1332,6 +1806,8 @@ function Staff({
           })
         )}
       </div>
+        </>
+      )}
 
       {/* 5. Create / Edit Staff Modal */}
       {modalCloseConfirmDialog}
@@ -1671,6 +2147,33 @@ function Staff({
                         )}
                       </div>
                     </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div>
+                        <label className="block text-sm font-bold text-slate-700 mb-1.5 flex items-center justify-between">
+                          <span className="flex items-center gap-1.5">
+                            <Wallet className="w-4 h-4 text-emerald-600" />
+                            <span>เรทค่าจ้างเหมาวัน (บาท/วัน)</span>
+                          </span>
+                          <span className="text-xs text-slate-400 font-medium">0 = ไม่ระบุ</span>
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          {...register('default_daily_wage')}
+                          placeholder="เช่น 500"
+                          className={`w-full h-[46px] px-4 py-3 bg-white border rounded-xl text-base font-bold text-slate-800 focus:outline-none focus:ring-2 transition ${
+                            errors.default_daily_wage
+                              ? 'border-rose-300 focus:ring-rose-500/20 focus:border-rose-500'
+                              : 'border-slate-200 focus:ring-indigo-500/20 focus:border-indigo-500'
+                          }`}
+                        />
+                        {errors.default_daily_wage && (
+                          <p className="text-xs text-rose-600 font-bold mt-1">{errors.default_daily_wage.message}</p>
+                        )}
+                      </div>
+                    </div>
                   </div>
 
                   {/* Section 3: ข้อมูลติดต่อ & ที่อยู่ */}
@@ -1886,156 +2389,363 @@ function Staff({
       )}
 
       {/* 6. Staff Detail Dossier Modal */}
-      {isDetailModalOpen && selectedStaff && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4">
-          {/* Backdrop */}
-          <div
-            className="fixed inset-0 bg-slate-900/60 backdrop-blur-md backdrop-animate-in"
-            onClick={() => setIsDetailModalOpen(false)}
-          />
+      {isDetailModalOpen && selectedStaff && (() => {
+        const roleInfo = getRoleInfo(selectedStaff.role);
+        const staffPerms = resolveRolePermissions(
+          { role: selectedStaff.role, allowedPages: selectedStaff.allowed_pages },
+          customRoles
+        );
+        const isSuspended =
+          selectedStaff.is_banned_permanent ||
+          selectedStaff.is_active === false ||
+          (selectedStaff.banned_until && new Date(selectedStaff.banned_until) > new Date());
+        const staffCodeDisplay = selectedStaff.id || selectedStaff.staff_code || '-';
 
-          <div
-            className="bg-white w-full max-w-xl sm:rounded-[2.5rem] rounded-2xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[90vh] modal-animate-in"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Header (Sticky) */}
-            <div className="px-5 py-4 sm:px-8 sm:py-6 border-b border-slate-100 flex justify-between items-center bg-white sticky top-0 z-20 shrink-0">
-              <div className="flex items-center gap-3.5">
-                <StaffAvatar
-                  src={selectedStaff.avatar_url || selectedStaff.profile_image_url || selectedStaff.image}
-                  name={selectedStaff.name}
-                  nickname={selectedStaff.nickname}
-                  username={selectedStaff.username}
-                  className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl border border-indigo-100 text-lg sm:text-xl"
-                  fallbackClassName="bg-indigo-50 text-indigo-700 font-black"
-                />
-                <div>
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
-                    <h3 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
-                      {selectedStaff.name || selectedStaff.username}
-                    </h3>
-                    {selectedStaff.nickname && (
-                      <span className="bg-indigo-50 text-indigo-600 text-xs px-2.5 py-0.5 rounded-lg font-bold border border-indigo-100 w-fit">
-                        {selectedStaff.nickname}
+        // Compute age cleanly when birth_date is provided
+        let ageLabel = '';
+        if (selectedStaff.birth_date) {
+          const birth = new Date(selectedStaff.birth_date);
+          if (!Number.isNaN(birth.getTime())) {
+            const today = new Date();
+            let age = today.getFullYear() - birth.getFullYear();
+            const m = today.getMonth() - birth.getMonth();
+            if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age -= 1;
+            if (age >= 0 && age < 120) ageLabel = ` (${age} ปี)`;
+          }
+        }
+
+        const actionBadges = [
+          { label: 'แก้ไขราคา & ต้นทุน', enabled: staffPerms.canEditPricing },
+          { label: 'ลบโปรเจกต์งาน', enabled: staffPerms.canDeleteProject },
+          { label: 'เบิก-ยืมอุปกรณ์', enabled: staffPerms.canBorrowTools },
+          { label: 'จัดการพนักงาน & สิทธิ์', enabled: staffPerms.canManageUsers },
+          { label: 'จัดการคลังธนบัตร', enabled: staffPerms.canManageCash }
+        ];
+
+        const activeDetailTab = viewerPerms.canManageCash ? detailModalTab : 'profile';
+
+        return (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4">
+            {/* Backdrop */}
+            <div
+              className="fixed inset-0 bg-slate-900/60 backdrop-blur-md backdrop-animate-in"
+              onClick={() => setIsDetailModalOpen(false)}
+            />
+
+            <div
+              className={`bg-white w-full ${
+                activeDetailTab === 'payroll' ? 'max-w-3xl' : 'max-w-2xl'
+              } sm:rounded-[2.5rem] rounded-2xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[90vh] modal-animate-in transition-[max-width] duration-200`}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Header (Sticky) */}
+              <div className="px-5 py-4 sm:px-8 sm:py-6 border-b border-slate-100 flex justify-between items-center bg-white sticky top-0 z-20 shrink-0">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <StaffAvatar
+                    src={selectedStaff.avatar_url || selectedStaff.profile_image_url || selectedStaff.image}
+                    name={selectedStaff.name}
+                    nickname={selectedStaff.nickname}
+                    username={selectedStaff.username}
+                    className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl border border-indigo-100 text-lg sm:text-xl shrink-0"
+                    fallbackClassName="bg-indigo-50 text-indigo-700 font-black"
+                  />
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                      <h3 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight truncate">
+                        {selectedStaff.name || selectedStaff.username}
+                      </h3>
+                      {selectedStaff.nickname && (
+                        <span className="bg-indigo-50 text-indigo-600 text-xs px-2.5 py-0.5 rounded-lg font-bold border border-indigo-100 w-fit">
+                          {selectedStaff.nickname}
+                        </span>
+                      )}
+                      <span
+                        className={`text-[11px] px-2 py-0.5 rounded-full font-bold border ${
+                          isSuspended
+                            ? 'bg-rose-50 text-rose-700 border-rose-200'
+                            : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        }`}
+                      >
+                        {isSuspended ? 'ถูกระงับ' : 'พร้อมทำงาน'}
                       </span>
+                    </div>
+                    <div className="text-xs text-slate-500 font-medium flex flex-wrap items-center gap-2 mt-1">
+                      <button
+                        type="button"
+                        onClick={() => handleCopyCode(staffCodeDisplay)}
+                        className="inline-flex items-center gap-1 font-mono font-bold text-indigo-700 bg-indigo-50/70 hover:bg-indigo-100 px-2 py-0.5 rounded-md transition cursor-pointer"
+                        title="คัดลอกรหัสพนักงาน"
+                      >
+                        <span>{staffCodeDisplay}</span>
+                        {copiedCode === staffCodeDisplay ? (
+                          <Check className="w-3 h-3 text-emerald-600" />
+                        ) : (
+                          <Copy className="w-3 h-3 text-indigo-400" />
+                        )}
+                      </button>
+                      <span>•</span>
+                      <span>@{selectedStaff.username}</span>
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsDetailModalOpen(false)}
+                  className="p-2 hover:bg-slate-100 text-slate-400 hover:text-slate-600 rounded-xl transition-colors active:scale-95 cursor-pointer shrink-0"
+                >
+                  <X className="w-5 h-5 sm:w-6 sm:h-6" />
+                </button>
+              </div>
+
+              {/* 2-Tab Navigation Bar (Shown strictly for Finance/Admin with canManageCash) */}
+              {viewerPerms.canManageCash && (
+                <div className="px-5 py-2.5 sm:px-8 border-b border-slate-100 bg-slate-50/70 shrink-0">
+                  <div
+                    role="tablist"
+                    aria-label="หมวดหมู่ข้อมูลพนักงาน"
+                    className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-slate-200/70 border border-slate-200/80"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeDetailTab === 'profile'}
+                      onClick={() => setDetailModalTab('profile')}
+                      className={`py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                        activeDetailTab === 'profile'
+                          ? 'bg-white text-indigo-700 shadow-sm ring-1 ring-slate-200/60'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      <span>👤 ข้อมูลพนักงาน</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeDetailTab === 'payroll'}
+                      onClick={() => setDetailModalTab('payroll')}
+                      className={`py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                        activeDetailTab === 'payroll'
+                          ? 'bg-white text-indigo-700 shadow-sm ring-1 ring-slate-200/60'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      <span>💼 ประวัติงาน &amp; ค่าจ้าง</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Content (Scrollable) */}
+              <div className="flex-1 overflow-y-auto p-5 sm:p-8 custom-scrollbar space-y-6 overscroll-contain">
+                {activeDetailTab === 'profile' ? (
+                  <>
+                {/* 1. ตำแหน่ง & สิทธิ์การใช้งาน */}
+                <div className="space-y-2.5">
+                  <h4 className="text-xs font-extrabold text-slate-500 flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
+                    1. ตำแหน่ง & สิทธิ์การใช้งาน
+                  </h4>
+                  <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <span className="text-xs font-bold text-slate-400 block">ตำแหน่งปัจจุบัน</span>
+                        <span className="text-base font-black text-slate-800">{roleInfo.label}</span>
+                        {roleInfo.desc && (
+                          <p className="text-xs text-slate-500 mt-0.5">{roleInfo.desc}</p>
+                        )}
+                      </div>
+                      <span className={`px-3 py-1 rounded-xl text-xs font-black border shrink-0 ${roleInfo.color}`}>
+                        รหัส {roleInfo.code}
+                      </span>
+                    </div>
+
+                    <div className="pt-2.5 border-t border-slate-200/70">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-[11px] font-bold text-slate-400">สิทธิ์การทำรายการพิเศษ</span>
+                        <span className="text-[11px] font-bold text-indigo-600">
+                          {staffPerms.isAdmin
+                            ? 'เข้าถึงได้ทุกหน้า (Admin)'
+                            : `เข้าถึงได้ ${staffPerms.allowedPages.length} หน้า`}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {actionBadges.map((b) => (
+                          <span
+                            key={b.label}
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border ${
+                              b.enabled
+                                ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                                : 'bg-white text-slate-400 border-slate-200 line-through decoration-slate-300'
+                            }`}
+                          >
+                            {b.enabled ? (
+                              <Check className="w-3 h-3 text-indigo-600" />
+                            ) : (
+                              <Lock className="w-3 h-3 text-slate-300" />
+                            )}
+                            {b.label}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2. ข้อมูลส่วนตัว (แสดงครบทุกช่องเหมือนหน้าแก้ไข) */}
+                <div className="space-y-2.5">
+                  <h4 className="text-xs font-extrabold text-slate-500 flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
+                    2. ข้อมูลส่วนตัว
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                      <span className="text-[11px] font-bold text-slate-400 block">ชื่อ-นามสกุลจริง</span>
+                      <span className="text-sm font-bold text-slate-800 mt-0.5 block">
+                        {selectedStaff.name || <span className="text-slate-400 font-normal">ยังไม่ระบุ</span>}
+                      </span>
+                    </div>
+                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                      <span className="text-[11px] font-bold text-slate-400 block">ชื่อเล่น</span>
+                      <span className="text-sm font-bold text-slate-800 mt-0.5 block">
+                        {selectedStaff.nickname || <span className="text-slate-400 font-normal">ยังไม่ระบุ</span>}
+                      </span>
+                    </div>
+                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                      <span className="text-[11px] font-bold text-slate-400 flex items-center gap-1">
+                        <Calendar className="w-3.5 h-3.5 text-amber-500" />
+                        วันเดือนปีเกิด (พ.ศ.)
+                      </span>
+                      <span className="text-sm font-bold text-slate-800 mt-0.5 block">
+                        {selectedStaff.birth_date ? (
+                          `${formatDate(selectedStaff.birth_date, 'full')}${ageLabel}`
+                        ) : (
+                          <span className="text-slate-400 font-normal">ยังไม่ระบุ</span>
+                        )}
+                      </span>
+                    </div>
+                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                      <span className="text-[11px] font-bold text-slate-400 block">เลขประจำตัวประชาชน (13 หลัก)</span>
+                      <span className="text-sm font-mono font-bold text-slate-800 mt-0.5 block">
+                        {selectedStaff.citizen_id || (
+                          <span className="text-slate-400 font-sans font-normal">ยังไม่ระบุ</span>
+                        )}
+                      </span>
+                    </div>
+                    {viewerPerms.canManageCash && (
+                      <div className="p-3 bg-emerald-50/50 rounded-xl border border-emerald-100 sm:col-span-2">
+                        <span className="text-[11px] font-bold text-emerald-700 flex items-center gap-1">
+                          <Wallet className="w-3.5 h-3.5 text-emerald-600" />
+                          เรทค่าจ้างรายวัน (มาตรฐาน)
+                        </span>
+                        <span className="text-sm font-black text-emerald-900 mt-0.5 block">
+                          {Number(selectedStaff.default_daily_wage) > 0 ? (
+                            `฿${Number(selectedStaff.default_daily_wage).toLocaleString()} / วัน`
+                          ) : (
+                            <span className="text-slate-400 font-normal">ยังไม่ระบุ</span>
+                          )}
+                        </span>
+                      </div>
                     )}
                   </div>
-                  <p className="text-xs text-slate-500 font-medium flex items-center gap-2 mt-0.5">
-                    <span className="font-mono font-bold text-slate-700">{selectedStaff.id || selectedStaff.staff_code}</span>
-                    <span>•</span>
-                    <span>@{selectedStaff.username}</span>
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsDetailModalOpen(false)}
-                className="p-2 hover:bg-slate-100 text-slate-400 hover:text-slate-600 rounded-xl transition-colors active:scale-95 cursor-pointer"
-              >
-                <X className="w-5 h-5 sm:w-6 sm:h-6" />
-              </button>
-            </div>
-
-            {/* Content (Scrollable) */}
-            <div className="flex-1 overflow-y-auto p-5 sm:p-8 custom-scrollbar space-y-5 overscroll-contain">
-              {/* Role badge card */}
-              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 flex items-center justify-between">
-                <div>
-                  <span className="text-xs font-bold text-slate-400 block">ตำแหน่ง</span>
-                  <span className="text-base font-bold text-slate-800">
-                    {getRoleInfo(selectedStaff.role).label}
-                  </span>
-                </div>
-                <span className={`px-3 py-1 rounded-xl text-xs font-black border ${getRoleInfo(selectedStaff.role).color}`}>
-                  รหัส {getRoleInfo(selectedStaff.role).code}
-                </span>
-              </div>
-
-              {/* Contact info list */}
-              <div className="space-y-2.5">
-                <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">ข้อมูลการติดต่อ</h4>
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between text-xs font-bold">
-                  <div className="flex items-center gap-2 text-slate-600">
-                    <Phone className="w-4 h-4 text-indigo-500" />
-                    <span>เบอร์โทรศัพท์:</span>
-                  </div>
-                  {selectedStaff.phone ? (
-                    <a href={`tel:${selectedStaff.phone}`} className="text-indigo-600 hover:underline">
-                      {selectedStaff.phone}
-                    </a>
-                  ) : (
-                    <span className="text-slate-400">-</span>
-                  )}
                 </div>
 
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between text-xs font-bold">
-                  <div className="flex items-center gap-2 text-slate-600">
-                    <Mail className="w-4 h-4 text-purple-500" />
-                    <span>อีเมล:</span>
+                {/* 3. ข้อมูลติดต่อ & ที่อยู่ */}
+                <div className="space-y-2.5">
+                  <h4 className="text-xs font-extrabold text-slate-500 flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
+                    3. ข้อมูลติดต่อ & ที่อยู่
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                      <span className="text-[11px] font-bold text-slate-400 flex items-center gap-1">
+                        <Phone className="w-3.5 h-3.5 text-indigo-500" />
+                        เบอร์โทรศัพท์ติดต่อ
+                      </span>
+                      <div className="text-sm font-bold mt-0.5">
+                        {selectedStaff.phone ? (
+                          <a href={`tel:${selectedStaff.phone}`} className="text-indigo-600 hover:underline">
+                            {selectedStaff.phone}
+                          </a>
+                        ) : (
+                          <span className="text-slate-400 font-normal">ยังไม่ระบุ</span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                      <span className="text-[11px] font-bold text-slate-400 flex items-center gap-1">
+                        <Mail className="w-3.5 h-3.5 text-purple-500" />
+                        อีเมล
+                      </span>
+                      <div className="text-sm font-bold mt-0.5 truncate">
+                        {selectedStaff.email ? (
+                          <a href={`mailto:${selectedStaff.email}`} className="text-indigo-600 hover:underline">
+                            {selectedStaff.email}
+                          </a>
+                        ) : (
+                          <span className="text-slate-400 font-normal">ยังไม่ระบุ</span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 sm:col-span-2">
+                      <span className="text-[11px] font-bold text-slate-400 block">ผู้ติดต่อฉุกเฉิน (ชื่อ & เบอร์โทร)</span>
+                      <span className="text-sm font-bold text-slate-800 mt-0.5 block">
+                        {selectedStaff.emergency_contact || (
+                          <span className="text-slate-400 font-normal">ยังไม่ระบุ</span>
+                        )}
+                      </span>
+                    </div>
+
+                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 sm:col-span-2">
+                      <span className="text-[11px] font-bold text-slate-400 block">ที่อยู่ปัจจุบัน / ที่อยู่ตามบัตร</span>
+                      <span className="text-sm font-medium text-slate-700 mt-0.5 block leading-relaxed">
+                        {selectedStaff.address || (
+                          <span className="text-slate-400 font-normal">ยังไม่ระบุ</span>
+                        )}
+                      </span>
+                    </div>
                   </div>
-                  {selectedStaff.email ? (
-                    <a href={`mailto:${selectedStaff.email}`} className="text-indigo-600 hover:underline">
-                      {selectedStaff.email}
-                    </a>
-                  ) : (
-                    <span className="text-slate-400">-</span>
-                  )}
                 </div>
 
-                {selectedStaff.birth_date && (
-                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between text-xs font-bold">
-                    <div className="flex items-center gap-2 text-slate-600">
-                      <Calendar className="w-4 h-4 text-amber-500" />
-                      <span>วันเดือนปีเกิด:</span>
-                    </div>
-                    <span className="text-slate-800">
-                      {formatDate(selectedStaff.birth_date, 'full')}
-                    </span>
-                  </div>
-                )}
-
-                {selectedStaff.citizen_id && (
-                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between text-xs font-bold">
-                    <div className="flex items-center gap-2 text-slate-600">
-                      <span className="text-sm">🪪</span>
-                      <span>เลขประจำตัวประชาชน:</span>
-                    </div>
-                    <span className="font-mono text-slate-700">{selectedStaff.citizen_id}</span>
-                  </div>
-                )}
-
-                {selectedStaff.emergency_contact && (
-                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between text-xs font-bold">
-                    <div className="flex items-center gap-2 text-slate-600">
-                      <span className="text-sm">🚨</span>
-                      <span>ผู้ติดต่อฉุกเฉิน:</span>
-                    </div>
-                    <span className="text-slate-700">{selectedStaff.emergency_contact}</span>
-                  </div>
-                )}
-
-                {selectedStaff.address && (
-                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-start justify-between text-xs font-bold gap-2">
-                    <div className="flex items-center gap-2 text-slate-600 shrink-0">
-                      <span className="text-sm">🏠</span>
-                      <span>ที่อยู่:</span>
-                    </div>
-                    <span className="text-slate-700 text-right font-normal">{selectedStaff.address}</span>
-                  </div>
-                )}
-
-                {(() => {
-                  const isSuspended = selectedStaff.is_banned_permanent || selectedStaff.is_active === false || (selectedStaff.banned_until && new Date(selectedStaff.banned_until) > new Date());
-                  return (
-                    <div className={`p-3 rounded-xl border flex items-center justify-between text-xs font-bold ${isSuspended ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-slate-50 border-slate-100'}`}>
+                {/* 4. สถานะบัญชี & ความปลอดภัย */}
+                <div className="space-y-2.5">
+                  <h4 className="text-xs font-extrabold text-slate-500 flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
+                    4. สถานะบัญชี & ความปลอดภัย
+                  </h4>
+                  <div
+                    className={`p-4 rounded-2xl border space-y-2.5 ${
+                      isSuspended
+                        ? 'bg-rose-50 border-rose-200 text-rose-800'
+                        : 'bg-slate-50 border-slate-100'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
                       <div className="flex items-center gap-2">
-                        {isSuspended ? <ShieldAlert className="w-4 h-4 text-rose-600" /> : <CheckCircle2 className="w-4 h-4 text-emerald-500" />}
-                        <span>สถานะบัญชี:</span>
+                        {isSuspended ? (
+                          <ShieldAlert className="w-4 h-4 text-rose-600" />
+                        ) : (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                        )}
+                        <span className={isSuspended ? 'text-rose-700 font-black' : 'text-emerald-700'}>
+                          {isSuspended
+                            ? selectedStaff.is_banned_permanent
+                              ? 'ระงับการใช้งานถาวร'
+                              : 'ถูกระงับการใช้งานชั่วคราว'
+                            : 'เปิดใช้งานปกติ (พร้อมปฏิบัติงาน)'}
+                        </span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className={isSuspended ? 'text-rose-700 font-black' : 'text-emerald-600'}>
-                          {isSuspended ? (selectedStaff.is_banned_permanent ? '🔴 ระงับการใช้งานถาวร' : '🟠 ถูกระงับการใช้งาน') : '🟢 พร้อมปฏิบัติงาน'}
-                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleGenerateResetLink(selectedStaff)}
+                          disabled={isGeneratingResetLink}
+                          className="px-3 py-1.5 bg-white hover:bg-indigo-50 text-indigo-600 border border-indigo-200 rounded-xl text-xs font-bold transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        >
+                          <KeyRound className="w-3.5 h-3.5" />
+                          <span>ส่งลิงก์ตั้งรหัสใหม่</span>
+                        </button>
                         {isSuspended && (
                           <button
                             type="button"
@@ -2043,42 +2753,710 @@ function Staff({
                               setIsDetailModalOpen(false);
                               handleOpenSuspendModal(selectedStaff);
                             }}
-                            className="px-2 py-0.5 bg-rose-600 hover:bg-rose-700 text-white rounded-md text-xs font-bold shadow-xs cursor-pointer"
+                            className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer"
                           >
-                            จัดการ
+                            จัดการการระงับ
                           </button>
                         )}
                       </div>
                     </div>
-                  );
-                })()}
+
+                    {isSuspended && (selectedStaff.ban_reason || selectedStaff.banned_until) && (
+                      <div className="pt-2 border-t border-rose-200/70 text-xs text-rose-700 space-y-1">
+                        {selectedStaff.ban_reason && (
+                          <p>
+                            <span className="font-bold">เหตุผล:</span> {selectedStaff.ban_reason}
+                          </p>
+                        )}
+                        {selectedStaff.banned_until && !selectedStaff.is_banned_permanent && (
+                          <p>
+                            <span className="font-bold">ระงับถึง:</span>{' '}
+                            {formatDate(selectedStaff.banned_until, 'full')}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+                  </>
+                ) : viewerPerms.canManageCash && dossierStatement ? (
+                  /* Tab 2: ประวัติงาน & สรุปค่าจ้าง (เรียงตามวันที่) — STRICT Finance/Admin RBAC */
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h4 className="text-xs font-extrabold text-slate-500 flex items-center gap-1.5">
+                        <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
+                        ประวัติงาน &amp; สรุปค่าจ้าง (เรียงตามวันที่)
+                      </h4>
+                      <span className="text-[11px] font-bold text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full border border-indigo-100">
+                        {dossierDateRange.periodLabel}
+                      </span>
+                    </div>
+
+                    <div className="p-4 sm:p-5 bg-slate-50 rounded-2xl border border-slate-100 space-y-4">
+                      {/* Date / Period Filter Pills */}
+                      <div className="space-y-2.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {[
+                            { id: 'this_month', label: 'เดือนนี้' },
+                            { id: 'last_month', label: 'เดือนที่แล้ว' },
+                            { id: 'custom', label: 'เลือกช่วงวันที่' },
+                            { id: 'all', label: 'ทั้งหมด' }
+                          ].map((pill) => {
+                            const isActivePill = dossierPeriodMode === pill.id;
+                            return (
+                              <button
+                                key={pill.id}
+                                type="button"
+                                onClick={() => setDossierPeriodMode(pill.id)}
+                                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border ${
+                                  isActivePill
+                                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                                    : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300 hover:text-indigo-600'
+                                }`}
+                              >
+                                {pill.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {dossierPeriodMode === 'custom' && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 bg-white rounded-xl border border-slate-200/80">
+                            <div>
+                              <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                                ตั้งแต่วันที่
+                              </label>
+                              <ModernDateTimePicker
+                                value={dossierCustomStart}
+                                onChange={(e) => setDossierCustomStart(extractPickerDateStr(e))}
+                                placeholder="เลือกวันเริ่มต้น"
+                                hasTime={false}
+                                compact
+                                className="h-9"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                                ถึงวันที่
+                              </label>
+                              <ModernDateTimePicker
+                                value={dossierCustomEnd}
+                                onChange={(e) => setDossierCustomEnd(extractPickerDateStr(e))}
+                                placeholder="เลือกวันสิ้นสุด"
+                                hasTime={false}
+                                minDate={dossierCustomStart || undefined}
+                                compact
+                                className="h-9"
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Summary Grid (4 compact cards) */}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        {/* 1. เหมาทั้งวัน */}
+                        <div className="p-3 bg-white rounded-xl border border-slate-200/80 flex flex-col justify-between">
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-[11px] font-bold text-slate-500">เหมาทั้งวัน</span>
+                            <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700">
+                              {dossierStatement.dailyCount} วัน
+                            </span>
+                          </div>
+                          <span className="text-sm sm:text-base font-black text-slate-800 mt-1.5 block">
+                            ฿{dossierStatement.dailyTotal.toLocaleString()}
+                          </span>
+                        </div>
+
+                        {/* 2. รายโปรเจกต์ */}
+                        <div className="p-3 bg-white rounded-xl border border-slate-200/80 flex flex-col justify-between">
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-[11px] font-bold text-slate-500">รายโปรเจกต์</span>
+                            <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700">
+                              {dossierStatement.projectCount} งาน
+                            </span>
+                          </div>
+                          <span className="text-sm sm:text-base font-black text-slate-800 mt-1.5 block">
+                            ฿{dossierStatement.projectTotal.toLocaleString()}
+                          </span>
+                        </div>
+
+                        {/* 3. จ่าย/เบิกแล้ว */}
+                        <div className="p-3 bg-white rounded-xl border border-slate-200/80 flex flex-col justify-between">
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-[11px] font-bold text-slate-500">จ่าย/เบิกแล้ว</span>
+                          </div>
+                          <span className="text-sm sm:text-base font-black text-slate-700 mt-1.5 block">
+                            -฿
+                            {(
+                              dossierStatement.paidDirectlyTotal +
+                              dossierStatement.advanceTotal +
+                              dossierStatement.settlementTotal
+                            ).toLocaleString()}
+                          </span>
+                          {dossierStatement.priorCarryOver !== 0 && (
+                            <span
+                              className={`mt-1 inline-block w-fit text-[10px] font-extrabold px-1.5 py-0.5 rounded-md border ${
+                                dossierStatement.priorCarryOver > 0
+                                  ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                  : 'bg-violet-50 text-violet-700 border-violet-200'
+                              }`}
+                            >
+                              ยกมาจากงวดก่อน{' '}
+                              {dossierStatement.priorCarryOver > 0
+                                ? `+฿${dossierStatement.priorCarryOver.toLocaleString()}`
+                                : `-฿${Math.abs(dossierStatement.priorCarryOver).toLocaleString()}`}
+                            </span>
+                          )}
+                        </div>
+
+                        {/* 4. คงเหลือค้างโอน */}
+                        <div
+                          className={`p-3 rounded-xl border flex flex-col justify-between ${
+                            dossierStatement.closingBalance < 0
+                              ? 'bg-violet-50 border-violet-200'
+                              : dossierStatement.closingBalance > 0
+                                ? 'bg-amber-50/80 border-amber-200'
+                                : 'bg-emerald-50/70 border-emerald-200'
+                          }`}
+                        >
+                          <span
+                            className={`text-[11px] font-bold ${
+                              dossierStatement.closingBalance < 0
+                                ? 'text-violet-700'
+                                : dossierStatement.closingBalance > 0
+                                  ? 'text-amber-800'
+                                  : 'text-emerald-700'
+                            }`}
+                          >
+                            คงเหลือค้างโอน
+                          </span>
+                          {dossierStatement.closingBalance < 0 ? (
+                            <span className="text-xs sm:text-sm font-black text-violet-700 mt-1.5 block leading-snug">
+                              เบิกเกิน -฿{Math.abs(dossierStatement.closingBalance).toLocaleString()} (ยกไปหักต่อ)
+                            </span>
+                          ) : (
+                            <span
+                              className={`text-sm sm:text-base font-black mt-1.5 block ${
+                                dossierStatement.closingBalance > 0 ? 'text-amber-800' : 'text-emerald-700'
+                              }`}
+                            >
+                              ฿{dossierStatement.closingBalance.toLocaleString()}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Quick Mini-Actions */}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActiveQuickAction((prev) => (prev === 'daily' ? null : 'daily'))
+                          }
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                            activeQuickAction === 'daily'
+                              ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                              : 'bg-white text-indigo-700 border-indigo-200 hover:bg-indigo-50'
+                          }`}
+                        >
+                          + ลงค่าจ้างรายวัน
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActiveQuickAction((prev) => (prev === 'advance' ? null : 'advance'))
+                          }
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                            activeQuickAction === 'advance'
+                              ? 'bg-violet-600 text-white border-violet-600 shadow-xs'
+                              : 'bg-white text-violet-700 border-violet-200 hover:bg-violet-50'
+                          }`}
+                        >
+                          💸 บันทึกเบิกล่วงหน้า
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={handleCopyLineSummary}
+                          className="px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 transition cursor-pointer"
+                        >
+                          📋 คัดลอกสรุป LINE
+                        </button>
+
+                        {dossierStatement.closingBalance > 0 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActiveQuickAction((prev) => (prev === 'settle' ? null : 'settle'))
+                            }
+                            className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                              activeQuickAction === 'settle'
+                                ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                                : 'bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100'
+                            }`}
+                          >
+                            ✅ โอนเคลียร์ยอด
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Inline Quick Form: + ลงค่าจ้างรายวัน */}
+                      {activeQuickAction === 'daily' && (
+                        <form
+                          onSubmit={handleSubmitDailyWage}
+                          className="p-3.5 bg-white rounded-xl border border-indigo-200 space-y-3"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-extrabold text-indigo-800">
+                              ลงค่าจ้างเหมาทั้งวัน
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setActiveQuickAction(null)}
+                              className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                              <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                                วันที่ทำงาน *
+                              </label>
+                              <ModernDateTimePicker
+                                value={dailyWageForm.date}
+                                onChange={(e) =>
+                                  setDailyWageForm((prev) => ({
+                                    ...prev,
+                                    date: extractPickerDateStr(e)
+                                  }))
+                                }
+                                placeholder="เลือกวันที่"
+                                hasTime={false}
+                                compact
+                                className="h-9"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                                จำนวนเงินค่าจ้าง (บาท) *
+                              </label>
+                              <input
+                                type="number"
+                                min="1"
+                                step="any"
+                                value={dailyWageForm.amount}
+                                onChange={(e) =>
+                                  setDailyWageForm((prev) => ({ ...prev, amount: e.target.value }))
+                                }
+                                placeholder="เช่น 500"
+                                className="w-full h-9 px-3 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end">
+                            <div>
+                              <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                                หมายเหตุ / รายละเอียดงาน
+                              </label>
+                              <input
+                                type="text"
+                                value={dailyWageForm.note}
+                                onChange={(e) =>
+                                  setDailyWageForm((prev) => ({ ...prev, note: e.target.value }))
+                                }
+                                placeholder="เช่น เตรียมดอกไม้หน้าร้าน"
+                                className="w-full h-9 px-3 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                              />
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDailyWageForm((prev) => ({
+                                  ...prev,
+                                  paidImmediately: !prev.paidImmediately
+                                }))
+                              }
+                              className={`h-9 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                                dailyWageForm.paidImmediately
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-slate-300'
+                              }`}
+                            >
+                              <span>
+                                {dailyWageForm.paidImmediately
+                                  ? '✅ จ่ายเงินสด/โอนทันทีแล้ว'
+                                  : '⏳ รอจ่ายรวมปลายงวด'}
+                              </span>
+                            </button>
+                          </div>
+
+                          {dailyOverlapWarning.hasOverlap && (
+                            <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold flex items-start gap-2">
+                              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                              <span>{dailyOverlapWarning.message}</span>
+                            </div>
+                          )}
+
+                          <div className="flex items-center justify-end gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={() => setActiveQuickAction(null)}
+                              className="px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 cursor-pointer"
+                            >
+                              ยกเลิก
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={isSubmittingPayroll}
+                              className="px-4 py-1.5 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                            >
+                              {isSubmittingPayroll && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                              <span>บันทึกค่าจ้างรายวัน</span>
+                            </button>
+                          </div>
+                        </form>
+                      )}
+
+                      {/* Inline Quick Form: 💸 บันทึกเบิกล่วงหน้า */}
+                      {activeQuickAction === 'advance' && (
+                        <form
+                          onSubmit={handleSubmitAdvance}
+                          className="p-3.5 bg-white rounded-xl border border-violet-200 space-y-3"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-extrabold text-violet-800">
+                              💸 บันทึกเบิกล่วงหน้า / จ่ายระหว่างงวด
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setActiveQuickAction(null)}
+                              className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <div>
+                              <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                                วันที่เบิก *
+                              </label>
+                              <ModernDateTimePicker
+                                value={advanceForm.date}
+                                onChange={(e) =>
+                                  setAdvanceForm((prev) => ({
+                                    ...prev,
+                                    date: extractPickerDateStr(e)
+                                  }))
+                                }
+                                placeholder="เลือกวันที่"
+                                hasTime={false}
+                                compact
+                                className="h-9"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                                จำนวนเงินเบิก (บาท) *
+                              </label>
+                              <input
+                                type="number"
+                                min="1"
+                                step="any"
+                                value={advanceForm.amount}
+                                onChange={(e) =>
+                                  setAdvanceForm((prev) => ({ ...prev, amount: e.target.value }))
+                                }
+                                placeholder="เช่น 1000"
+                                className="w-full h-9 px-3 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                                หมายเหตุ
+                              </label>
+                              <input
+                                type="text"
+                                value={advanceForm.note}
+                                onChange={(e) =>
+                                  setAdvanceForm((prev) => ({ ...prev, note: e.target.value }))
+                                }
+                                placeholder="เช่น โอนเบิกล่วงหน้า"
+                                className="w-full h-9 px-3 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-end gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={() => setActiveQuickAction(null)}
+                              className="px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 cursor-pointer"
+                            >
+                              ยกเลิก
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={isSubmittingPayroll}
+                              className="px-4 py-1.5 rounded-xl text-xs font-bold text-white bg-violet-600 hover:bg-violet-700 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                            >
+                              {isSubmittingPayroll && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                              <span>บันทึกเบิกล่วงหน้า</span>
+                            </button>
+                          </div>
+                        </form>
+                      )}
+
+                      {/* Inline Quick Confirm: ✅ โอนเคลียร์ยอด */}
+                      {activeQuickAction === 'settle' && dossierStatement.closingBalance > 0 && (
+                        <form
+                          onSubmit={handleConfirmSettleBalance}
+                          className="p-3.5 bg-emerald-50/80 rounded-xl border border-emerald-200 space-y-3"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <span className="text-xs font-extrabold text-emerald-900 block">
+                                ✅ ยืนยันโอนเคลียร์ยอดคงเหลือสุทธิ ฿
+                                {dossierStatement.closingBalance.toLocaleString()}
+                              </span>
+                              <span className="text-[11px] font-medium text-emerald-700">
+                                ระบบจะบันทึกยอดโอนเคลียร์และปรับสถานะงานค้างจ่าย{' '}
+                                {dossierStatement.settleableWorkItems.length} รายการเป็นเคลียร์แล้วอัตโนมัติ
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setActiveQuickAction(null)}
+                              className="text-emerald-600 hover:text-emerald-800 cursor-pointer shrink-0"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                              <label className="block text-[11px] font-bold text-emerald-800 mb-1">
+                                วันที่โอนเคลียร์ยอด *
+                              </label>
+                              <ModernDateTimePicker
+                                value={settleForm.date}
+                                onChange={(e) =>
+                                  setSettleForm((prev) => ({
+                                    ...prev,
+                                    date: extractPickerDateStr(e)
+                                  }))
+                                }
+                                placeholder="เลือกวันที่โอน"
+                                hasTime={false}
+                                compact
+                                className="h-9"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-[11px] font-bold text-emerald-800 mb-1">
+                                หมายเหตุการโอน
+                              </label>
+                              <input
+                                type="text"
+                                value={settleForm.note}
+                                onChange={(e) =>
+                                  setSettleForm((prev) => ({ ...prev, note: e.target.value }))
+                                }
+                                placeholder="เช่น โอนเข้าบัญชีเรียบร้อย"
+                                className="w-full h-9 px-3 bg-white border border-emerald-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-end gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={() => setActiveQuickAction(null)}
+                              className="px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 bg-white border border-slate-200 hover:bg-slate-100 cursor-pointer"
+                            >
+                              ยกเลิก
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={isSubmittingPayroll}
+                              className="px-4 py-1.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                            >
+                              {isSubmittingPayroll && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                              <span>
+                                ยืนยันโอนเคลียร์ ฿{dossierStatement.closingBalance.toLocaleString()}
+                              </span>
+                            </button>
+                          </div>
+                        </form>
+                      )}
+
+                      {/* Chronological Timeline List */}
+                      {dossierStatement.timeline.length === 0 ? (
+                        <div className="py-7 px-4 bg-white rounded-xl border border-dashed border-slate-200 text-center">
+                          <Wallet className="w-6 h-6 text-slate-300 mx-auto mb-1.5" />
+                          <p className="text-xs font-bold text-slate-400">
+                            ยังไม่มีรายการค่าจ้างในช่วงเวลานี้
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          {dossierStatement.timeline.map((ev) => {
+                            const projCode = ev.projectId
+                              ? /^p-/i.test(String(ev.projectId).trim())
+                                ? String(ev.projectId).trim()
+                                : `P-${String(ev.projectId).trim()}`
+                              : '';
+
+                            let badgeLabel = 'เหมาทั้งวัน';
+                            let badgeClass = 'bg-indigo-50 text-indigo-700 border-indigo-200';
+                            if (ev.kind === 'PROJECT_WAGE') {
+                              badgeLabel = projCode ? `โปรเจกต์ [${projCode}]` : 'โปรเจกต์';
+                              badgeClass = 'bg-amber-50 text-amber-800 border-amber-200';
+                            } else if (ev.kind === 'ADVANCE') {
+                              badgeLabel = 'เบิกล่วงหน้า';
+                              badgeClass = 'bg-violet-50 text-violet-700 border-violet-200';
+                            } else if (ev.kind === 'SETTLEMENT') {
+                              badgeLabel = 'โอนเคลียร์ยอด';
+                              badgeClass = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+                            }
+
+                            const titleText =
+                              ev.kind === 'PROJECT_WAGE'
+                                ? [
+                                    ev.projectName,
+                                    ev.note && ev.note !== ev.projectName ? ev.note : '',
+                                    ev.customerName ? `(${ev.customerName})` : ''
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' • ') ||
+                                  ev.category ||
+                                  'ค่าจ้างรายโปรเจกต์'
+                                : ev.kind === 'DAILY_WAGE'
+                                  ? ev.note || 'ค่าจ้างเหมาเต็มวัน'
+                                  : ev.kind === 'ADVANCE'
+                                    ? ev.note || 'เบิกล่วงหน้าระหว่างงวด'
+                                    : ev.note || 'โอนเคลียร์ยอดค่าจ้างสุทธิ';
+
+                            const isDeduction = ev.kind === 'ADVANCE' || ev.kind === 'SETTLEMENT';
+                            const isOpenWorkItem =
+                              (ev.kind === 'DAILY_WAGE' || ev.kind === 'PROJECT_WAGE') &&
+                              !ev.settlementId;
+                            const isSettledWorkItem =
+                              (ev.kind === 'DAILY_WAGE' || ev.kind === 'PROJECT_WAGE') &&
+                              Boolean(ev.settlementId);
+                            const isItemToggling = togglingWageId === `${ev.kind}:${ev.id}`;
+
+                            return (
+                              <div
+                                key={`${ev.kind}-${ev.id}`}
+                                className="p-3 bg-white rounded-xl border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                              >
+                                <div className="min-w-0 space-y-1">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="text-[11px] font-mono font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
+                                      {formatDateOnlyTH(ev.date)}
+                                    </span>
+                                    <span
+                                      className={`text-[11px] font-extrabold px-2 py-0.5 rounded-md border ${badgeClass}`}
+                                    >
+                                      {badgeLabel}
+                                    </span>
+                                    {ev.hasSameDayMix && (
+                                      <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
+                                        ⚡ วันเดียว 2 รูปแบบ
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p className="text-xs font-bold text-slate-800 break-words">
+                                    {titleText}
+                                  </p>
+                                </div>
+
+                                <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0 pt-1 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+                                  <span
+                                    className={`text-sm font-black ${
+                                      ev.kind === 'ADVANCE'
+                                        ? 'text-violet-700'
+                                        : ev.kind === 'SETTLEMENT'
+                                          ? 'text-emerald-700'
+                                          : 'text-slate-800'
+                                    }`}
+                                  >
+                                    {isDeduction ? '-' : ''}฿{ev.amount.toLocaleString()}
+                                  </span>
+
+                                  {isOpenWorkItem && (
+                                    <button
+                                      type="button"
+                                      disabled={Boolean(togglingWageId)}
+                                      onClick={() => handleToggleWageItemPaid(ev)}
+                                      title="คลิกเพื่อสลับสถานะ รอจ่าย / จ่ายแล้ว"
+                                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer inline-flex items-center gap-1 shrink-0 disabled:opacity-50 ${
+                                        ev.payoutStatus === 'paid'
+                                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                                          : 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'
+                                      }`}
+                                    >
+                                      {isItemToggling && (
+                                        <Loader2 className="w-3 h-3 animate-spin" />
+                                      )}
+                                      <span>
+                                        {ev.payoutStatus === 'paid' ? '✅ จ่ายแล้ว' : '⏳ รอจ่าย'}
+                                      </span>
+                                    </button>
+                                  )}
+
+                                  {isSettledWorkItem && (
+                                    <span className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
+                                      ✅ เคลียร์ยอดแล้ว
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+
+              {/* Actions (Sticky Footer) */}
+              <div className="px-5 py-4 sm:px-8 sm:py-5 border-t border-slate-100 bg-white/95 backdrop-blur-xl sticky bottom-0 z-30 flex items-center justify-between gap-3 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsDetailModalOpen(false)}
+                  className="py-3 px-6 rounded-2xl text-slate-600 bg-slate-100/80 hover:bg-slate-200 font-bold text-sm transition-all active:scale-95 cursor-pointer"
+                >
+                  ปิดหน้าต่าง
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsDetailModalOpen(false);
+                    handleOpenEditModal(selectedStaff, false);
+                  }}
+                  className="py-3 px-7 sm:px-8 bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-2xl font-bold text-sm shadow-xl shadow-indigo-200 hover:shadow-indigo-300 hover:-translate-y-0.5 hover:scale-[1.01] transition-all duration-300 flex items-center justify-center gap-2 active:scale-95 cursor-pointer"
+                >
+                  <Edit className="w-4 h-4" />
+                  <span>แก้ไขข้อมูลพนักงาน</span>
+                </button>
               </div>
             </div>
-
-            {/* Actions (Sticky Footer) */}
-            <div className="px-5 py-4 sm:px-8 sm:py-5 border-t border-slate-100 bg-white/95 backdrop-blur-xl sticky bottom-0 z-30 flex items-center justify-between gap-3 shrink-0">
-              <button
-                type="button"
-                onClick={() => setIsDetailModalOpen(false)}
-                className="py-3 px-6 rounded-2xl text-slate-600 bg-slate-100/80 hover:bg-slate-200 font-bold text-sm transition-all active:scale-95 cursor-pointer"
-              >
-                ปิดหน้าต่าง
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsDetailModalOpen(false);
-                  handleOpenEditModal(selectedStaff, false);
-                }}
-                className="py-3 px-7 sm:px-8 bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-2xl font-bold text-sm shadow-xl shadow-indigo-200 hover:shadow-indigo-300 hover:-translate-y-0.5 hover:scale-[1.01] transition-all duration-300 flex items-center justify-center gap-2 active:scale-95 cursor-pointer"
-              >
-                <Edit className="w-4 h-4" />
-                <span>แก้ไขข้อมูลพนักงาน</span>
-              </button>
-            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* One-Time Password Reset Link + QR Modal */}
       <PasswordResetLinkModal

@@ -5,6 +5,29 @@ import { artistFormSchema, artistPayloadSchema } from './artistSchema.js';
 import { inventoryItemFormSchema, inventoryItemPayloadSchema } from './inventorySchema.js';
 import { quotationFormSchema, quotationPayloadSchema } from './quotationSchema.js';
 import { projectPayloadSchema } from './projectSchema.js';
+import {
+  dailyWageFormSchema,
+  dailyWagePayloadSchema,
+  advanceFormSchema,
+  advancePayloadSchema,
+  voucherSettlementFormSchema,
+  voucherSettlementPayloadSchema,
+  attendanceStatusEnum,
+  attendanceFormSchema,
+  attendancePayloadSchema
+} from './payrollAndAttendanceSchema.js';
+import {
+  loginFormSchema,
+  resetPasswordFormSchema,
+  userProfileFormSchema,
+  customRoleFormSchema,
+  financeTxItemSchema,
+  financeTxFormSchema,
+  categoryFormSchema,
+  assetUnitFormSchema,
+  recipientFormSchema,
+  stockAdjustFormSchema
+} from './miscFormsSchema.js';
 
 export {
   staffFormSchema,
@@ -19,7 +42,26 @@ export {
   inventoryItemPayloadSchema,
   quotationFormSchema,
   quotationPayloadSchema,
-  projectPayloadSchema
+  projectPayloadSchema,
+  dailyWageFormSchema,
+  dailyWagePayloadSchema,
+  advanceFormSchema,
+  advancePayloadSchema,
+  voucherSettlementFormSchema,
+  voucherSettlementPayloadSchema,
+  attendanceStatusEnum,
+  attendanceFormSchema,
+  attendancePayloadSchema,
+  loginFormSchema,
+  resetPasswordFormSchema,
+  userProfileFormSchema,
+  customRoleFormSchema,
+  financeTxItemSchema,
+  financeTxFormSchema,
+  categoryFormSchema,
+  assetUnitFormSchema,
+  recipientFormSchema,
+  stockAdjustFormSchema
 };
 
 /**

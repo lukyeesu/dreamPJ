@@ -1,16 +1,28 @@
 import React, { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { Clipboard, User, Lock, Eye, EyeOff, Loader2, LogIn, AlertCircle } from 'lucide-react';
 import { processImageUrl } from '../../utils/formatters';
+import { loginFormSchema } from '../../schemas/miscFormsSchema';
 
 export const LoginScreen = ({ onLogin, isLoading, loginError, shopInfo }) => {
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    onLogin(username, password, rememberMe);
+  const {
+    register,
+    handleSubmit,
+    formState: { errors }
+  } = useForm({
+    resolver: zodResolver(loginFormSchema),
+    defaultValues: {
+      username: '',
+      password: ''
+    }
+  });
+
+  const onValidSubmit = (data) => {
+    onLogin(data.username, data.password, rememberMe);
   };
 
   return (
@@ -43,21 +55,29 @@ export const LoginScreen = ({ onLogin, isLoading, loginError, shopInfo }) => {
           <p className="text-slate-500 text-sm mt-2 font-medium">เข้าสู่ระบบเพื่อจัดการแผนงาน</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleSubmit(onValidSubmit)} noValidate className="space-y-5">
           <div>
             <label className="block text-sm font-bold text-slate-700 mb-2 ml-1">ชื่อผู้ใช้งาน</label>
             <div className="relative">
               <User className="absolute left-4 top-3.5 w-5 h-5 text-slate-400" />
               <input
                 type="text"
-                value={username}
                 disabled={isLoading}
-                onChange={(e) => setUsername(e.target.value)}
-                className="w-full pl-12 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all font-medium disabled:opacity-50"
+                {...register('username')}
+                className={`w-full pl-12 pr-4 py-3 bg-slate-50 border rounded-xl focus:outline-none focus:ring-2 transition-all font-medium disabled:opacity-50 ${
+                  errors.username
+                    ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-500'
+                    : 'border-slate-200 focus:ring-indigo-500/20 focus:border-indigo-500'
+                }`}
                 placeholder="Username"
-                required
               />
             </div>
+            {errors.username && (
+              <p className="text-rose-500 text-xs font-bold mt-1.5 ml-1 flex items-center gap-1">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                {errors.username.message}
+              </p>
+            )}
           </div>
 
           <div>
@@ -66,12 +86,14 @@ export const LoginScreen = ({ onLogin, isLoading, loginError, shopInfo }) => {
               <Lock className="absolute left-4 top-3.5 w-5 h-5 text-slate-400" />
               <input
                 type={showPassword ? "text" : "password"}
-                value={password}
                 disabled={isLoading}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full pl-12 pr-12 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all font-medium disabled:opacity-50"
+                {...register('password')}
+                className={`w-full pl-12 pr-12 py-3 bg-slate-50 border rounded-xl focus:outline-none focus:ring-2 transition-all font-medium disabled:opacity-50 ${
+                  errors.password
+                    ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-500'
+                    : 'border-slate-200 focus:ring-indigo-500/20 focus:border-indigo-500'
+                }`}
                 placeholder="••••••••"
-                required
               />
               <button
                 type="button"
@@ -81,6 +103,12 @@ export const LoginScreen = ({ onLogin, isLoading, loginError, shopInfo }) => {
                 {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
               </button>
             </div>
+            {errors.password && (
+              <p className="text-rose-500 text-xs font-bold mt-1.5 ml-1 flex items-center gap-1">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                {errors.password.message}
+              </p>
+            )}
           </div>
 
           <div className="flex items-center gap-2 ml-1">

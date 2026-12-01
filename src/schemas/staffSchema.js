@@ -18,6 +18,7 @@ export const staffFormSchema = z.object({
   emergency_contact: z.string().trim().optional().default(''),
   address: z.string().trim().optional().default(''),
   avatar_url: z.string().trim().optional().default(''),
+  default_daily_wage: z.coerce.number().min(0, 'เรทค่าจ้างต้องไม่ติดลบ').optional().default(0),
   is_active: z.boolean().default(true)
 }).refine(data => (!data.password && !data.confirmPassword) || data.password === data.confirmPassword, {
   message: 'รหัสผ่านและยืนยันรหัสผ่านไม่ตรงกัน',

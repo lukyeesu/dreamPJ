@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import {
   KeyRound,
   User,
@@ -18,6 +20,7 @@ import {
 } from '../../services/syncService';
 import { processImageUrl } from '../../utils/formatters';
 import { ensureThemeStylesheet } from '../../utils/themeManager';
+import { resetPasswordFormSchema } from '../../schemas/miscFormsSchema';
 
 export default function ResetPasswordView({ token, shopInfo = {}, onBackToLogin }) {
   const [status, setStatus] = useState('loading'); // 'loading' | 'invalid' | 'valid' | 'success'
@@ -25,13 +28,26 @@ export default function ResetPasswordView({ token, shopInfo = {}, onBackToLogin 
   const [staffInfo, setStaffInfo] = useState(null);
   const [remainingSeconds, setRemainingSeconds] = useState(0);
 
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [logoError, setLogoError] = useState(false);
+
+  const {
+    register,
+    handleSubmit,
+    watch,
+    reset,
+    formState: { errors }
+  } = useForm({
+    resolver: zodResolver(resetPasswordFormSchema),
+    defaultValues: {
+      newPassword: '',
+      confirmPassword: ''
+    },
+    mode: 'onTouched'
+  });
 
   useEffect(() => {
     ensureThemeStylesheet();
@@ -121,8 +137,14 @@ export default function ResetPasswordView({ token, shopInfo = {}, onBackToLogin 
     return () => window.clearInterval(intervalId);
   }, [status, staffInfo?.expiresAt]);
 
-  const isMinLength = password.trim().length >= 6;
-  const isMatching = password.trim().length > 0 && password === confirmPassword;
+  const newPasswordValue = watch('newPassword') || '';
+  const confirmPasswordValue = watch('confirmPassword') || '';
+
+  const isMinLength =
+    newPasswordValue.length >= 8 &&
+    /[A-Za-z]/.test(newPasswordValue) &&
+    /\d/.test(newPasswordValue);
+  const isMatching = newPasswordValue.length > 0 && newPasswordValue === confirmPasswordValue;
 
   const mins = String(Math.floor(remainingSeconds / 60)).padStart(2, '0');
   const secs = String(remainingSeconds % 60).padStart(2, '0');
@@ -141,9 +163,8 @@ export default function ResetPasswordView({ token, shopInfo = {}, onBackToLogin 
     return 'ลิงก์เปลี่ยนรหัสผ่านไม่ถูกต้องหรือถูกยกเลิกแล้ว';
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!isMinLength || !isMatching || isSubmitting) return;
+  const onValidSubmit = async (data) => {
+    if (isSubmitting) return;
 
     if (staffInfo?.expiresAt && Date.now() >= staffInfo.expiresAt) {
       setInvalidReason('EXPIRED');
@@ -156,7 +177,7 @@ export default function ResetPasswordView({ token, shopInfo = {}, onBackToLogin 
 
     try {
       const cleanToken = typeof token === 'string' ? token.trim() : '';
-      const result = await consumeStaffResetTokenSync(cleanToken, password);
+      const result = await consumeStaffResetTokenSync(cleanToken, data.newPassword);
 
       if (result && result.success === false) {
         if (result.reason === 'EXPIRED' || result.reason === 'USED') {
@@ -168,8 +189,7 @@ export default function ResetPasswordView({ token, shopInfo = {}, onBackToLogin 
         return;
       }
 
-      setPassword('');
-      setConfirmPassword('');
+      reset({ newPassword: '', confirmPassword: '' });
       setStatus('success');
     } catch (err) {
       const errCode = err?.code || err?.reason;
@@ -267,7 +287,7 @@ export default function ResetPasswordView({ token, shopInfo = {}, onBackToLogin 
 
         {/* State 3: Active Form */}
         {status === 'valid' && staffInfo && (
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          <form onSubmit={handleSubmit(onValidSubmit)} noValidate className="mt-6 space-y-4">
             {/* Staff Account Summary & Live Countdown Box */}
             <div className="rounded-2xl bg-slate-50/90 border border-slate-100 p-3.5 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
@@ -317,15 +337,19 @@ export default function ResetPasswordView({ token, shopInfo = {}, onBackToLogin 
                 <input
                   id="new-password-input"
                   type={showPass ? 'text' : 'password'}
-                  value={password}
                   disabled={isSubmitting}
                   autoComplete="new-password"
-                  onChange={(e) => {
-                    setPassword(e.target.value);
-                    if (submitError) setSubmitError('');
-                  }}
-                  placeholder="กำหนดรหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร)"
-                  className="w-full h-11 pl-10 pr-10 rounded-xl bg-white border border-slate-200 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 transition disabled:opacity-60"
+                  {...register('newPassword', {
+                    onChange: () => {
+                      if (submitError) setSubmitError('');
+                    }
+                  })}
+                  placeholder="กำหนดรหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร รวมตัวอักษรและตัวเลข)"
+                  className={`w-full h-11 pl-10 pr-10 rounded-xl bg-white border text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition disabled:opacity-60 ${
+                    errors.newPassword
+                      ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-500'
+                      : 'border-slate-200 focus:ring-violet-500/20 focus:border-violet-500'
+                  }`}
                 />
                 <button
                   type="button"
@@ -336,6 +360,12 @@ export default function ResetPasswordView({ token, shopInfo = {}, onBackToLogin 
                   {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
+              {errors.newPassword && (
+                <p className="text-rose-500 text-xs font-bold mt-1 flex items-center gap-1">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  {errors.newPassword.message}
+                </p>
+              )}
             </div>
 
             {/* Password Input 2 */}
@@ -351,15 +381,19 @@ export default function ResetPasswordView({ token, shopInfo = {}, onBackToLogin 
                 <input
                   id="confirm-password-input"
                   type={showConfirm ? 'text' : 'password'}
-                  value={confirmPassword}
                   disabled={isSubmitting}
                   autoComplete="new-password"
-                  onChange={(e) => {
-                    setConfirmPassword(e.target.value);
-                    if (submitError) setSubmitError('');
-                  }}
+                  {...register('confirmPassword', {
+                    onChange: () => {
+                      if (submitError) setSubmitError('');
+                    }
+                  })}
                   placeholder="พิมพ์รหัสผ่านเดิมอีกครั้งเพื่อยืนยัน"
-                  className="w-full h-11 pl-10 pr-10 rounded-xl bg-white border border-slate-200 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 transition disabled:opacity-60"
+                  className={`w-full h-11 pl-10 pr-10 rounded-xl bg-white border text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition disabled:opacity-60 ${
+                    errors.confirmPassword
+                      ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-500'
+                      : 'border-slate-200 focus:ring-violet-500/20 focus:border-violet-500'
+                  }`}
                 />
                 <button
                   type="button"
@@ -370,6 +404,12 @@ export default function ResetPasswordView({ token, shopInfo = {}, onBackToLogin 
                   {showConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
+              {errors.confirmPassword && (
+                <p className="text-rose-500 text-xs font-bold mt-1 flex items-center gap-1">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  {errors.confirmPassword.message}
+                </p>
+              )}
             </div>
 
             {/* Live Validation Checklist Card */}
@@ -384,7 +424,7 @@ export default function ResetPasswordView({ token, shopInfo = {}, onBackToLogin 
                     isMinLength ? 'text-emerald-500' : 'text-slate-400'
                   }`}
                 />
-                <span>ความยาวรหัสผ่านอย่างน้อย 6 ตัวอักษร</span>
+                <span>ความยาวอย่างน้อย 8 ตัวอักษร (มีทั้งตัวอักษรและตัวเลข)</span>
               </div>
               <div
                 className={`flex items-center gap-2 transition-colors ${
@@ -411,7 +451,7 @@ export default function ResetPasswordView({ token, shopInfo = {}, onBackToLogin 
             {/* Primary Submit Button */}
             <button
               type="submit"
-              disabled={!isMinLength || !isMatching || isSubmitting}
+              disabled={isSubmitting}
               className="w-full h-12 rounded-xl theme-logo-bg hover:brightness-95 text-white font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.99] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
             >
               {isSubmitting ? (

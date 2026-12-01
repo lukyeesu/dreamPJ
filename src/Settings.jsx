@@ -1,4 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { customRoleFormSchema } from './schemas/miscFormsSchema';
 import {
   Loader2,
   Camera,
@@ -169,7 +172,7 @@ export const DEFAULT_PERMISSION_MATRIX = {
   admin: {
     label: 'แอดมิน (Admin)',
     code: '11',
-    allowed_pages: ['Calendar', 'Plans', 'Checklists', 'Finance', 'Quotations', 'Inventory', 'Locations', 'Artists', 'Customers', 'Staff', 'Analytics', 'Settings'],
+    allowed_pages: ['Home', 'Calendar', 'Plans', 'Checklists', 'Finance', 'Quotations', 'Inventory', 'Locations', 'Artists', 'Customers', 'Staff', 'Analytics', 'Settings'],
     can_edit_pricing: true,
     can_delete_project: true,
     can_borrow_tools: true,
@@ -178,7 +181,7 @@ export const DEFAULT_PERMISSION_MATRIX = {
   technician: {
     label: 'ช่างจัดดอกไม้ (Technician)',
     code: '21',
-    allowed_pages: ['Calendar', 'Plans', 'Checklists', 'Inventory', 'Locations', 'Artists'],
+    allowed_pages: ['Home', 'Calendar', 'Plans', 'Checklists', 'Inventory', 'Locations', 'Artists'],
     can_edit_pricing: false,
     can_delete_project: false,
     can_borrow_tools: true,
@@ -187,7 +190,7 @@ export const DEFAULT_PERMISSION_MATRIX = {
   driver: {
     label: 'พนักงานจัดส่ง (Driver)',
     code: '31',
-    allowed_pages: ['Calendar', 'Plans', 'Checklists', 'Locations'],
+    allowed_pages: ['Home', 'Calendar', 'Plans', 'Checklists', 'Locations'],
     can_edit_pricing: false,
     can_delete_project: false,
     can_borrow_tools: false,
@@ -196,7 +199,7 @@ export const DEFAULT_PERMISSION_MATRIX = {
   accountant: {
     label: 'ฝ่ายบัญชี/การเงิน (Accountant)',
     code: '41',
-    allowed_pages: ['Calendar', 'Plans', 'Finance', 'Quotations', 'Customers', 'Analytics'],
+    allowed_pages: ['Home', 'Calendar', 'Plans', 'Finance', 'Quotations', 'Customers', 'Analytics'],
     can_edit_pricing: true,
     can_delete_project: false,
     can_borrow_tools: false,
@@ -205,6 +208,7 @@ export const DEFAULT_PERMISSION_MATRIX = {
 };
 
 export const SYSTEM_MODULES = [
+  { id: 'Home', label: 'หน้าหลัก (Home)', tag: 'home', desc: 'กระเป๋าค่าจ้างส่วนตัว ลงเวลาเข้า-ออกงาน และสรุปงานของตนเอง' },
   { id: 'Calendar', label: 'ปฏิทิน & คิวงาน (Calendar)', tag: 'calendar', desc: 'ตารางคิวงานจัดดอกไม้ ส่งมอบ นัดหมาย' },
   { id: 'Plans', label: 'แผนงาน & โปรเจกต์ (Plans)', tag: 'plans', desc: 'การจัดการโปรเจกต์ สเปกจัดฉาก ช่างหน้างาน' },
   { id: 'Checklists', label: 'เช็กลิสต์เตรียมงาน (Checklists)', tag: 'checklists', desc: 'รายการเตรียมชิ้นงาน แยกพับธนบัตร และสแกนยืมเครื่องมือไปหน้างาน' },
@@ -697,17 +701,30 @@ function Settings({
 
   // Custom Role Modal & Delete State
   const [isAddRoleModalOpen, setIsAddRoleModalOpen] = useState(false);
-  const [newRoleForm, setNewRoleForm] = useState({
-    label: '',
-    name: '',
-    code: '',
-    description: '',
-    allowed_pages: ['Calendar', 'Plans'],
-    can_edit_pricing: false,
-    can_delete_project: false,
-    can_borrow_tools: true,
-    can_manage_users: false
+  const {
+    register: registerRole,
+    handleSubmit: handleSubmitRole,
+    watch: watchRole,
+    reset: resetRoleForm,
+    setValue: setRoleValue,
+    getValues: getRoleValues,
+    setError: setRoleError,
+    formState: { errors: roleErrors }
+  } = useForm({
+    resolver: zodResolver(customRoleFormSchema),
+    defaultValues: {
+      label: '',
+      name: '',
+      code: '',
+      description: '',
+      allowed_pages: ['Home', 'Calendar', 'Plans'],
+      can_edit_pricing: false,
+      can_delete_project: false,
+      can_borrow_tools: true,
+      can_manage_users: false
+    }
   });
+  const watchedNewRole = watchRole();
   const {
     requestClose: requestCloseAddRoleModal,
     closeConfirmDialog: addRoleCloseConfirmDialog,
@@ -715,7 +732,7 @@ function Settings({
     isOpen: isAddRoleModalOpen,
     onClose: () => setIsAddRoleModalOpen(false),
     shouldConfirm: true,
-    watch: isAddRoleModalOpen ? newRoleForm : null,
+    watch: isAddRoleModalOpen ? watchedNewRole : null,
     listenEscape: true,
   });
   const [deleteRoleConfirm, setDeleteRoleConfirm] = useState({ isOpen: false, roleKey: null, roleLabel: '' });
@@ -867,12 +884,12 @@ function Settings({
     const maxCode = existingCodes.length > 0 ? Math.max(...existingCodes) : 41;
     const nextCode = String(maxCode >= 41 ? maxCode + 10 : 51);
 
-    setNewRoleForm({
+    resetRoleForm({
       label: '',
       name: '',
       code: nextCode,
       description: '',
-      allowed_pages: ['Calendar', 'Plans'],
+      allowed_pages: ['Home', 'Calendar', 'Plans'],
       can_edit_pricing: false,
       can_delete_project: false,
       can_borrow_tools: true,
@@ -882,33 +899,26 @@ function Settings({
   };
 
   // Create new Custom Role
-  const handleCreateRole = async (e) => {
-    if (e) e.preventDefault();
-    if (!newRoleForm.label.trim()) {
-      showToast('กรุณาระบุชื่อตำแหน่ง (ภาษาไทย)', 'error');
-      return;
-    }
-    
-    // Auto generate role key if blank
-    let roleKey = newRoleForm.name.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
-    if (!roleKey) {
-      roleKey = 'role_' + Date.now().toString(36);
-    }
+  const handleCreateRole = async (data) => {
+    const roleKey = data.name.trim().toLowerCase();
 
     if (permissionMatrix[roleKey]) {
-      showToast(`รหัสบทบาท "${roleKey}" มีอยู่ในระบบแล้ว กรุณาใช้ชื่ออื่น`, 'error');
+      const dupMsg = `รหัสบทบาท "${roleKey}" มีอยู่ในระบบแล้ว กรุณาใช้ชื่ออื่น`;
+      setRoleError('name', { type: 'manual', message: dupMsg });
+      showToast(dupMsg, 'error');
       return;
     }
 
+    const allRoleValues = getRoleValues();
     const newRole = {
-      label: newRoleForm.label.trim(),
-      code: newRoleForm.code.trim() || '51',
-      description: newRoleForm.description.trim(),
-      allowed_pages: newRoleForm.allowed_pages || ['Calendar', 'Plans'],
-      can_edit_pricing: !!newRoleForm.can_edit_pricing,
-      can_delete_project: !!newRoleForm.can_delete_project,
-      can_borrow_tools: !!newRoleForm.can_borrow_tools,
-      can_manage_users: !!newRoleForm.can_manage_users,
+      label: data.label.trim(),
+      code: (data.code || '').trim() || '51',
+      description: (data.description || '').trim(),
+      allowed_pages: allRoleValues.allowed_pages || ['Home', 'Calendar', 'Plans'],
+      can_edit_pricing: !!allRoleValues.can_edit_pricing,
+      can_delete_project: !!allRoleValues.can_delete_project,
+      can_borrow_tools: !!allRoleValues.can_borrow_tools,
+      can_manage_users: !!allRoleValues.can_manage_users,
       is_system_role: false
     };
 
@@ -1261,7 +1271,7 @@ function Settings({
                       </button>
                     </div>
 
-                    <form onSubmit={handleCreateRole} className="flex flex-col flex-1 overflow-hidden">
+                    <form onSubmit={handleSubmitRole(handleCreateRole)} noValidate className="flex flex-col flex-1 overflow-hidden">
                       <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 custom-scrollbar">
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                           <div className="sm:col-span-2">
@@ -1270,42 +1280,67 @@ function Settings({
                             </label>
                             <input
                               type="text"
-                              required
-                              value={newRoleForm.label}
-                              onChange={(e) => setNewRoleForm({ ...newRoleForm, label: e.target.value })}
+                              {...registerRole('label')}
                               placeholder="เช่น ผู้จัดการสาขา, ช่างภาพ"
-                              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-bold focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500"
+                              className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-xl text-xs sm:text-sm font-bold focus:bg-white focus:outline-none focus:ring-2 ${
+                                roleErrors.label
+                                  ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-500'
+                                  : 'border-slate-200 focus:ring-violet-500/20 focus:border-violet-500'
+                              }`}
                             />
+                            {roleErrors.label && (
+                              <p className="text-rose-500 text-xs font-bold mt-1 flex items-center gap-1">
+                                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                                {roleErrors.label.message}
+                              </p>
+                            )}
                           </div>
 
                           <div>
                             <label className="block text-xs font-bold text-slate-700 mb-1">
-                              รหัส 2 หลัก *
+                              รหัส 2 หลัก
                             </label>
                             <input
                               type="text"
-                              required
-                              maxLength={3}
-                              value={newRoleForm.code}
-                              onChange={(e) => setNewRoleForm({ ...newRoleForm, code: e.target.value })}
+                              maxLength={4}
+                              {...registerRole('code')}
                               placeholder="เช่น 51"
-                              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-mono font-bold text-center focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500"
+                              className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-xl text-xs sm:text-sm font-mono font-bold text-center focus:bg-white focus:outline-none focus:ring-2 ${
+                                roleErrors.code
+                                  ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-500'
+                                  : 'border-slate-200 focus:ring-violet-500/20 focus:border-violet-500'
+                              }`}
                             />
+                            {roleErrors.code && (
+                              <p className="text-rose-500 text-xs font-bold mt-1 flex items-center gap-1">
+                                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                                {roleErrors.code.message}
+                              </p>
+                            )}
                           </div>
                         </div>
 
                         <div>
                           <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center justify-between">
-                            <span>Key ระบบ (ภาษาอังกฤษพิมพ์เล็ก)</span>
-                            <span className="text-xs text-slate-400">เว้นว่างไว้เพื่อสร้างอัตโนมัติ</span>
+                            <span>Key ระบบ (ภาษาอังกฤษพิมพ์เล็ก) *</span>
+                            <span className="text-xs text-slate-400">a-z, 0-9, -, _</span>
                           </label>
                           <input
                             type="text"
-                            value={newRoleForm.name}
-                            onChange={(e) => setNewRoleForm({ ...newRoleForm, name: e.target.value })}
+                            {...registerRole('name')}
                             placeholder="เช่น branch_manager, photographer"
-                            className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500"
+                            className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-xl text-xs sm:text-sm font-mono focus:bg-white focus:outline-none focus:ring-2 ${
+                              roleErrors.name
+                                ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-500'
+                                : 'border-slate-200 focus:ring-violet-500/20 focus:border-violet-500'
+                            }`}
                           />
+                          {roleErrors.name && (
+                            <p className="text-rose-500 text-xs font-bold mt-1 flex items-center gap-1">
+                              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                              {roleErrors.name.message}
+                            </p>
+                          )}
                         </div>
 
                         <div>
@@ -1314,11 +1349,20 @@ function Settings({
                           </label>
                           <textarea
                             rows={2}
-                            value={newRoleForm.description}
-                            onChange={(e) => setNewRoleForm({ ...newRoleForm, description: e.target.value })}
+                            {...registerRole('description')}
                             placeholder="ระบุหน้าที่ความรับผิดชอบของตำแหน่งนี้..."
-                            className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500"
+                            className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-xl text-xs sm:text-sm focus:bg-white focus:outline-none focus:ring-2 ${
+                              roleErrors.description
+                                ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-500'
+                                : 'border-slate-200 focus:ring-violet-500/20 focus:border-violet-500'
+                            }`}
                           />
+                          {roleErrors.description && (
+                            <p className="text-rose-500 text-xs font-bold mt-1 flex items-center gap-1">
+                              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                              {roleErrors.description.message}
+                            </p>
+                          )}
                         </div>
 
                         {/* Page Permissions Checklist */}
@@ -1330,7 +1374,7 @@ function Settings({
                             <div className="flex items-center gap-2 text-xs">
                               <button
                                 type="button"
-                                onClick={() => setNewRoleForm({ ...newRoleForm, allowed_pages: SYSTEM_MODULES.map(m => m.id) })}
+                                onClick={() => setRoleValue('allowed_pages', SYSTEM_MODULES.map(m => m.id))}
                                 className="text-violet-600 font-bold hover:underline cursor-pointer"
                               >
                                 เลือกทั้งหมด
@@ -1338,7 +1382,7 @@ function Settings({
                               <span>|</span>
                               <button
                                 type="button"
-                                onClick={() => setNewRoleForm({ ...newRoleForm, allowed_pages: [] })}
+                                onClick={() => setRoleValue('allowed_pages', [])}
                                 className="text-slate-400 font-bold hover:underline cursor-pointer"
                               >
                                 ล้าง
@@ -1348,7 +1392,8 @@ function Settings({
 
                           <div className="grid grid-cols-2 gap-2 max-h-44 overflow-y-auto custom-scrollbar p-2 bg-slate-50 rounded-xl border border-slate-200/60">
                             {SYSTEM_MODULES.map(mod => {
-                              const checked = (newRoleForm.allowed_pages || []).includes(mod.id) || (mod.id === 'Locations' && (newRoleForm.allowed_pages || []).includes('Venues'));
+                              const currentPages = watchedNewRole.allowed_pages || [];
+                              const checked = currentPages.includes(mod.id) || (mod.id === 'Locations' && currentPages.includes('Venues'));
                               return (
                                 <label
                                   key={mod.id}
@@ -1360,11 +1405,11 @@ function Settings({
                                     type="checkbox"
                                     checked={checked}
                                     onChange={() => {
-                                      const cur = newRoleForm.allowed_pages || [];
+                                      const cur = getRoleValues('allowed_pages') || [];
                                       const next = checked
                                         ? cur.filter(id => id !== mod.id && (mod.id !== 'Locations' || id !== 'Venues'))
                                         : [...cur.filter(id => mod.id !== 'Locations' || id !== 'Venues'), mod.id];
-                                      setNewRoleForm({ ...newRoleForm, allowed_pages: next });
+                                      setRoleValue('allowed_pages', next);
                                     }}
                                     className="rounded border-slate-300 text-violet-600 focus:ring-violet-500 accent-violet-600"
                                   />
@@ -1385,15 +1430,15 @@ function Settings({
                               <label
                                 key={act.key}
                                 className={`flex items-center gap-2 p-2 rounded-lg cursor-pointer transition select-none border ${
-                                  newRoleForm[act.key]
+                                  watchedNewRole[act.key]
                                     ? 'bg-violet-50/90 text-violet-900 font-bold border-violet-200/80'
                                     : 'text-slate-600 border-slate-100 hover:bg-slate-50'
                                 }`}
                               >
                                 <input
                                   type="checkbox"
-                                  checked={!!newRoleForm[act.key]}
-                                  onChange={() => setNewRoleForm({ ...newRoleForm, [act.key]: !newRoleForm[act.key] })}
+                                  checked={!!watchedNewRole[act.key]}
+                                  onChange={() => setRoleValue(act.key, !getRoleValues(act.key))}
                                   className="rounded border-slate-300 text-violet-600 focus:ring-violet-500 accent-violet-600"
                                 />
                                 <span className="truncate">{act.label.split('(')[0].trim()}</span>

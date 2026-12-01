@@ -232,7 +232,11 @@ export default function DbCombobox({
 
   // Load IndexedDB table authoritatively when dropdown opens (zero network cost)
   useEffect(() => {
-    if (!isOpen || !tableCfg?.dexieTable) return undefined;
+    if (!tableCfg?.dexieTable) {
+      setDbItems([]);
+      return undefined;
+    }
+    if (!isOpen) return undefined;
     let cancelled = false;
 
     const loadDexie = async () => {

@@ -1,5 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { useForm, Controller } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import {
   X,
   ArrowDownToLine,
@@ -10,6 +12,14 @@ import Toast from '../common/Toast.jsx';
 import StatusDropdown from '../common/StatusDropdown.jsx';
 import { useWarehouseCommandKey } from '../../hooks/useWarehouseCommandKey.js';
 import { useModalCloseGuard } from '../../hooks/useModalCloseGuard.jsx';
+import { stockAdjustFormSchema } from '../../schemas/miscFormsSchema.js';
+
+const STOCK_ADJUST_DEFAULTS = {
+  itemId: '',
+  mode: 'add',
+  quantity: '',
+  reason: 'supplier_receive'
+};
 
 /**
  * StockAdjustModal Component
@@ -28,10 +38,25 @@ export default function StockAdjustModal({
   onAdjustStock,
   isSubmitting = false
 }) {
-  const [selectedItemId, setSelectedItemId] = useState('');
-  const [direction, setDirection] = useState('in'); // 'in' (receive) | 'out' (decrease)
-  const [quantity, setQuantity] = useState('');
-  const [reason, setReason] = useState('supplier_receive');
+  const {
+    register,
+    control,
+    handleSubmit,
+    watch,
+    setValue,
+    getValues,
+    setError,
+    reset,
+    formState: { errors, isDirty }
+  } = useForm({
+    resolver: zodResolver(stockAdjustFormSchema),
+    defaultValues: STOCK_ADJUST_DEFAULTS
+  });
+
+  const selectedItemId = watch('itemId');
+  const mode = watch('mode');
+  const direction = mode === 'subtract' ? 'out' : 'in';
+
   const [notes, setNotes] = useState('');
   const [toastMessage, setToastMessage] = useState(null);
   const [isLocalPending, setIsLocalPending] = useState(false);
@@ -50,10 +75,7 @@ export default function StockAdjustModal({
   }, [isOpen]);
 
   const doClose = () => {
-    setSelectedItemId('');
-    setDirection('in');
-    setQuantity('');
-    setReason('supplier_receive');
+    reset(STOCK_ADJUST_DEFAULTS);
     setNotes('');
     setToastMessage(null);
     onClose?.();
@@ -66,7 +88,7 @@ export default function StockAdjustModal({
     isOpen,
     onClose: doClose,
     shouldConfirm: true,
-    watch: isOpen ? [selectedItemId, direction, quantity, reason, notes] : null,
+    dirty: Boolean(isDirty || notes.trim()),
     disabled: isSubmitting || isLocalPending,
     listenEscape: true,
   });
@@ -76,27 +98,25 @@ export default function StockAdjustModal({
   const selectedItem = items.find((it) => String(it.id) === String(selectedItemId));
   const pending = isSubmitting || isLocalPending;
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const onValidSubmit = async (data) => {
     if (isPendingRef.current || pending) return;
 
-    if (!selectedItemId) {
-      setToastMessage({ type: 'error', text: 'กรุณาเลือกรายการพัสดุ' });
-      return;
-    }
-
-    const rawQty = String(quantity).trim();
+    const rawQty = String(getValues('quantity') ?? '').trim();
     if (!/^\d+$/.test(rawQty) || Number(rawQty) <= 0) {
-      setToastMessage({ type: 'error', text: 'จำนวนต้องเป็นจำนวนเต็มบวกที่มากกว่าศูนย์ (ไม่อนุญาตทศนิยม)' });
+      setError('quantity', {
+        type: 'manual',
+        message: 'จำนวนต้องเป็นจำนวนเต็มบวกที่มากกว่าศูนย์ (ไม่อนุญาตทศนิยม)'
+      });
       return;
     }
     const parsedQty = Number(rawQty);
+    const resolvedDirection = data.mode === 'subtract' ? 'out' : 'in';
 
     const payload = {
-      itemId: selectedItemId,
-      direction,
+      itemId: data.itemId,
+      direction: resolvedDirection,
       quantity: parsedQty,
-      reason,
+      reason: data.reason,
       notes: notes.trim()
     };
 
@@ -116,8 +136,7 @@ export default function StockAdjustModal({
         const result = onAdjustStock(fullPayload, () => {
           callbackFired = true;
           clearKey('stock_adjust');
-          setSelectedItemId('');
-          setQuantity('');
+          reset(STOCK_ADJUST_DEFAULTS);
           setNotes('');
           isPendingRef.current = false;
           setIsLocalPending(false);
@@ -130,8 +149,7 @@ export default function StockAdjustModal({
           if (confirmedResult?.success === false) throw new Error(confirmedResult.error || 'Save failed');
           if (!callbackFired && isPendingRef.current) {
             clearKey('stock_adjust');
-            setSelectedItemId('');
-            setQuantity('');
+            reset(STOCK_ADJUST_DEFAULTS);
             setNotes('');
             isPendingRef.current = false;
             setIsLocalPending(false);
@@ -182,15 +200,15 @@ export default function StockAdjustModal({
         </header>
 
         {/* Scrollable Form Body */}
-        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+        <form onSubmit={handleSubmit(onValidSubmit)} noValidate className="flex flex-col flex-1 min-h-0 overflow-hidden">
           <div className="p-4 sm:p-5 space-y-3.5 flex-1 overflow-y-auto min-w-0">
             {/* Direction Segmented Control */}
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => {
-                  setDirection('in');
-                  setReason('supplier_receive');
+                  setValue('mode', 'add', { shouldDirty: true, shouldValidate: true });
+                  setValue('reason', 'supplier_receive', { shouldDirty: true });
                 }}
                 disabled={pending}
                 className={`min-h-[44px] py-2 px-3 rounded-xl text-sm sm:text-sm font-bold border transition flex items-center justify-center gap-1.5 cursor-pointer ${
@@ -206,8 +224,8 @@ export default function StockAdjustModal({
               <button
                 type="button"
                 onClick={() => {
-                  setDirection('out');
-                  setReason('damaged');
+                  setValue('mode', 'subtract', { shouldDirty: true, shouldValidate: true });
+                  setValue('reason', 'damaged', { shouldDirty: true });
                 }}
                 disabled={pending}
                 className={`min-h-[44px] py-2 px-3 rounded-xl text-sm sm:text-sm font-bold border transition flex items-center justify-center gap-1.5 cursor-pointer ${
@@ -226,23 +244,32 @@ export default function StockAdjustModal({
               <label className="block text-sm font-bold text-slate-700 mb-1">
                 เลือกรายการพัสดุ: <span className="text-rose-600">*</span>
               </label>
-              <StatusDropdown
-                value={selectedItemId}
-                onChange={(val) => setSelectedItemId(val)}
-                disabled={pending}
-                placeholder="-- เลือกรายการพัสดุ --"
-                showDot={false}
-                options={[
-                  { value: '', label: '-- เลือกรายการพัสดุ --' },
-                  ...items
-                    .filter((it) => it.item_type !== 'banknote' && it.item_type !== 'task')
-                    .map((it) => ({
-                      value: it.id,
-                      label: `${it.name}${it.color ? ` (สี${it.color})` : ''} - คงเหลือ ${it.current_stock || 0} ${it.unit}`
-                    }))
-                ]}
-                className="w-full"
+              <Controller
+                name="itemId"
+                control={control}
+                render={({ field }) => (
+                  <StatusDropdown
+                    value={field.value || ''}
+                    onChange={(val) => field.onChange(val)}
+                    disabled={pending}
+                    placeholder="-- เลือกรายการพัสดุ --"
+                    showDot={false}
+                    options={[
+                      { value: '', label: '-- เลือกรายการพัสดุ --' },
+                      ...items
+                        .filter((it) => it.item_type !== 'banknote' && it.item_type !== 'task')
+                        .map((it) => ({
+                          value: it.id,
+                          label: `${it.name}${it.color ? ` (สี${it.color})` : ''} - คงเหลือ ${it.current_stock || 0} ${it.unit}`
+                        }))
+                    ]}
+                    className="w-full"
+                  />
+                )}
               />
+              {errors.itemId && (
+                <p className="text-xs text-rose-600 mt-1">{errors.itemId.message}</p>
+              )}
             </div>
 
             {/* Current Stock Preview */}
@@ -264,40 +291,50 @@ export default function StockAdjustModal({
                 type="number"
                 min="1"
                 step="1"
-                required
                 disabled={pending}
                 placeholder="พิมพ์จำนวนเต็มบวก..."
-                value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
-                className="w-full min-h-[44px] px-3 bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-900 outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
+                {...register('quantity')}
+                className={`w-full min-h-[44px] px-3 bg-white border rounded-xl text-sm font-bold text-slate-900 outline-hidden focus:border-[var(--theme-main,#8b5cf6)] ${errors.quantity ? 'border-rose-400' : 'border-slate-200'}`}
               />
+              {errors.quantity && (
+                <p className="text-xs text-rose-600 mt-1">{errors.quantity.message}</p>
+              )}
             </div>
 
             {/* Reason */}
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-1">เหตุผลในการทำรายการ:</label>
-              <StatusDropdown
-                value={reason}
-                onChange={(val) => setReason(val)}
-                disabled={pending}
-                showDot={false}
-                options={
-                  direction === 'in'
-                    ? [
-                        { value: 'supplier_receive', label: 'รับสินค้าใหม่จากซัพพลายเออร์' },
-                        { value: 'audit_gain', label: 'ตรวจนับสต็อกประจำงวด (พบเกิน)' },
-                        { value: 'supplier_return', label: 'รับสินค้าคืนจากลูกค้า/ผู้ผลิต' },
-                        { value: 'other_in', label: 'อื่นๆ' }
-                      ]
-                    : [
-                        { value: 'damaged', label: 'ชำรุดเสียหายจากการเก็บรักษา' },
-                        { value: 'audit_loss', label: 'ตรวจนับสต็อกประจำงวด (พบขาด/หาไม่พบ)' },
-                        { value: 'expired', label: 'หมดอายุ/เสื่อมสภาพ' },
-                        { value: 'other_out', label: 'อื่นๆ' }
-                      ]
-                }
-                className="w-full"
+              <Controller
+                name="reason"
+                control={control}
+                render={({ field }) => (
+                  <StatusDropdown
+                    value={field.value}
+                    onChange={(val) => field.onChange(val)}
+                    disabled={pending}
+                    showDot={false}
+                    options={
+                      direction === 'in'
+                        ? [
+                            { value: 'supplier_receive', label: 'รับสินค้าใหม่จากซัพพลายเออร์' },
+                            { value: 'audit_gain', label: 'ตรวจนับสต็อกประจำงวด (พบเกิน)' },
+                            { value: 'supplier_return', label: 'รับสินค้าคืนจากลูกค้า/ผู้ผลิต' },
+                            { value: 'other_in', label: 'อื่นๆ' }
+                          ]
+                        : [
+                            { value: 'damaged', label: 'ชำรุดเสียหายจากการเก็บรักษา' },
+                            { value: 'audit_loss', label: 'ตรวจนับสต็อกประจำงวด (พบขาด/หาไม่พบ)' },
+                            { value: 'expired', label: 'หมดอายุ/เสื่อมสภาพ' },
+                            { value: 'other_out', label: 'อื่นๆ' }
+                          ]
+                    }
+                    className="w-full"
+                  />
+                )}
               />
+              {errors.reason && (
+                <p className="text-xs text-rose-600 mt-1">{errors.reason.message}</p>
+              )}
             </div>
 
             {/* Notes */}
@@ -326,7 +363,7 @@ export default function StockAdjustModal({
             </button>
             <button
               type="submit"
-              disabled={pending || !selectedItemId || !quantity}
+              disabled={pending}
               className={`min-h-[44px] px-5 py-2 text-white rounded-xl text-sm sm:text-sm font-bold shadow-xs transition disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5 ${
                 direction === 'in' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'
               }`}

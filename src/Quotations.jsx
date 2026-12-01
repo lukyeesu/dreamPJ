@@ -52,6 +52,10 @@ import ConfirmDialog from './components/common/ConfirmDialog';
 import StatusDropdown from './components/common/StatusDropdown';
 import { useStickyFilter } from './hooks/useStickyFilter';
 import { useModalCloseGuard } from './hooks/useModalCloseGuard';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { quotationFormSchema, quotationPayloadSchema } from './schemas/quotationSchema';
+import { validatePayload } from './schemas';
 
 function Quotations({
   activities = [],
@@ -101,16 +105,44 @@ function Quotations({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isViewOnly, setIsViewOnly] = useState(false);
   const [editingDocId, setEditingDocId] = useState(null);
-  const [quoteNo, setQuoteNo] = useState('');
-  const [title, setTitle] = useState('');
-  const [clientName, setClientName] = useState('');
-  const [projectCode, setProjectCode] = useState(''); // e.g. 'P-0001' or ''
-  const [note, setNote] = useState('');
-  const [markupPercent, setMarkupPercent] = useState(30);
   const [finalPriceInput, setFinalPriceInput] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
   const [toast, setToast] = useState({ show: false, message: '', type: 'success' });
   const [deleteConfirm, setDeleteConfirm] = useState({ isOpen: false, id: null, quoteNo: '' });
+
+  // Quotation Form State (React Hook Form + Zod)
+  const {
+    register: registerQuote,
+    handleSubmit: handleQuoteSubmit,
+    reset: resetQuoteForm,
+    setValue: setQuoteValue,
+    getValues: getQuoteValues,
+    watch: watchQuote,
+    formState: { errors: quoteErrors }
+  } = useForm({
+    resolver: zodResolver(quotationFormSchema),
+    defaultValues: {
+      quote_no: '',
+      title: '',
+      client_name: '',
+      project_code: '',
+      backdrop_items: [],
+      floral_items: [],
+      backdrop_cost: 0,
+      floral_cost: 0,
+      total_cost: 0,
+      markup_percent: 30,
+      final_price: 0,
+      note: ''
+    }
+  });
+
+  const quoteNo = watchQuote('quote_no') || '';
+  const title = watchQuote('title') || '';
+  const clientName = watchQuote('client_name') || '';
+  const projectCode = watchQuote('project_code') || '';
+  const note = watchQuote('note') || '';
+  const markupPercent = watchQuote('markup_percent') ?? 30;
 
   const showToast = (message, type = 'success') => {
     setToast({ show: true, message, type });
@@ -562,13 +594,21 @@ function Quotations({
 
     setIsViewOnly(false);
     setEditingDocId(null);
-    setQuoteNo(newNo);
-    setTitle('');
-    setClientName('');
-    setProjectCode('');
+    resetQuoteForm({
+      quote_no: newNo,
+      title: '',
+      client_name: '',
+      project_code: '',
+      backdrop_items: [],
+      floral_items: [],
+      backdrop_cost: 0,
+      floral_cost: 0,
+      total_cost: 0,
+      markup_percent: 30,
+      final_price: 0,
+      note: ''
+    });
     setProjectSearchQuery('');
-    setNote('');
-    setMarkupPercent(30);
     setFinalPriceInput(null);
 
     // Initial blank backdrop item
@@ -609,13 +649,21 @@ function Quotations({
     setIsProjectDropdownOpen(false);
     setActiveFloralDropdownIndex(null);
     setEditingDocId(doc.id);
-    setQuoteNo(doc.quote_no || `QT-${Date.now()}`);
-    setTitle(doc.title || '');
-    setClientName(doc.client_name || '');
-    setProjectCode(doc.project_code || '');
+    resetQuoteForm({
+      quote_no: doc.quote_no || `QT-${Date.now()}`,
+      title: doc.title || '',
+      client_name: doc.client_name || '',
+      project_code: doc.project_code || '',
+      backdrop_items: [],
+      floral_items: [],
+      backdrop_cost: Number(doc.backdrop_cost) || 0,
+      floral_cost: Number(doc.floral_cost) || 0,
+      total_cost: Number(doc.total_cost) || 0,
+      markup_percent: doc.markup_percent ?? 30,
+      final_price: Number(doc.final_price) || 0,
+      note: doc.note || ''
+    });
     setProjectSearchQuery(doc.project_code || '');
-    setNote(doc.note || '');
-    setMarkupPercent(doc.markup_percent ?? 30);
     setFinalPriceInput(doc.final_price ?? null);
 
     setBackdropItems(Array.isArray(doc.backdrop_items) && doc.backdrop_items.length > 0
@@ -648,13 +696,21 @@ function Quotations({
 
     setIsViewOnly(false);
     setEditingDocId(null); // Clear ID so it saves as new
-    setQuoteNo(newNo);
-    setTitle(`${doc.title || 'งานจัดดอกไม้'} (สำเนา)`);
-    setClientName(doc.client_name || '');
-    setProjectCode(''); // Clear project_code to wait for new project linking
+    resetQuoteForm({
+      quote_no: newNo,
+      title: `${doc.title || 'งานจัดดอกไม้'} (สำเนา)`,
+      client_name: doc.client_name || '',
+      project_code: '', // Clear project_code to wait for new project linking
+      backdrop_items: [],
+      floral_items: [],
+      backdrop_cost: Number(doc.backdrop_cost) || 0,
+      floral_cost: Number(doc.floral_cost) || 0,
+      total_cost: Number(doc.total_cost) || 0,
+      markup_percent: doc.markup_percent ?? 30,
+      final_price: Number(doc.final_price) || 0,
+      note: doc.note || ''
+    });
     setProjectSearchQuery('');
-    setNote(doc.note || '');
-    setMarkupPercent(doc.markup_percent ?? 30);
     setFinalPriceInput(doc.final_price ?? null);
 
     // Deep copy backdrop & floral items with new IDs
@@ -780,27 +836,38 @@ function Quotations({
     setBackdropItems(updated);
   };
 
-  // Save Quotation
-  const handleSaveQuotation = async (e) => {
-    if (e) e.preventDefault();
+  // Save Quotation (React Hook Form + Zod validated)
+  const onInvalidQuotation = (errs) => {
+    const firstMsg =
+      errs?.title?.message ||
+      errs?.markup_percent?.message ||
+      errs?.final_price?.message ||
+      'กรุณาตรวจสอบข้อมูลใบเสนอราคาให้ครบถ้วน';
+    showToast(firstMsg, 'error');
+  };
+
+  const handleSaveQuotation = async (formValues) => {
     if (!guardPricingEdit()) return;
     if (effectiveIsViewOnly) return;
-    if (!title.trim()) {
-      showToast('กรุณาระบุชื่องาน / ศิลปิน', 'error');
-      return;
-    }
+
+    const cleanTitle = (formValues?.title ?? title).trim();
+    const cleanClientName = (formValues?.client_name ?? clientName).trim();
+    const cleanProjectCode = (formValues?.project_code ?? projectCode ?? '').trim();
+    const cleanNote = (formValues?.note ?? note).trim();
+    const cleanQuoteNo = (formValues?.quote_no ?? quoteNo).trim();
+    const cleanMarkup = Number(formValues?.markup_percent ?? markupPercent) || 0;
 
     setIsSaving(true);
     try {
-      const linkedProj = projectCode ? projectMap.get(projectCode) : null;
+      const linkedProj = cleanProjectCode ? projectMap.get(cleanProjectCode) : null;
       const projectDate = linkedProj?.rawDateTime || linkedProj?.date || linkedProj?.created_at;
 
-      const payload = {
+      const rawPayload = {
         id: editingDocId || generateUuid(),
-        quote_no: quoteNo,
-        title: title.trim(),
-        client_name: clientName.trim(),
-        project_code: projectCode.trim() || null,
+        quote_no: cleanQuoteNo,
+        title: cleanTitle,
+        client_name: cleanClientName,
+        project_code: cleanProjectCode || null,
         backdrop_items: calculatedBackdrops.map(b => ({
           ...b,
           width: Number(b.width) || 0,
@@ -816,12 +883,13 @@ function Quotations({
         backdrop_cost: totalBackdropCost,
         floral_cost: totalFloralCost,
         total_cost: totalCost,
-        markup_percent: Number(markupPercent) || 30,
+        markup_percent: cleanMarkup,
         final_price: finalPrice,
-        note: note.trim(),
+        note: cleanNote,
         created_at: projectDate || (editingDocId ? undefined : new Date().toISOString())
       };
 
+      const payload = validatePayload(quotationPayloadSchema, rawPayload, 'ใบเสนอราคา');
       const saved = await saveQuotationSync(payload);
 
       // Auto-sync items to Project Preparation Checklist (Spec Section 3 & 4)
@@ -1278,7 +1346,7 @@ function Quotations({
             </div>
 
             {/* Modal Form */}
-            <form onSubmit={handleSaveQuotation} className="flex flex-col flex-1 overflow-hidden">
+            <form onSubmit={handleQuoteSubmit(handleSaveQuotation, onInvalidQuotation)} noValidate className="flex flex-col flex-1 overflow-hidden">
               {/* Scrollable Form Body */}
               <div className="flex-1 overflow-y-auto p-5 sm:p-8 custom-scrollbar overscroll-contain">
                 <fieldset
@@ -1303,7 +1371,7 @@ function Quotations({
                         <button
                           type="button"
                           onClick={() => {
-                            setProjectCode('');
+                            setQuoteValue('project_code', '', { shouldDirty: true });
                             setProjectSearchQuery('');
                           }}
                           className="text-xs font-bold text-rose-500 hover:text-rose-700 hover:bg-rose-50 px-2 py-1 rounded-lg transition-colors cursor-pointer"
@@ -1326,12 +1394,15 @@ function Quotations({
                       </label>
                       <input
                         type="text"
-                        required
                         placeholder="เช่น ซุ้มดอกไม้คอนเสิร์ต Nunew DMD, งานแฟนมีต..."
-                        value={title}
-                        onChange={(e) => setTitle(e.target.value)}
-                        className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all placeholder:font-normal placeholder:text-slate-400 shadow-2xs"
+                        {...registerQuote('title')}
+                        className={`w-full px-3.5 py-2.5 bg-white border rounded-xl text-xs sm:text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 transition-all placeholder:font-normal placeholder:text-slate-400 shadow-2xs ${
+                          quoteErrors.title ? 'border-rose-400 focus:ring-rose-500' : 'border-slate-200 focus:ring-indigo-500'
+                        }`}
                       />
+                      {quoteErrors.title && (
+                        <p className="mt-1 text-xs font-semibold text-rose-600">{quoteErrors.title.message}</p>
+                      )}
                     </div>
 
                     {/* ชื่อลูกค้า / บ้านเบส (Searchable Autocomplete จากฐานข้อมูลลูกค้าและประวัติงาน) */}
@@ -1353,7 +1424,7 @@ function Quotations({
                             if (!effectiveIsViewOnly) setIsCustomerDropdownOpen(true);
                           }}
                           onChange={(e) => {
-                            setClientName(e.target.value);
+                            setQuoteValue('client_name', e.target.value, { shouldDirty: true });
                             setIsCustomerDropdownOpen(true);
                           }}
                           className="w-full pl-3.5 pr-9 py-2.5 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors placeholder:text-slate-400 shadow-2xs"
@@ -1362,7 +1433,7 @@ function Quotations({
                           <button
                             type="button"
                             onClick={() => {
-                              setClientName('');
+                              setQuoteValue('client_name', '', { shouldDirty: true });
                               setIsCustomerDropdownOpen(true);
                             }}
                             className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
@@ -1385,7 +1456,7 @@ function Quotations({
                             <div
                               key={i}
                               onClick={() => {
-                                setClientName(c.name);
+                                setQuoteValue('client_name', c.name, { shouldDirty: true });
                                 setIsCustomerDropdownOpen(false);
                               }}
                               className="p-2.5 hover:bg-violet-50/80 cursor-pointer text-xs sm:text-sm flex items-center justify-between transition-colors group"
@@ -1436,7 +1507,7 @@ function Quotations({
                             if (!effectiveIsViewOnly) setIsProjectDropdownOpen(true);
                           }}
                           onChange={(e) => {
-                            setProjectCode('');
+                            setQuoteValue('project_code', '', { shouldDirty: true });
                             setProjectSearchQuery(e.target.value);
                             setIsProjectDropdownOpen(true);
                           }}
@@ -1450,7 +1521,7 @@ function Quotations({
                           <button
                             type="button"
                             onClick={() => {
-                              setProjectCode('');
+                              setQuoteValue('project_code', '', { shouldDirty: true });
                               setProjectSearchQuery('');
                               setIsProjectDropdownOpen(true);
                             }}
@@ -1469,7 +1540,7 @@ function Quotations({
                         <div className="absolute left-0 right-0 top-full mt-1.5 bg-white rounded-2xl shadow-2xl border border-slate-200 z-50 max-h-60 overflow-y-auto divide-y divide-slate-100">
                           <div
                             onClick={() => {
-                              setProjectCode('');
+                              setQuoteValue('project_code', '', { shouldDirty: true });
                               setProjectSearchQuery('');
                               setIsProjectDropdownOpen(false);
                             }}
@@ -1488,7 +1559,7 @@ function Quotations({
                               <div
                                 key={p.id}
                                 onClick={() => {
-                                  setProjectCode(p.id);
+                                  setQuoteValue('project_code', p.id, { shouldDirty: true });
                                   setProjectSearchQuery(p.name || p.artist || '');
                                   setIsProjectDropdownOpen(false);
                                 }}
@@ -2181,8 +2252,7 @@ function Quotations({
                     <textarea
                       rows="5"
                       placeholder="ระบุข้อกำหนดเพิ่มเติม เช่น สีธีมหลัก, เวลาส่งมอบ, ข้อควรระวังหน้างาน..."
-                      value={note}
-                      onChange={(e) => setNote(e.target.value)}
+                      {...registerQuote('note')}
                       className="w-full p-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all resize-none shadow-2xs"
                     />
                     {/* Quick note chips */}
@@ -2192,7 +2262,10 @@ function Quotations({
                         <button
                           key={chip}
                           type="button"
-                          onClick={() => setNote(prev => prev ? `${prev}\n• ${chip}` : `• ${chip}`)}
+                          onClick={() => {
+                            const prev = getQuoteValues('note') || '';
+                            setQuoteValue('note', prev ? `${prev}\n• ${chip}` : `• ${chip}`, { shouldDirty: true });
+                          }}
                           className="text-xs px-2.5 py-1 bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 rounded-lg font-semibold transition cursor-pointer"
                         >
                           + {chip}
@@ -2260,13 +2333,13 @@ function Quotations({
 
                         <div className="bg-slate-100/90 p-1.5 rounded-2xl flex items-center gap-1.5">
                           {[20, 30, 40, 50].map(pct => {
-                            const isSelected = markupPercent === pct && finalPriceInput === null;
+                            const isSelected = Number(markupPercent) === pct && finalPriceInput === null;
                             return (
                               <button
                                 key={pct}
                                 type="button"
                                 onClick={() => {
-                                  setMarkupPercent(pct);
+                                  setQuoteValue('markup_percent', pct, { shouldDirty: true, shouldValidate: true });
                                   setFinalPriceInput(null);
                                 }}
                                 className={`flex-1 py-2 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer ${
@@ -2280,13 +2353,18 @@ function Quotations({
                             );
                           })}
 
-                          <div className="flex items-center gap-1 bg-white border border-slate-200/80 rounded-xl px-2.5 py-1.5 w-24 shrink-0 focus-within:border-violet-500 focus-within:ring-2 focus-within:ring-violet-500/20 shadow-2xs">
+                          <div className={`flex items-center gap-1 bg-white border rounded-xl px-2.5 py-1.5 w-24 shrink-0 focus-within:ring-2 shadow-2xs ${
+                            quoteErrors.markup_percent
+                              ? 'border-rose-400 focus-within:border-rose-500 focus-within:ring-rose-500/20'
+                              : 'border-slate-200/80 focus-within:border-violet-500 focus-within:ring-violet-500/20'
+                          }`}>
                             <input
                               type="number"
+                              min="0"
                               value={markupPercent}
                               onChange={(e) => {
-                                const val = parseFloat(e.target.value) || 0;
-                                setMarkupPercent(val);
+                                const val = e.target.value === '' ? 0 : (parseFloat(e.target.value) || 0);
+                                setQuoteValue('markup_percent', val, { shouldDirty: true, shouldValidate: true });
                                 setFinalPriceInput(null);
                               }}
                               className="w-full text-center text-xs sm:text-sm font-black font-mono text-slate-900 focus:outline-none"
@@ -2295,6 +2373,9 @@ function Quotations({
                             <span className="text-xs sm:text-sm font-bold text-slate-600">%</span>
                           </div>
                         </div>
+                        {quoteErrors.markup_percent && (
+                          <p className="text-xs font-semibold text-rose-600">{quoteErrors.markup_percent.message}</p>
+                        )}
                       </div>
 
                       {/* Row 2: Final Price to Client Input */}

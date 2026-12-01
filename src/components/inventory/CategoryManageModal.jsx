@@ -1,12 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { useForm, Controller } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import {
   X,
-  Plus,
   Edit2,
-  Trash2,
   Tags,
-  CheckCircle2,
   RotateCcw,
   Archive,
   Loader2
@@ -15,6 +14,7 @@ import Toast from '../common/Toast.jsx';
 import StatusDropdown from '../common/StatusDropdown.jsx';
 import { useWarehouseCommandKey } from '../../hooks/useWarehouseCommandKey.js';
 import { useModalCloseGuard } from '../../hooks/useModalCloseGuard.jsx';
+import { categoryFormSchema } from '../../schemas/miscFormsSchema.js';
 
 /**
  * CategoryManageModal Component
@@ -34,8 +34,23 @@ export default function CategoryManageModal({
   onRetireCategory,
   isSubmitting = false
 }) {
-  const [newCatName, setNewCatName] = useState('');
-  const [newCatType, setNewCatType] = useState('consumable');
+  const {
+    register,
+    control,
+    handleSubmit,
+    watch,
+    reset,
+    formState: { errors }
+  } = useForm({
+    resolver: zodResolver(categoryFormSchema),
+    defaultValues: {
+      name: '',
+      type: 'consumable'
+    }
+  });
+
+  const newCatName = watch('name');
+
   const [editingId, setEditingId] = useState(null);
   const [editingName, setEditingName] = useState('');
   const [toastMessage, setToastMessage] = useState(null);
@@ -55,8 +70,7 @@ export default function CategoryManageModal({
   }, [isOpen]);
 
   const doClose = () => {
-    setNewCatName('');
-    setNewCatType('consumable');
+    reset({ name: '', type: 'consumable' });
     setEditingId(null);
     setEditingName('');
     setToastMessage(null);
@@ -69,7 +83,7 @@ export default function CategoryManageModal({
   } = useModalCloseGuard({
     isOpen,
     onClose: doClose,
-    shouldConfirm: Boolean(newCatName.trim() || editingId),
+    shouldConfirm: Boolean((newCatName || '').trim() || editingId),
     disabled: isSubmitting || isLocalPending,
     listenEscape: true,
   });
@@ -78,13 +92,12 @@ export default function CategoryManageModal({
 
   const pending = isSubmitting || isLocalPending;
 
-  const handleCreate = async (e) => {
-    e.preventDefault();
-    if (isPendingRef.current || pending || !newCatName.trim()) return;
+  const onValidCreate = async (data) => {
+    if (isPendingRef.current || pending) return;
 
     const payload = {
-      name: newCatName.trim(),
-      type: newCatType
+      name: data.name.trim(),
+      type: data.type
     };
 
     const actionName = 'category_create';
@@ -103,7 +116,7 @@ export default function CategoryManageModal({
         await onCreateCategory(fullPayload);
       }
       clearKey(actionName);
-      setNewCatName('');
+      reset({ name: '', type: data.type });
       setToastMessage({ type: 'success', text: `เพิ่มหมวดหมู่ "${payload.name}" เรียบร้อยแล้ว` });
     } catch (err) {
       setToastMessage({ type: 'error', text: err.message || 'เพิ่มหมวดหมู่ไม่สำเร็จ' });
@@ -208,39 +221,48 @@ export default function CategoryManageModal({
 
         {/* Scrollable Body */}
         <div className="p-4 sm:p-5 space-y-4 flex-1 overflow-y-auto min-w-0">
-          {/* Add Category Form */}
-          <form onSubmit={handleCreate} className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2.5">
+          {/* Add Category Form (2-row layout) */}
+          <form onSubmit={handleSubmit(onValidCreate)} noValidate className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2.5">
             <label className="block text-sm font-bold text-slate-700">
               + สร้างหมวดหมู่ใหม่:
             </label>
             <div className="space-y-2.5">
-              <input
-                type="text"
-                required
-                disabled={pending}
-                value={newCatName}
-                onChange={(e) => setNewCatName(e.target.value)}
-                placeholder="พิมพ์ชื่อหมวดหมู่ เช่น ดอกไม้พลาสติก, กรรไกร, ริบบิ้น..."
-                className="w-full min-h-[44px] px-3.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 outline-hidden focus:border-[var(--theme-main,#8b5cf6)] focus:ring-2 focus:ring-[var(--theme-main,#8b5cf6)]/15"
-              />
+              <div>
+                <input
+                  type="text"
+                  disabled={pending}
+                  {...register('name')}
+                  placeholder="พิมพ์ชื่อหมวดหมู่ เช่น ดอกไม้พลาสติก, กรรไกร, ริบบิ้น..."
+                  className={`w-full min-h-[44px] px-3.5 bg-white border rounded-xl text-sm text-slate-900 placeholder:text-slate-400 outline-hidden focus:border-[var(--theme-main,#8b5cf6)] focus:ring-2 focus:ring-[var(--theme-main,#8b5cf6)]/15 ${errors.name ? 'border-rose-400' : 'border-slate-200'}`}
+                />
+                {errors.name && (
+                  <p className="text-xs text-rose-600 mt-1">{errors.name.message}</p>
+                )}
+              </div>
               <div className="flex items-center gap-2">
                 <div className="flex-1 min-w-0">
-                  <StatusDropdown
-                    value={newCatType}
-                    onChange={(val) => setNewCatType(val)}
-                    disabled={pending}
-                    options={[
-                      { value: 'consumable', label: 'สิ้นเปลือง' },
-                      { value: 'reusable', label: 'ใช้ซ้ำ' },
-                      { value: 'asset', label: 'เครื่องมือ' }
-                    ]}
-                    showDot={false}
-                    className="w-full !min-h-[44px]"
+                  <Controller
+                    name="type"
+                    control={control}
+                    render={({ field }) => (
+                      <StatusDropdown
+                        value={field.value}
+                        onChange={(val) => field.onChange(val)}
+                        disabled={pending}
+                        options={[
+                          { value: 'consumable', label: 'สิ้นเปลือง' },
+                          { value: 'reusable', label: 'ใช้ซ้ำ' },
+                          { value: 'asset', label: 'เครื่องมือ' }
+                        ]}
+                        showDot={false}
+                        className="w-full !min-h-[44px]"
+                      />
+                    )}
                   />
                 </div>
                 <button
                   type="submit"
-                  disabled={pending || !newCatName.trim()}
+                  disabled={pending}
                   className="min-h-[44px] px-5 bg-[var(--theme-main,#8b5cf6)] hover:bg-[var(--theme-hover,#7c3aed)] disabled:opacity-50 text-[var(--theme-on-main,#ffffff)] rounded-xl text-sm font-bold shadow-xs transition cursor-pointer flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap"
                 >
                   {pending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}

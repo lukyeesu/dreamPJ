@@ -196,6 +196,10 @@ function loadJsxComponent(filePath, mockModules = {}) {
       };
     }
 
+    if (specifier === 'zod' || specifier === 'react-hook-form' || specifier === '@hookform/resolvers/zod') {
+      return require(specifier);
+    }
+
     // Resolve relative sibling components
     const resolvedPath = path.resolve(path.dirname(fullPath), specifier);
     for (const ext of ['', '.js', '.jsx']) {

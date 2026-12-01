@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useForm, Controller } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { 
   X, 
   Check, 
@@ -24,6 +26,7 @@ import db from '../../services/db';
 import ModernDateTimePicker from '../common/ModernDateTimePicker';
 import { processImageUrl } from '../../utils/formatters';
 import { useModalCloseGuard } from '../../hooks/useModalCloseGuard';
+import { userProfileFormSchema } from '../../schemas/miscFormsSchema';
 
 function compressAvatarImage(file, maxWidth = 800, quality = 0.82) {
   return new Promise((resolve, reject) => {
@@ -56,20 +59,35 @@ export default function UserProfileModal({
   handleProfileImageUpload = null,
   isUploadingProfile = false
 }) {
-  const [formData, setFormData] = useState({
-    name: '',
-    nickname: '',
-    username: '',
-    phone: '',
-    email: '',
-    citizen_id: '',
-    birth_date: '',
-    address: '',
-    emergency_contact: '',
-    avatar_url: '',
-    password: '',
-    confirmPassword: ''
+  const {
+    register,
+    control,
+    handleSubmit,
+    watch,
+    reset,
+    setValue,
+    getValues,
+    clearErrors,
+    formState: { errors }
+  } = useForm({
+    resolver: zodResolver(userProfileFormSchema),
+    defaultValues: {
+      name: '',
+      nickname: '',
+      username: '',
+      phone: '',
+      email: '',
+      citizen_id: '',
+      birth_date: '',
+      address: '',
+      emergency_contact: '',
+      avatar_url: '',
+      password: '',
+      confirmPassword: ''
+    }
   });
+
+  const watchedForm = watch();
 
   const [staffInfo, setStaffInfo] = useState(null);
   const [showPassword, setShowPassword] = useState(false);
@@ -83,7 +101,7 @@ export default function UserProfileModal({
   const prevProfileImageRef = useRef(userProfile?.image);
   const effectiveUploading = Boolean(isUploadingProfile || isUploadingLocal);
 
-  const resolvedAvatarUrl = processImageUrl(formData.avatar_url || '');
+  const resolvedAvatarUrl = processImageUrl(watchedForm.avatar_url || '');
   useEffect(() => {
     setAvatarLoadError(false);
   }, [resolvedAvatarUrl]);
@@ -97,11 +115,9 @@ export default function UserProfileModal({
         setIsEditing(false);
         setShowPassword(false);
         setShowConfirmPassword(false);
-        setFormData((prev) => ({
-          ...prev,
-          password: '',
-          confirmPassword: ''
-        }));
+        setValue('password', '');
+        setValue('confirmPassword', '');
+        clearErrors();
       }
       return;
     }
@@ -118,10 +134,7 @@ export default function UserProfileModal({
           userProfile.image !== undefined &&
           !String(userProfile.image || '').startsWith('data:image/')
         ) {
-          setFormData((prev) => ({
-            ...prev,
-            avatar_url: userProfile.image
-          }));
+          setValue('avatar_url', userProfile.image);
         }
       }
       return;
@@ -141,7 +154,7 @@ export default function UserProfileModal({
         if (isMounted) {
           if (staff) {
             setStaffInfo(staff);
-            setFormData({
+            reset({
               name: staff.name || userProfile.name || '',
               nickname: staff.nickname || '',
               username: staff.username || userProfile.username || '',
@@ -156,7 +169,7 @@ export default function UserProfileModal({
               confirmPassword: ''
             });
           } else {
-            setFormData({
+            reset({
               name: userProfile.name || '',
               nickname: '',
               username: userProfile.username || '',
@@ -179,7 +192,7 @@ export default function UserProfileModal({
 
     fetchStaffData();
     return () => { isMounted = false; };
-  }, [isOpen, userProfile]);
+  }, [isOpen, userProfile, reset, setValue, clearErrors]);
 
   const {
     requestClose,
@@ -188,7 +201,7 @@ export default function UserProfileModal({
     isOpen,
     onClose,
     shouldConfirm: isEditing,
-    watch: isOpen ? formData : null,
+    watch: isOpen ? watchedForm : null,
     disabled: isSaving || effectiveUploading,
     listenEscape: true,
   });
@@ -219,61 +232,57 @@ export default function UserProfileModal({
       return;
     }
 
-    const previousAvatar = getSafePreviousAvatar(formData.avatar_url);
+    const previousAvatar = getSafePreviousAvatar(getValues('avatar_url'));
     setIsUploadingLocal(true);
     try {
       const compressedDataUrl = await compressAvatarImage(file, 800, 0.82);
-      setFormData((prev) => ({ ...prev, avatar_url: compressedDataUrl }));
+      setValue('avatar_url', compressedDataUrl);
 
       if (!handleProfileImageUpload) {
-        setFormData((prev) => ({ ...prev, avatar_url: previousAvatar }));
+        setValue('avatar_url', previousAvatar);
         showToast('ไม่สามารถอัปโหลดรูปโปรไฟล์ได้ในขณะนี้', 'error');
         return;
       }
 
       const uploadedUrl = await handleProfileImageUpload(file);
       if (uploadedUrl && typeof uploadedUrl === 'string' && !uploadedUrl.startsWith('data:image/')) {
-        setFormData((prev) => ({ ...prev, avatar_url: uploadedUrl }));
+        setValue('avatar_url', uploadedUrl);
       } else {
-        setFormData((prev) => ({ ...prev, avatar_url: previousAvatar }));
+        setValue('avatar_url', previousAvatar);
       }
     } catch (uploadErr) {
       console.error('Avatar upload error:', uploadErr);
-      setFormData((prev) => ({ ...prev, avatar_url: previousAvatar }));
+      setValue('avatar_url', previousAvatar);
       showToast('อัปโหลดรูปโปรไฟล์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 'error');
     } finally {
       setIsUploadingLocal(false);
     }
   };
 
-  const handleSubmit = async (e) => {
-    if (e) e.preventDefault();
-
+  const onValidSubmit = async (validatedData) => {
     if (effectiveUploading) {
       showToast('กำลังอัปโหลดรูปโปรไฟล์ กรุณารอสักครู่...', 'error');
       return;
     }
 
-    if (!formData.name.trim()) {
-      showToast('กรุณาระบุชื่อ-นามสกุล', 'error');
-      return;
-    }
-
-    const cleanAvatarUrl = (formData.avatar_url || '').trim();
+    const allValues = getValues();
+    const cleanAvatarUrl = (allValues.avatar_url || '').trim();
     if (cleanAvatarUrl.startsWith('data:image/')) {
       const fallbackAvatar = getSafePreviousAvatar('');
-      setFormData((prev) => ({ ...prev, avatar_url: fallbackAvatar }));
+      setValue('avatar_url', fallbackAvatar);
       showToast('อัปโหลดรูปโปรไฟล์ยังไม่สำเร็จ กรุณาเลือกและอัปโหลดรูปใหม่อีกครั้ง', 'error');
       return;
     }
 
-    const trimmedPassword = (formData.password || '').trim();
-    if (formData.password || formData.confirmPassword) {
+    const rawPassword = allValues.password || '';
+    const rawConfirmPassword = allValues.confirmPassword || '';
+    const trimmedPassword = rawPassword.trim();
+    if (rawPassword || rawConfirmPassword) {
       if (trimmedPassword.length < 6) {
         showToast('รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 6 ตัวอักษร', 'error');
         return;
       }
-      if (formData.password !== formData.confirmPassword) {
+      if (rawPassword !== rawConfirmPassword) {
         showToast('รหัสผ่านและยืนยันรหัสผ่านไม่ตรงกัน กรุณาตรวจสอบอีกครั้ง', 'error');
         return;
       }
@@ -283,17 +292,17 @@ export default function UserProfileModal({
     try {
       const payload = {
         id: staffCode,
-        username: formData.username || userProfile.username,
+        username: allValues.username || userProfile.username,
         ...(trimmedPassword.length > 0 ? { password: trimmedPassword } : {}),
-        name: formData.name.trim(),
-        nickname: formData.nickname.trim(),
+        name: validatedData.name,
+        nickname: validatedData.nickname || '',
         role: roleName,
-        phone: formData.phone.trim(),
-        email: formData.email.trim(),
-        citizen_id: formData.citizen_id.trim(),
-        birth_date: formData.birth_date || null,
-        address: formData.address.trim(),
-        emergency_contact: formData.emergency_contact.trim(),
+        phone: validatedData.phone || '',
+        email: validatedData.email || '',
+        citizen_id: (allValues.citizen_id || '').trim(),
+        birth_date: validatedData.birth_date || null,
+        address: validatedData.address || '',
+        emergency_contact: validatedData.emergency_contact || '',
         avatar_url: cleanAvatarUrl,
         image: cleanAvatarUrl,
         is_active: staffInfo?.is_active !== undefined ? staffInfo.is_active : true
@@ -381,8 +390,9 @@ export default function UserProfileModal({
               e.preventDefault();
               return;
             }
-            handleSubmit(e);
+            handleSubmit(onValidSubmit)(e);
           }}
+          noValidate
           className="flex flex-col flex-1 overflow-hidden"
         >
           <div className="flex-1 overflow-y-auto p-5 sm:p-8 custom-scrollbar overscroll-contain">
@@ -397,13 +407,13 @@ export default function UserProfileModal({
                 {resolvedAvatarUrl && !avatarLoadError ? (
                   <img
                     src={resolvedAvatarUrl}
-                    alt={formData.name}
+                    alt={watchedForm.name}
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-cover"
                     onError={() => setAvatarLoadError(true)}
                   />
                 ) : (
-                  formData.name ? formData.name.charAt(0).toUpperCase() : 'U'
+                  watchedForm.name ? watchedForm.name.charAt(0).toUpperCase() : 'U'
                 )}
 
                 {isEditing && (
@@ -424,11 +434,11 @@ export default function UserProfileModal({
               <div className="flex-1 text-center sm:text-left">
                 <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2">
                   <h4 className="text-base sm:text-lg font-black text-slate-900">
-                    {formData.name || 'พนักงาน'}
+                    {watchedForm.name || 'พนักงาน'}
                   </h4>
-                  {formData.nickname && (
+                  {watchedForm.nickname && (
                     <span className="bg-indigo-100 text-indigo-700 text-xs px-2 py-0.5 rounded-lg font-bold w-fit mx-auto sm:mx-0">
-                      {formData.nickname}
+                      {watchedForm.nickname}
                     </span>
                   )}
                 </div>
@@ -437,7 +447,7 @@ export default function UserProfileModal({
                     ID: {staffCode}
                   </span>
                   <span>•</span>
-                  <span>@{formData.username || userProfile.username}</span>
+                  <span>@{watchedForm.username || userProfile.username}</span>
                   <span>•</span>
                   <span className="bg-emerald-50 text-emerald-700 font-bold px-2 py-0.5 rounded border border-emerald-100">
                     {roleLabel}
@@ -468,12 +478,20 @@ export default function UserProfileModal({
                 </label>
                 <input
                   type="text"
-                  required
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  {...register('name')}
                   placeholder="เช่น อมรรัตน์ สดใส"
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-bold focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition"
+                  className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-xl text-xs sm:text-sm font-bold focus:bg-white focus:outline-none focus:ring-2 transition ${
+                    errors.name
+                      ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-500'
+                      : 'border-slate-200 focus:ring-indigo-500/20 focus:border-indigo-500'
+                  }`}
                 />
+                {errors.name && (
+                  <p className="text-rose-500 text-xs font-bold mt-1 flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    {errors.name.message}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -482,8 +500,7 @@ export default function UserProfileModal({
                 </label>
                 <input
                   type="text"
-                  value={formData.nickname}
-                  onChange={(e) => setFormData({ ...formData, nickname: e.target.value })}
+                  {...register('nickname')}
                   placeholder="เช่น ออม, ดรีม"
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-bold focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition"
                 />
@@ -502,8 +519,7 @@ export default function UserProfileModal({
                 <input
                   type="text"
                   maxLength={17}
-                  value={formData.citizen_id}
-                  onChange={(e) => setFormData({ ...formData, citizen_id: e.target.value })}
+                  {...register('citizen_id')}
                   placeholder="x-xxxx-xxxxx-xx-x"
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-bold font-mono text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition"
                 />
@@ -517,12 +533,18 @@ export default function UserProfileModal({
                   </span>
                   <span className="text-xs text-slate-500 font-medium">ปฏิทินไทย</span>
                 </label>
-                <ModernDateTimePicker
-                  value={formData.birth_date}
-                  onChange={(e) => setFormData({ ...formData, birth_date: e?.target ? e.target.value : e })}
-                  disabled={!isEditing}
-                  placeholder="เลือกวันเดือนปีเกิด"
-                  hasTime={false}
+                <Controller
+                  name="birth_date"
+                  control={control}
+                  render={({ field }) => (
+                    <ModernDateTimePicker
+                      value={field.value || ''}
+                      onChange={(e) => field.onChange(e?.target ? e.target.value : (e || ''))}
+                      disabled={!isEditing}
+                      placeholder="เลือกวันเดือนปีเกิด"
+                      hasTime={false}
+                    />
+                  )}
                 />
               </div>
             </div>
@@ -536,8 +558,7 @@ export default function UserProfileModal({
                 </label>
                 <input
                   type="tel"
-                  value={formData.phone}
-                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                  {...register('phone')}
                   placeholder="เช่น 081-234-5678"
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-bold focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition"
                 />
@@ -550,11 +571,20 @@ export default function UserProfileModal({
                 </label>
                 <input
                   type="email"
-                  value={formData.email}
-                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  {...register('email')}
                   placeholder="เช่น staff@flower2u.com"
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-bold focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition"
+                  className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-xl text-xs sm:text-sm font-bold focus:bg-white focus:outline-none focus:ring-2 transition ${
+                    errors.email
+                      ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-500'
+                      : 'border-slate-200 focus:ring-indigo-500/20 focus:border-indigo-500'
+                  }`}
                 />
+                {errors.email && (
+                  <p className="text-rose-500 text-xs font-bold mt-1 flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    {errors.email.message}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -566,8 +596,7 @@ export default function UserProfileModal({
               </label>
               <input
                 type="text"
-                value={formData.emergency_contact}
-                onChange={(e) => setFormData({ ...formData, emergency_contact: e.target.value })}
+                {...register('emergency_contact')}
                 placeholder="เช่น คุณแม่ 089-999-9999"
                 className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-bold focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition"
               />
@@ -581,8 +610,7 @@ export default function UserProfileModal({
               </label>
               <textarea
                 rows={2}
-                value={formData.address}
-                onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                {...register('address')}
                 placeholder="เช่น 123/45 ถนน... แขวง... เขต... จังหวัด..."
                 className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition"
               />
@@ -603,8 +631,7 @@ export default function UserProfileModal({
                   <div className="relative">
                     <input
                       type={showPassword ? 'text' : 'password'}
-                      value={formData.password}
-                      onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                      {...register('password')}
                       placeholder="เว้นว่างไว้หากไม่ต้องการเปลี่ยนรหัสผ่าน (อย่างน้อย 6 ตัวอักษร)"
                       className="w-full pl-3.5 pr-10 py-2.5 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm font-bold font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition"
                     />
@@ -622,8 +649,8 @@ export default function UserProfileModal({
                 <div>
                   <label className="block text-xs font-bold text-slate-600 mb-1 flex items-center justify-between">
                     <span>ยืนยันรหัสผ่านใหม่</span>
-                    {formData.confirmPassword && (
-                      formData.password === formData.confirmPassword ? (
+                    {watchedForm.confirmPassword && (
+                      watchedForm.password === watchedForm.confirmPassword ? (
                         <span className="text-xs text-emerald-600 font-bold flex items-center gap-0.5">
                           <Check className="w-3 h-3" /> รหัสตรงกัน
                         </span>
@@ -637,11 +664,10 @@ export default function UserProfileModal({
                   <div className="relative">
                     <input
                       type={showConfirmPassword ? 'text' : 'password'}
-                      value={formData.confirmPassword}
-                      onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
+                      {...register('confirmPassword')}
                       placeholder="กรอกรหัสผ่านซ้ำอีกรอบ"
                       className={`w-full pl-3.5 pr-10 py-2.5 bg-white border rounded-xl text-xs sm:text-sm font-bold font-mono focus:outline-none focus:ring-2 transition ${
-                        formData.confirmPassword && formData.password !== formData.confirmPassword
+                        watchedForm.confirmPassword && watchedForm.password !== watchedForm.confirmPassword
                           ? 'border-rose-300 focus:ring-rose-500/20 focus:border-rose-500'
                           : 'border-slate-200 focus:ring-indigo-500/20 focus:border-indigo-500'
                       }`}

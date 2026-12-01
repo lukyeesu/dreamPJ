@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect, startTransition } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useCallback, startTransition } from 'react';
 import HeaderFilterPortal from './components/common/HeaderFilterPortal';
 import DbCombobox from './components/common/DbCombobox';
 import {
@@ -31,6 +31,7 @@ import {
   ArrowUpDown,
   LayoutList,
   User,
+  Users,
   Mic,
   Receipt,
   Maximize2,
@@ -60,6 +61,11 @@ import Toast from './components/common/Toast';
 import ConfirmDialog from './components/common/ConfirmDialog';
 import StatusDropdown from './components/common/StatusDropdown';
 import { useModalCloseGuard } from './hooks/useModalCloseGuard';
+import HelperPayrollView from './components/finance/HelperPayrollView';
+import { loadHelperPayrollBundleLocalFirst } from './services/helperPayrollService';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { financeTxFormSchema } from './schemas/miscFormsSchema';
 
 // --- Helper Functions for Formatting ---
 const formatCurrency = (amount) => {
@@ -399,8 +405,14 @@ function Finance({
   transportStatuses = [],
   paymentStatuses = [],
   shopInfo = {},
+  slipsDriveFolderId = '',
+  driveUploadUrl = '',
   onOpenProjectModal,
   onSaveActivity,
+  helperLedger: propHelperLedger,
+  remoteProjectWages: propRemoteProjectWages,
+  onRefreshHelperPayroll,
+  staffList = [],
   themeColor = 'indigo',
   dateFilterMode: propDateFilterMode,
   setDateFilterMode: propSetDateFilterMode,
@@ -410,6 +422,54 @@ function Finance({
   setFilterDateRange: propSetFilterDateRange,
   isActive = true
 }) {
+  // Fallback local state when helperLedger / remoteProjectWages are not passed from parent
+  const [fallbackPayroll, setFallbackPayroll] = useState({
+    ledgerEntries: [],
+    remoteProjectWages: []
+  });
+
+  const refreshFallbackPayroll = useCallback(() => {
+    return loadHelperPayrollBundleLocalFirst((bundle) => {
+      if (bundle) {
+        setFallbackPayroll({
+          ledgerEntries: Array.isArray(bundle.ledgerEntries) ? bundle.ledgerEntries : [],
+          remoteProjectWages: Array.isArray(bundle.remoteProjectWages) ? bundle.remoteProjectWages : []
+        });
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    if (propHelperLedger !== undefined) return undefined;
+    refreshFallbackPayroll().catch(() => {});
+    const handlePayrollUpdated = () => {
+      refreshFallbackPayroll().catch(() => {});
+    };
+    window.addEventListener('f2u_helper_payroll_updated', handlePayrollUpdated);
+    return () => window.removeEventListener('f2u_helper_payroll_updated', handlePayrollUpdated);
+  }, [propHelperLedger, refreshFallbackPayroll]);
+
+  const effectiveHelperLedger =
+    propHelperLedger !== undefined ? propHelperLedger : fallbackPayroll.ledgerEntries;
+  const effectiveRemoteProjectWages =
+    propRemoteProjectWages !== undefined ? propRemoteProjectWages : fallbackPayroll.remoteProjectWages;
+
+  const handleRefreshHelperPayroll = useCallback(async () => {
+    if (typeof onRefreshHelperPayroll === 'function') {
+      await onRefreshHelperPayroll();
+    } else {
+      await refreshFallbackPayroll();
+    }
+  }, [onRefreshHelperPayroll, refreshFallbackPayroll]);
+
+  const staffNameMap = useMemo(() => {
+    const map = new Map();
+    for (const s of staffList || []) {
+      if (!s || !s.id) continue;
+      map.set(String(s.id), s);
+    }
+    return map;
+  }, [staffList]);
   const effectivePaymentStatuses = useMemo(() => {
     return Array.isArray(paymentStatuses) && paymentStatuses.length > 0
       ? paymentStatuses
@@ -484,7 +544,8 @@ function Finance({
   const [isEditTxViewOnly, setIsEditTxViewOnly] = useState(true);
   const [editingTx, setEditingTx] = useState(null);
   const [editFormData, setEditFormData] = useState({ detail: '', category: '', amount: 0, is_voided: false });
-  const [newTxFormData, setNewTxFormData] = useState({
+
+  const getDefaultNewTxForm = useCallback(() => ({
     type: 'income',
     code: 'INC-รอการบันทึก',
     dateTime: new Date().toISOString(),
@@ -493,12 +554,38 @@ function Finance({
     category: 'ค่าจัดดอกไม้/บริการ',
     artist: '',
     customer: '',
-    items: [{ id: 1, detail: '', quantity: 1, price: '' }],
+    items: [{ id: Date.now(), detail: '', quantity: 1, price: '' }],
     discountValue: 0,
     discountType: 'baht',
     taxType: 'none',
     note: ''
+  }), []);
+
+  // Add Transaction Form State (React Hook Form + Zod)
+  const {
+    handleSubmit: handleTxSubmit,
+    reset: resetTxForm,
+    setValue: setTxValue,
+    getValues: getTxValues,
+    watch: watchTx,
+    formState: { errors: txErrors }
+  } = useForm({
+    resolver: zodResolver(financeTxFormSchema),
+    defaultValues: getDefaultNewTxForm()
   });
+
+  const newTxFormData = watchTx();
+
+  const setNewTxFormData = useCallback((updater) => {
+    const current = getTxValues();
+    const next = typeof updater === 'function' ? updater(current) : updater;
+    if (!next || typeof next !== 'object') return;
+    Object.keys(next).forEach((key) => {
+      if (next[key] !== current[key]) {
+        setTxValue(key, next[key], { shouldDirty: true, shouldValidate: true });
+      }
+    });
+  }, [getTxValues, setTxValue]);
 
   // Dynamic calculations for Add Transaction Modal
   const calcTxSubtotal = useMemo(() => {
@@ -539,25 +626,26 @@ function Finance({
   }, [calcTxAfterDiscount, calcTxTax, newTxFormData.taxType]);
 
   const handleAddTxItem = () => {
-    setNewTxFormData(prev => ({
-      ...prev,
-      items: [...prev.items, { id: Date.now(), detail: '', quantity: 1, price: '' }]
-    }));
+    const currentItems = getTxValues('items') || [];
+    setTxValue(
+      'items',
+      [...currentItems, { id: Date.now(), detail: '', quantity: 1, price: '' }],
+      { shouldDirty: true }
+    );
   };
 
   const handleRemoveTxItem = (idx) => {
-    if (newTxFormData.items.length <= 1) return;
-    setNewTxFormData(prev => ({
-      ...prev,
-      items: prev.items.filter((_, i) => i !== idx)
-    }));
+    const currentItems = getTxValues('items') || [];
+    if (currentItems.length <= 1) return;
+    setTxValue(
+      'items',
+      currentItems.filter((_, i) => i !== idx),
+      { shouldDirty: true, shouldValidate: true }
+    );
   };
 
   const handleUpdateTxItem = (idx, field, val) => {
-    setNewTxFormData(prev => ({
-      ...prev,
-      items: prev.items.map((it, i) => i === idx ? { ...it, [field]: val } : it)
-    }));
+    setTxValue(`items.${idx}.${field}`, val, { shouldDirty: true, shouldValidate: true });
   };
   const [isTxSaving, setIsTxSaving] = useState(false);
   const [toast, setToast] = useState({ show: false, message: '', type: 'success' });
@@ -635,7 +723,10 @@ function Finance({
     closeConfirmDialog: addTxCloseConfirmDialog,
   } = useModalCloseGuard({
     isOpen: isAddTxModalOpen,
-    onClose: () => setIsAddTxModalOpen(false),
+    onClose: () => {
+      setIsAddTxModalOpen(false);
+      resetTxForm(getDefaultNewTxForm());
+    },
     shouldConfirm: true,
     watch: isAddTxModalOpen ? newTxFormData : null,
     listenEscape: false,
@@ -799,6 +890,123 @@ function Finance({
     return '';
   };
 
+  const isDateInSelectedScope = useCallback((rawDateStr) => {
+    if (dateFilterMode === 'all') return true;
+    const itemDateStr = String(rawDateStr || '').trim().slice(0, 10);
+    if (!itemDateStr || !/^\d{4}-\d{2}-\d{2}$/.test(itemDateStr)) return false;
+
+    if (dateFilterMode === 'date') {
+      if (filterDate && itemDateStr !== filterDate) return false;
+    } else if (dateFilterMode === 'month') {
+      if (filterDate && !itemDateStr.startsWith(filterDate)) return false;
+    } else if (dateFilterMode === 'year') {
+      if (filterDate && !itemDateStr.startsWith(filterDate)) return false;
+    } else if (dateFilterMode === 'range') {
+      if (filterDateRange?.start && itemDateStr < filterDateRange.start) return false;
+      if (filterDateRange?.end && itemDateStr > filterDateRange.end) return false;
+    } else if (dateFilterMode === 'week') {
+      if (filterDate) {
+        const itemDate = new Date(itemDateStr);
+        const weekStart = new Date(filterDate);
+        const weekEnd = new Date(weekStart);
+        weekEnd.setDate(weekStart.getDate() + 6);
+        weekStart.setHours(0, 0, 0, 0);
+        weekEnd.setHours(23, 59, 59, 999);
+        itemDate.setHours(12, 0, 0, 0);
+        if (itemDate < weekStart || itemDate > weekEnd) return false;
+      }
+    }
+    return true;
+  }, [dateFilterMode, filterDate, filterDateRange]);
+
+  const activePayrollPeriod = useMemo(() => {
+    const monthsTh = [
+      'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+      'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
+    ];
+    const monthsShortTh = [
+      'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.',
+      'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'
+    ];
+    const formatShortTh = (isoDate) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(isoDate || ''))) return isoDate || '';
+      const [y, m, d] = String(isoDate).split('-').map(Number);
+      return `${d} ${monthsShortTh[(m || 1) - 1] || ''} ${y + 543}`;
+    };
+    const toIso = (dateObj) => {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    };
+
+    if (dateFilterMode === 'all') {
+      return { startDate: '', endDate: '', label: 'ทั้งหมดทุกงวด' };
+    }
+    if (dateFilterMode === 'date') {
+      const dStr = String(filterDate || '').trim().slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(dStr)) {
+        return { startDate: dStr, endDate: dStr, label: formatShortTh(dStr) };
+      }
+      return { startDate: '', endDate: '', label: 'รายวัน' };
+    }
+    if (dateFilterMode === 'week') {
+      const dStr = String(filterDate || '').trim().slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(dStr)) {
+        const [y, m, d] = dStr.split('-').map(Number);
+        const startObj = new Date(y, m - 1, d);
+        const endObj = new Date(y, m - 1, d + 6);
+        const startIso = toIso(startObj);
+        const endIso = toIso(endObj);
+        return {
+          startDate: startIso,
+          endDate: endIso,
+          label: `${formatShortTh(startIso)} - ${formatShortTh(endIso)}`
+        };
+      }
+      return { startDate: '', endDate: '', label: 'รายสัปดาห์' };
+    }
+    if (dateFilterMode === 'month') {
+      const ym = String(filterDate || '').trim().slice(0, 7);
+      if (/^\d{4}-\d{2}$/.test(ym)) {
+        const [y, m] = ym.split('-').map(Number);
+        const lastDay = new Date(y, m, 0).getDate();
+        return {
+          startDate: `${y}-${String(m).padStart(2, '0')}-01`,
+          endDate: `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`,
+          label: `${monthsTh[m - 1] || ''} ${y + 543}`
+        };
+      }
+      return { startDate: '', endDate: '', label: 'รายเดือน' };
+    }
+    if (dateFilterMode === 'year') {
+      const yStr = String(filterDate || '').trim().slice(0, 4);
+      if (/^\d{4}$/.test(yStr)) {
+        const y = Number(yStr);
+        return {
+          startDate: `${y}-01-01`,
+          endDate: `${y}-12-31`,
+          label: `ปี พ.ศ. ${y + 543}`
+        };
+      }
+      return { startDate: '', endDate: '', label: 'รายปี' };
+    }
+    if (dateFilterMode === 'range') {
+      const s = String(filterDateRange?.start || '').trim().slice(0, 10);
+      const e = String(filterDateRange?.end || '').trim().slice(0, 10);
+      const label =
+        s && e
+          ? `${formatShortTh(s)} - ${formatShortTh(e)}`
+          : s
+            ? `ตั้งแต่ ${formatShortTh(s)}`
+            : e
+              ? `ถึง ${formatShortTh(e)}`
+              : 'ช่วงวันที่ที่เลือก';
+      return { startDate: s, endDate: e, label };
+    }
+    return { startDate: '', endDate: '', label: 'ทั้งหมดทุกงวด' };
+  }, [dateFilterMode, filterDate, filterDateRange]);
+
   // --- Filter and Process Activities ---
   const processedData = useMemo(() => {
     const filtered = activities.filter(item => {
@@ -820,32 +1028,7 @@ function Finance({
       }
 
       // 3. Date Filter (matches Analytics / App.jsx logic)
-      if (dateFilterMode !== 'all') {
-        const itemDateStr = getEffectiveItemDateStr(item);
-        if (!itemDateStr) return false;
-
-        if (dateFilterMode === 'date') {
-          if (filterDate && itemDateStr !== filterDate) return false;
-        } else if (dateFilterMode === 'month') {
-          if (filterDate && !itemDateStr.startsWith(filterDate)) return false;
-        } else if (dateFilterMode === 'year') {
-          if (filterDate && !itemDateStr.startsWith(filterDate)) return false;
-        } else if (dateFilterMode === 'range') {
-          if (filterDateRange?.start && itemDateStr < filterDateRange.start) return false;
-          if (filterDateRange?.end && itemDateStr > filterDateRange.end) return false;
-        } else if (dateFilterMode === 'week') {
-          if (filterDate) {
-            const itemDate = new Date(itemDateStr);
-            const weekStart = new Date(filterDate);
-            const weekEnd = new Date(weekStart);
-            weekEnd.setDate(weekStart.getDate() + 6);
-            weekStart.setHours(0, 0, 0, 0);
-            weekEnd.setHours(23, 59, 59, 999);
-            itemDate.setHours(12, 0, 0, 0);
-            if (itemDate < weekStart || itemDate > weekEnd) return false;
-          }
-        }
-      }
+      if (!isDateInSelectedScope(getEffectiveItemDateStr(item))) return false;
 
       return true;
     });
@@ -920,7 +1103,58 @@ function Finance({
         _hasSlips: slips.length > 0
       };
     });
-  }, [activities, searchQuery, paymentStatusFilter, dateFilterMode, filterDate, filterDateRange, sortOrder]);
+  }, [activities, searchQuery, paymentStatusFilter, isDateInSelectedScope, sortOrder]);
+
+  // --- Helper Full-Day Wages in Active Scope (CRITICAL Accounting Link) ---
+  // Strictly counts ONLY `DAILY_WAGE` (NEVER `ADVANCE` or `SETTLEMENT`) so shop P&L never double-counts!
+  const dailyWageExpensesInScope = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const matched = [];
+
+    for (const entry of effectiveHelperLedger || []) {
+      if (!entry || entry.entry_type !== 'DAILY_WAGE') continue;
+      const rawDate = String(entry.entry_date || entry.date || '').trim();
+      const dateStr = rawDate.slice(0, 10);
+      if (!isDateInSelectedScope(dateStr)) continue;
+
+      const sid = String(entry.staff_id || entry.staffId || '').trim();
+      const staffObj = staffNameMap.get(sid);
+      const staffName = staffObj
+        ? (staffObj.nickname && staffObj.nickname !== staffObj.name
+            ? `${staffObj.name} (${staffObj.nickname})`
+            : staffObj.name || staffObj.nickname || staffObj.username)
+        : '';
+      const staffLabel = entry.staff_name_snapshot || staffName || 'ทีมงานพาร์ทไทม์';
+
+      if (q) {
+        const hay = `${staffLabel} ${entry.note || ''} ค่าจ้าง เหมาทั้งวัน รายวัน`.toLowerCase();
+        if (!hay.includes(q)) continue;
+      }
+
+      const amt = Math.max(0, parseFloat(entry.amount) || 0);
+      if (amt <= 0) continue;
+
+      matched.push({
+        ...entry,
+        _dateStr: dateStr,
+        _dateFormatted: formatItemDate(dateStr),
+        _staffLabel: staffLabel,
+        _amount: amt
+      });
+    }
+
+    matched.sort((a, b) =>
+      sortOrder === 'desc'
+        ? (b._dateStr || '').localeCompare(a._dateStr || '')
+        : (a._dateStr || '').localeCompare(b._dateStr || '')
+    );
+    return matched;
+  }, [effectiveHelperLedger, isDateInSelectedScope, staffNameMap, searchQuery, sortOrder]);
+
+  const dailyWageTotalInScope = useMemo(
+    () => dailyWageExpensesInScope.reduce((sum, e) => sum + e._amount, 0),
+    [dailyWageExpensesInScope]
+  );
 
   // --- Financial Calculations ---
   const financialSummary = useMemo(() => {
@@ -953,6 +1187,10 @@ function Finance({
       }
     }
 
+    // Include full-day helper wages (DAILY_WAGE only) in shop expenses & net profit
+    totalExpenses += dailyWageTotalInScope;
+    totalProfit -= dailyWageTotalInScope;
+
     const netMarginPercent = totalRevenue > 0 ? ((totalProfit / totalRevenue) * 100).toFixed(1) : 0;
     const aov = processedData.length > 0 ? Math.round(totalRevenue / processedData.length) : 0;
 
@@ -968,9 +1206,11 @@ function Finance({
       paidProjectsCount,
       netMarginPercent,
       aov,
-      projectCount: processedData.length
+      projectCount: processedData.length,
+      dailyWageTotal: dailyWageTotalInScope,
+      dailyWageCount: dailyWageExpensesInScope.length
     };
-  }, [processedData]);
+  }, [processedData, dailyWageTotalInScope, dailyWageExpensesInScope.length]);
 
   // --- Data for Slips Table View ---
   const projectsWithSlipsCount = useMemo(() => {
@@ -1100,8 +1340,33 @@ function Finance({
       });
     }
 
+    // 4. Full-day Helper Wages (`DAILY_WAGE` only)
+    for (const dw of dailyWageExpensesInScope) {
+      list.push({
+        id: `dw-${dw.id}`,
+        rawId: dw.id,
+        itemIndex: -1,
+        projectId: 'WAGE-DAILY',
+        projectName: `ค่าจ้างเหมาทั้งวัน (${dw._staffLabel})`,
+        customer: dw._staffLabel,
+        artist: '',
+        date: dw._dateStr || '',
+        category: 'ค่าจ้างทีมงานรายวัน',
+        detail: `${dw._staffLabel}${dw.note ? ` — ${dw.note}` : ' (เหมาทั้งวัน)'}`,
+        type: 'expense',
+        amount: dw._amount,
+        quantity: 1,
+        unitPrice: dw._amount,
+        status: dw.payout_status === 'paid' ? 'paid' : 'unpaid',
+        isVoided: false,
+        isDailyWage: true,
+        rawItem: dw,
+        parentProject: null
+      });
+    }
+
     return list.sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.projectId.localeCompare(a.projectId));
-  }, [processedData]);
+  }, [processedData, dailyWageExpensesInScope]);
 
   // Filtered Feed Transactions
   const filteredFeedTransactions = useMemo(() => {
@@ -1353,9 +1618,32 @@ function Finance({
     });
   };
 
-  const handleCreateTx = async (e) => {
-    e.preventDefault();
-    const validItems = (newTxFormData.items || []).filter(it => it.detail.trim() && Number(it.price) > 0);
+  const onInvalidTx = (errs) => {
+    const firstItemErr = Array.isArray(errs?.items)
+      ? errs.items.find(Boolean)
+      : null;
+    const firstMsg =
+      errs?.dateTime?.message ||
+      errs?.items?.message ||
+      firstItemErr?.detail?.message ||
+      firstItemErr?.quantity?.message ||
+      firstItemErr?.price?.message ||
+      'กรุณาตรวจสอบข้อมูลรายการให้ครบถ้วน';
+    showToast(firstMsg, 'error');
+  };
+
+  const handleCreateTx = async (validatedData) => {
+    const rawForm = getTxValues();
+    const formData = {
+      ...rawForm,
+      ...validatedData,
+      items: (validatedData.items || []).map((it, idx) => ({
+        ...(rawForm.items?.[idx] || {}),
+        ...it
+      }))
+    };
+
+    const validItems = (formData.items || []).filter(it => it.detail.trim() && Number(it.price) > 0);
     if (validItems.length === 0) {
       showToast('กรุณากรอกรายละเอียดและราคาอย่างน้อย 1 รายการ', 'error');
       return;
@@ -1363,7 +1651,7 @@ function Finance({
 
     setIsTxSaving(true);
     try {
-      const pId = (newTxFormData.projectId || '').trim() || `P-${Date.now().toString().slice(-4)}`;
+      const pId = (formData.projectId || '').trim() || `P-${Date.now().toString().slice(-4)}`;
       let project = activities.find(a => a.id.toLowerCase() === pId.toLowerCase());
 
       if (project) {
@@ -1372,13 +1660,13 @@ function Finance({
         // Create auto fallback project container so transaction is never lost
         project = {
           id: pId,
-          name: newTxFormData.customer ? `งาน ${newTxFormData.customer}` : `รายการ ${pId}`,
-          customer: newTxFormData.customer || 'ลูกค้าทั่วไป',
-          artist: newTxFormData.artist || '',
-          category: newTxFormData.category || (newTxFormData.type === 'income' ? 'ค่าจัดดอกไม้/บริการ' : 'ค่าใช้จ่ายทั่วไป'),
-          deliveryDate: newTxFormData.dateTime ? newTxFormData.dateTime.substring(0, 10) : new Date().toISOString().substring(0, 10),
-          rawDateTime: newTxFormData.dateTime || new Date().toISOString(),
-          paymentChannel: newTxFormData.channel || 'โอนเงิน',
+          name: formData.customer ? `งาน ${formData.customer}` : `รายการ ${pId}`,
+          customer: formData.customer || 'ลูกค้าทั่วไป',
+          artist: formData.artist || '',
+          category: formData.category || (formData.type === 'income' ? 'ค่าจัดดอกไม้/บริการ' : 'ค่าใช้จ่ายทั่วไป'),
+          deliveryDate: formData.dateTime ? formData.dateTime.substring(0, 10) : new Date().toISOString().substring(0, 10),
+          rawDateTime: formData.dateTime || new Date().toISOString(),
+          paymentChannel: formData.channel || 'โอนเงิน',
           paymentStatus: 'paid',
           quotationItems: [],
           expenses: [],
@@ -1391,11 +1679,11 @@ function Finance({
       }
 
       const clone = JSON.parse(JSON.stringify(project));
-      if (newTxFormData.artist) clone.artist = newTxFormData.artist;
-      if (newTxFormData.customer) clone.customer = newTxFormData.customer;
-      if (newTxFormData.channel) clone.paymentChannel = newTxFormData.channel;
+      if (formData.artist) clone.artist = formData.artist;
+      if (formData.customer) clone.customer = formData.customer;
+      if (formData.channel) clone.paymentChannel = formData.channel;
 
-      const txDate = newTxFormData.dateTime || new Date().toISOString();
+      const txDate = formData.dateTime || new Date().toISOString();
       const addedExpenseLinesForSync = [];
 
       validItems.forEach((it) => {
@@ -1404,23 +1692,23 @@ function Finance({
         const unitP = Number(it.price) || 0;
         const linePrice = qty * unitP;
 
-        if (newTxFormData.type === 'expense') {
+        if (formData.type === 'expense') {
           if (!clone.expenses) clone.expenses = [];
           const matchedItem = matchInventoryItemByText(it.detail, inventoryItems);
           const shouldSyncStock =
             it.syncToWarehouse !== undefined
               ? Boolean(it.syncToWarehouse)
-              : shouldAutoSyncExpenseLine(it.detail, newTxFormData.category, inventoryItems);
+              : shouldAutoSyncExpenseLine(it.detail, formData.category, inventoryItems);
           const expRecord = {
             id: lineId,
-            category: newTxFormData.category || 'ค่าใช้จ่ายทั่วไป',
+            category: formData.category || 'ค่าใช้จ่ายทั่วไป',
             detail: it.detail.trim(),
             quantity: qty,
             unit_price: unitP,
             unitPrice: unitP,
             price: linePrice,
             date: txDate,
-            paymentChannel: newTxFormData.channel || 'โอนเงิน',
+            paymentChannel: formData.channel || 'โอนเงิน',
             is_voided: Boolean(it.is_voided),
             syncToWarehouse: shouldSyncStock,
             warehouseItemId: matchedItem?.id || null
@@ -1429,18 +1717,18 @@ function Finance({
           if (shouldSyncStock) {
             addedExpenseLinesForSync.push(expRecord);
           }
-        } else if (newTxFormData.type === 'income') {
+        } else if (formData.type === 'income') {
           if (!clone.quotationItems) clone.quotationItems = [];
           clone.quotationItems.push({
             id: lineId,
-            category: newTxFormData.category || 'ค่าจัดดอกไม้/บริการ',
+            category: formData.category || 'ค่าจัดดอกไม้/บริการ',
             detail: it.detail.trim(),
             quantity: qty,
             unit_price: unitP,
             unitPrice: unitP,
             price: linePrice,
             date: txDate,
-            paymentChannel: newTxFormData.channel || 'โอนเงิน',
+            paymentChannel: formData.channel || 'โอนเงิน',
             is_voided: Boolean(it.is_voided)
           });
         }
@@ -1452,7 +1740,7 @@ function Finance({
 
       let syncedStockCount = 0;
       let stockSyncWarning = '';
-      if (newTxFormData.type === 'expense' && addedExpenseLinesForSync.length > 0) {
+      if (formData.type === 'expense' && addedExpenseLinesForSync.length > 0) {
         const syncRes = await syncExpenseLinesToWarehouse({
           projectId: clone.id,
           expenseLines: addedExpenseLinesForSync,
@@ -1466,27 +1754,13 @@ function Finance({
 
       if (onSaveActivity) onSaveActivity(clone);
       setIsAddTxModalOpen(false);
-      setNewTxFormData({
-        type: 'income',
-        code: 'INC-รอการบันทึก',
-        dateTime: new Date().toISOString(),
-        projectId: '',
-        channel: 'โอนเงิน',
-        category: 'ค่าจัดดอกไม้/บริการ',
-        artist: '',
-        customer: '',
-        items: [{ id: Date.now(), detail: '', quantity: 1, price: '' }],
-        discountValue: 0,
-        discountType: 'baht',
-        taxType: 'none',
-        note: ''
-      });
+      resetTxForm(getDefaultNewTxForm());
       if (stockSyncWarning) {
         showToast(`บันทึกรายจ่ายแล้ว แต่เติมของเข้าคลังไม่สำเร็จบางรายการ (${stockSyncWarning})`, 'warning');
       } else if (syncedStockCount > 0) {
         showToast(`บันทึกรายจ่าย ${validItems.length} รายการ และเติมของเข้ากระเป๋าคลังอัตโนมัติ ${syncedStockCount} รายการ เรียบร้อย`, 'success');
       } else {
-        showToast(`บันทึก${newTxFormData.type === 'income' ? 'รายรับ' : 'รายจ่าย'} ${validItems.length} รายการ เรียบร้อย`, 'success');
+        showToast(`บันทึก${formData.type === 'income' ? 'รายรับ' : 'รายจ่าย'} ${validItems.length} รายการ เรียบร้อย`, 'success');
       }
     } catch (err) {
       showToast('เพิ่มรายการไม่สำเร็จ: ' + err.message, 'error');
@@ -1539,8 +1813,33 @@ function Finance({
     const printDate = new Date().toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' });
     const printTime = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
 
+    const dailyWagePrintRowsHtml = dailyWageExpensesInScope.map((dw) => `
+      <tr class="table-row-item" style="page-break-inside: avoid; break-inside: avoid;">
+        <td style="text-align: center; font-weight: bold; white-space: nowrap; padding: 8px 6px; border-left: 1px solid #000; border-right: 1px solid #000; border-bottom: 1px dashed #000;">
+          ${escapeHtml(dw._dateFormatted || dw._dateStr || '-')}
+        </td>
+        <td style="padding: 8px 10px; border-left: 1px solid #000; border-right: 1px solid #000; border-bottom: 1px dashed #000;">
+          <div class="job-title-row" style="font-weight: 800; font-size: 13px; line-height: 1.35; color: #0f172a;">
+            ค่าจ้างเหมาทั้งวัน - ${escapeHtml(dw._staffLabel)}
+          </div>
+          <div class="job-client-row" style="font-size: 11px; font-weight: normal; color: #64748b; margin-top: 2px; line-height: 1.3;">
+            ${escapeHtml(dw.note || 'ค่าจ้างทีมงานรายวัน')}
+          </div>
+        </td>
+        <td style="text-align: right; font-weight: bold; padding: 8px 8px; border-left: 1px solid #000; border-right: 1px solid #000; border-bottom: 1px dashed #000;">-</td>
+        <td style="text-align: right; font-weight: bold; padding: 8px 8px; border-left: 1px solid #000; border-right: 1px solid #000; border-bottom: 1px dashed #000;">-</td>
+        <td class="col-revenue" style="text-align: right; font-weight: bold; padding: 8px 8px; border-left: 1px solid #000; border-right: 1px solid #000; border-bottom: 1px dashed #000; background-color: #f0fdf4; color: #15803d;">-</td>
+        <td class="col-expense" style="text-align: right; font-weight: bold; padding: 8px 8px; font-variant-numeric: tabular-nums; border-left: 1px solid #000; border-right: 1px solid #000; border-bottom: 1px dashed #000; background-color: #fff1f2; color: #be123c;">
+          ${formatCurrency(dw._amount)}
+        </td>
+        <td class="col-loss" style="text-align: right; font-weight: 800; padding: 8px 8px; font-variant-numeric: tabular-nums; border-left: 1px solid #000; border-right: 1px solid #000; border-bottom: 1px dashed #000; background-color: #fce8e6; color: #c5221f;">
+          -${formatCurrency(dw._amount)}
+        </td>
+      </tr>
+    `).join('');
+
     // Build Rows HTML for Table / Print
-    const rowsHtml = processedData.length === 0
+    const rowsHtml = (processedData.length === 0 && dailyWageExpensesInScope.length === 0)
       ? `<tr><td colspan="7" style="text-align: center; padding: 24px; color: #94a3b8; font-style: italic;">ไม่พบข้อมูลบันทึกกำไรขาดทุนตามเงื่อนไขที่เลือก</td></tr>`
       : processedData.map((item) => {
           const hasQuotation = item.quotationItems && item.quotationItems.length > 0;
@@ -1645,7 +1944,7 @@ function Finance({
               </td>
             </tr>
           `;
-        }).join('');
+        }).join('') + dailyWagePrintRowsHtml;
 
     // Grand Total Summary Row (for Table)
     const grandTotalHtml = `
@@ -2418,7 +2717,7 @@ function Finance({
 
   // --- Export to CSV Handler ---
   const handleExportCSV = () => {
-    if (processedData.length === 0) {
+    if (processedData.length === 0 && dailyWageExpensesInScope.length === 0) {
       showToast('ไม่มีข้อมูลสำหรับส่งออก', 'warning');
       return;
     }
@@ -2437,7 +2736,7 @@ function Finance({
       "ยอดมัดจำ"
     ];
 
-    const rows = processedData.map(item => {
+    const projectRows = processedData.map(item => {
       const qTotal = item._qTotal ?? 0;
       const sTotal = item._sTotal ?? 0;
       const eTotal = item._eTotal ?? 0;
@@ -2458,6 +2757,22 @@ function Finance({
         parseFloat(item.depositAmount) || 0
       ].join(',');
     });
+
+    const dailyWageCsvRows = dailyWageExpensesInScope.map(dw => [
+      `"WAGE-DAILY"`,
+      `"${dw._dateFormatted || dw._dateStr || ''}"`,
+      `"${(`ค่าจ้างเหมาทั้งวัน - ${dw._staffLabel}${dw.note ? ` (${dw.note})` : ''}`).replace(/"/g, '""')}"`,
+      `"-"`,
+      `"-"`,
+      `"${dw.payout_status === 'paid' ? 'จ่ายแล้ว' : 'รอรวมจ่าย'}"`,
+      0,
+      0,
+      dw._amount,
+      -dw._amount,
+      0
+    ].join(','));
+
+    const rows = [...projectRows, ...dailyWageCsvRows];
 
     // Add UTF-8 BOM for Thai Excel compatibility
     const csvContent = "\uFEFF" + [headers.join(','), ...rows].join('\r\n');
@@ -2545,12 +2860,12 @@ function Finance({
           TOP TOOLBAR & CONTROLS (Screen Only)
          ========================================================================= */}
       <div className="no-print flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pb-1">
-        {/* View Mode Toggle: Clean segmented control (Full-width 4-column grid on mobile, inline-flex on desktop) */}
-        <div className="grid grid-cols-4 sm:flex items-center w-full sm:w-auto bg-slate-100 p-1 rounded-2xl border border-slate-200/90 shadow-2xs gap-1">
+        {/* View Mode Toggle: Clean segmented control (Full-width 5-column grid on mobile, inline-flex on desktop) */}
+        <div className="grid grid-cols-5 sm:flex items-center w-full sm:w-auto bg-slate-100 p-1 rounded-2xl border border-slate-200/90 shadow-2xs gap-1">
           {/* 1. Feed / รายรับ-รายจ่าย */}
           <button
             onClick={() => handleViewModeChange('feed')}
-            className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2 sm:py-1.5 px-1 sm:px-3 rounded-xl sm:rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer select-none group ${
+            className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2 sm:py-1.5 px-1 sm:px-3 rounded-xl sm:rounded-lg text-[11px] sm:text-sm font-bold transition-all cursor-pointer select-none group ${
               viewMode === 'feed'
                 ? 'bg-white text-emerald-700 shadow-xs ring-1 ring-black/5'
                 : 'text-slate-500 hover:text-slate-800 hover:bg-slate-200/50'
@@ -2566,7 +2881,7 @@ function Finance({
           {/* 2. Sheet / ตารางบัญชี */}
           <button
             onClick={() => handleViewModeChange('sheet')}
-            className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2 sm:py-1.5 px-1 sm:px-3 rounded-xl sm:rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer select-none group ${
+            className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2 sm:py-1.5 px-1 sm:px-3 rounded-xl sm:rounded-lg text-[11px] sm:text-sm font-bold transition-all cursor-pointer select-none group ${
               viewMode === 'sheet'
                 ? 'bg-white text-indigo-700 shadow-xs ring-1 ring-black/5'
                 : 'text-slate-500 hover:text-slate-800 hover:bg-slate-200/50'
@@ -2582,7 +2897,7 @@ function Finance({
           {/* 3. Dashboard / การ์ดสรุป */}
           <button
             onClick={() => handleViewModeChange('dashboard')}
-            className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2 sm:py-1.5 px-1 sm:px-3 rounded-xl sm:rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer select-none group ${
+            className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2 sm:py-1.5 px-1 sm:px-3 rounded-xl sm:rounded-lg text-[11px] sm:text-sm font-bold transition-all cursor-pointer select-none group ${
               viewMode === 'dashboard'
                 ? 'bg-white text-sky-700 shadow-xs ring-1 ring-black/5'
                 : 'text-slate-500 hover:text-slate-800 hover:bg-slate-200/50'
@@ -2595,7 +2910,7 @@ function Finance({
           {/* 4. Slips / ตารางสลิป */}
           <button
             onClick={() => handleViewModeChange('slips')}
-            className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2 sm:py-1.5 px-1 sm:px-3 rounded-xl sm:rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer select-none group ${
+            className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2 sm:py-1.5 px-1 sm:px-3 rounded-xl sm:rounded-lg text-[11px] sm:text-sm font-bold transition-all cursor-pointer select-none group ${
               viewMode === 'slips'
                 ? 'bg-white text-amber-700 shadow-xs ring-1 ring-black/5'
                 : 'text-slate-500 hover:text-slate-800 hover:bg-slate-200/50'
@@ -2603,6 +2918,19 @@ function Finance({
           >
             <Receipt className={`w-4 h-4 shrink-0 transition-colors ${viewMode === 'slips' ? 'text-amber-600' : 'text-slate-400 group-hover:text-slate-600'}`} />
             <span className="leading-tight text-center">ตารางสลิป</span>
+          </button>
+
+          {/* 5. Helper Payroll / ค่าจ้างทีมงาน */}
+          <button
+            onClick={() => handleViewModeChange('payroll')}
+            className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2 sm:py-1.5 px-1 sm:px-3 rounded-xl sm:rounded-lg text-[11px] sm:text-sm font-bold transition-all cursor-pointer select-none group ${
+              viewMode === 'payroll'
+                ? 'bg-white text-violet-700 shadow-xs ring-1 ring-black/5'
+                : 'text-slate-500 hover:text-slate-800 hover:bg-slate-200/50'
+            }`}
+          >
+            <Users className={`w-4 h-4 shrink-0 transition-colors ${viewMode === 'payroll' ? 'text-violet-600' : 'text-slate-400 group-hover:text-slate-600'}`} />
+            <span className="leading-tight text-center">ค่าจ้างทีมงาน</span>
           </button>
         </div>
 
@@ -2726,6 +3054,11 @@ function Finance({
                 </div>
               );
             })()}
+            {financialSummary.dailyWageTotal > 0 && (
+              <div className="mt-1 text-[11px] sm:text-xs font-bold text-rose-700/90 truncate tabular-nums">
+                รวมค่าจ้างรายวัน ฿{formatCurrency(financialSummary.dailyWageTotal)}
+              </div>
+            )}
           </div>
           <div className="flex items-center justify-between mt-1.5 pt-2 sm:mt-2 sm:pt-2.5 border-t border-slate-100 text-xs sm:text-sm text-slate-600 font-medium">
             <span className="text-xs sm:text-sm text-slate-600 font-semibold whitespace-nowrap">ต้นทุนต่องาน</span>
@@ -2854,7 +3187,7 @@ function Finance({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-sm">
-                  {visibleSheetData.length === 0 ? (
+                  {visibleSheetData.length === 0 && dailyWageExpensesInScope.length === 0 ? (
                     <tr>
                       <td colSpan={8} className="py-16 text-center text-slate-400">
                         <LayoutList className="w-12 h-12 mx-auto mb-2 text-slate-300 opacity-80" />
@@ -2862,7 +3195,8 @@ function Finance({
                       </td>
                     </tr>
                   ) : (
-                    visibleSheetData.map((item, projectIdx) => {
+                    <>
+                    {visibleSheetData.map((item, projectIdx) => {
                       const statementRows = getProjectStatementRows(item);
 
                       return (
@@ -3058,7 +3392,94 @@ function Finance({
                           })}
                         </React.Fragment>
                       );
-                    })
+                    })}
+                    {dailyWageExpensesInScope.map((dw) => {
+                      const dtParts = getItemLedgerDateTime(
+                        { rawDateTime: dw._dateStr ? `${dw._dateStr}T00:00:00` : '' },
+                        null
+                      );
+                      const isPaid = dw.payout_status === 'paid';
+                      return (
+                        <tr
+                          key={`dw-feed-${dw.id}`}
+                          onClick={() => handleViewModeChange('payroll')}
+                          className="border-t-2 border-slate-200/90 bg-white hover:bg-violet-50/40 transition-colors group cursor-pointer border-b border-slate-100"
+                        >
+                          <td className="px-4 py-3.5 align-top">
+                            <div className="flex flex-col items-start leading-tight">
+                              <span className="font-bold text-xs text-slate-900">{dtParts.date}</span>
+                              <span className="text-xs text-slate-500 font-medium mt-0.5">เหมาทั้งวัน</span>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3.5 align-top">
+                            <span className="font-mono font-black text-xs px-2.5 py-1 rounded-lg border text-violet-700 bg-violet-50 border-violet-200">
+                              WAGE
+                            </span>
+                          </td>
+                          <td className="px-4 py-3.5 align-top">
+                            <div className="flex flex-col gap-0.5">
+                              <h4 className="font-bold text-slate-900 group-hover:text-violet-700 transition-colors text-sm leading-snug">
+                                ค่าจ้างเหมาทั้งวัน — {dw._staffLabel}
+                              </h4>
+                              {dw.note && (
+                                <span className="text-xs text-slate-600 font-medium">• {dw.note}</span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3.5 align-top">
+                            <div className="flex flex-col gap-1 items-start">
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border whitespace-nowrap bg-rose-50 text-rose-700 border-rose-200">
+                                รายจ่ายจริง
+                              </span>
+                              <span className="text-xs font-semibold text-violet-700 px-2 py-0.5 bg-violet-50 rounded border border-violet-200">
+                                ค่าจ้างทีมงาน
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3.5 align-top">
+                            <div className="flex items-center gap-1.5 text-xs text-slate-700 font-bold">
+                              <Users className="w-3.5 h-3.5 text-violet-500 shrink-0" />
+                              <span className="truncate">{dw._staffLabel}</span>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3.5 align-top text-right tabular-nums">
+                            <div className="flex flex-col items-end">
+                              <span className="font-black text-sm text-rose-600">
+                                -฿{formatCurrency(dw._amount)}
+                              </span>
+                              <span className="text-xs text-rose-700 font-bold">ค่าจ้างรายวัน</span>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3.5 align-top text-center">
+                            <span
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border whitespace-nowrap ${
+                                isPaid
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : 'bg-amber-50 text-amber-700 border-amber-200'
+                              }`}
+                            >
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full ${
+                                  isPaid ? 'bg-emerald-500' : 'bg-amber-500'
+                                }`}
+                              />
+                              {isPaid ? 'จ่ายแล้ว' : 'รอรวมจ่าย'}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3.5 align-top text-right" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              type="button"
+                              onClick={() => handleViewModeChange('payroll')}
+                              className="p-1.5 rounded-lg text-violet-600 hover:bg-violet-50 border border-transparent hover:border-violet-100 transition cursor-pointer"
+                              title="เปิดหน้าค่าจ้างทีมงาน"
+                            >
+                              <Users className="w-4 h-4" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    </>
                   )}
                 </tbody>
               </table>
@@ -3080,13 +3501,14 @@ function Finance({
 
           {/* Mobile View: Clean Financial Touch Cards (โฟกัสเฉพาะตัวเลขการเงิน 4 ลำดับ) */}
           <div className="md:hidden flex flex-col gap-3.5">
-            {visibleSheetData.length === 0 ? (
+            {visibleSheetData.length === 0 && dailyWageExpensesInScope.length === 0 ? (
               <div className="py-12 text-center bg-white rounded-2xl border border-dashed border-slate-200">
                 <LayoutList className="w-10 h-10 mx-auto mb-2 text-slate-300" />
                 <p className="text-slate-500 text-xs font-medium">ไม่พบข้อมูลโปรเจกต์ตามเงื่อนไข</p>
               </div>
             ) : (
-              visibleSheetData.map((item, idx) => {
+              <>
+              {visibleSheetData.map((item, idx) => {
                 const statementRows = getProjectStatementRows(item);
 
                 return (
@@ -3236,7 +3658,33 @@ function Finance({
                     </div>
                   </div>
                 );
-              })
+              })}
+              {dailyWageExpensesInScope.map((dw) => (
+                <div
+                  key={`dw-mob-${dw.id}`}
+                  onClick={() => handleViewModeChange('payroll')}
+                  className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 flex flex-col gap-2.5 transition active:scale-[0.99] cursor-pointer"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-black text-xs text-violet-700 bg-violet-50 border border-violet-200 px-2.5 py-1 rounded-lg">
+                        WAGE
+                      </span>
+                      <span className="text-xs font-semibold text-slate-700">
+                        {dw._dateFormatted || dw._dateStr}
+                      </span>
+                    </div>
+                    <span className="font-black text-sm text-rose-600 tabular-nums">
+                      -฿{formatCurrency(dw._amount)}
+                    </span>
+                  </div>
+                  <div className="text-sm font-black text-slate-900">
+                    ค่าจ้างเหมาทั้งวัน — {dw._staffLabel}
+                  </div>
+                  {dw.note && <div className="text-xs text-slate-600 font-medium">{dw.note}</div>}
+                </div>
+              ))}
+              </>
             )}
 
             {visibleCount < processedData.length && (
@@ -3437,7 +3885,7 @@ function Finance({
               </button>
             </div>
 
-            <form onSubmit={handleCreateTx} className="flex flex-col flex-1 overflow-hidden">
+            <form onSubmit={handleTxSubmit(handleCreateTx, onInvalidTx)} noValidate className="flex flex-col flex-1 overflow-hidden">
               {/* Scrollable Form Body */}
               <div className="flex-1 overflow-y-auto p-5 sm:p-8 custom-scrollbar space-y-4 overscroll-contain">
                 {/* 1. Transaction Type Toggle Cards (รายรับ vs รายจ่าย แบบการ์ดปุ่มกด) */}
@@ -3499,8 +3947,11 @@ function Finance({
                       onChange={(e) => setNewTxFormData(prev => ({ ...prev, dateTime: e.target.value }))}
                       hasTime={true}
                       placeholder="เลือกวันและเวลาทำรายการ..."
-                      className="w-full border-slate-200"
+                      className={`w-full ${txErrors.dateTime ? 'border-rose-400' : 'border-slate-200'}`}
                     />
+                    {txErrors.dateTime && (
+                      <p className="mt-1 text-xs font-semibold text-rose-600">{txErrors.dateTime.message}</p>
+                    )}
                   </div>
                 </div>
 
@@ -3616,6 +4067,9 @@ function Finance({
                   </div>
 
                   {/* Header labels on desktop */}
+                  {txErrors.items?.message && (
+                    <p className="text-xs font-semibold text-rose-600 px-1">{txErrors.items.message}</p>
+                  )}
                   <div className="hidden sm:grid sm:grid-cols-12 gap-2 text-xs font-bold text-slate-400 px-2 py-1 select-none">
                     <div className="col-span-6">รายละเอียด</div>
                     <div className="col-span-2 text-center">จำนวน</div>
@@ -3625,13 +4079,16 @@ function Finance({
 
                   {/* Item Rows */}
                   <div className="space-y-2.5">
-                    {newTxFormData.items.map((it, idx) => {
+                    {(newTxFormData.items || []).map((it, idx) => {
                       const itemTotal = (Number(it.quantity) || 1) * (Number(it.price) || 0);
+                      const itemErr = Array.isArray(txErrors.items) ? txErrors.items[idx] : null;
 
                       return (
                         <div
                           key={it.id || idx}
-                          className="rounded-2xl border border-slate-200/90 overflow-visible bg-slate-50/80 hover:border-slate-300 transition-colors shadow-2xs"
+                          className={`rounded-2xl border overflow-visible bg-slate-50/80 transition-colors shadow-2xs ${
+                            itemErr ? 'border-rose-300' : 'border-slate-200/90 hover:border-slate-300'
+                          }`}
                         >
                           {/* Mobile Card Header */}
                           <div className="sm:hidden rounded-t-2xl bg-gradient-to-r from-sky-600 to-indigo-600 px-3.5 py-2 flex items-center justify-between text-white shadow-2xs">
@@ -3639,7 +4096,7 @@ function Finance({
                               <Receipt className="w-3.5 h-3.5 text-white/90" />
                               รายการที่ {idx + 1}
                             </span>
-                            {newTxFormData.items.length > 1 && (
+                            {(newTxFormData.items || []).length > 1 && (
                               <button
                                 type="button"
                                 onClick={() => handleRemoveTxItem(idx)}
@@ -3651,7 +4108,7 @@ function Finance({
                             )}
                           </div>
 
-                          <div className="p-2.5 sm:p-3 grid grid-cols-1 sm:grid-cols-12 gap-2 sm:gap-2.5 items-center">
+                          <div className="p-2.5 sm:p-3 grid grid-cols-1 sm:grid-cols-12 gap-2 sm:gap-2.5 items-start">
                             <div className="sm:col-span-6">
                               {newTxFormData.type === 'expense' ? (
                                 <DbCombobox
@@ -3659,9 +4116,10 @@ function Finance({
                                   dbTable="inventory_items"
                                   placeholder="ค้นหาของในคลัง หรือพิมพ์รายการใหม่..."
                                   value={it.detail}
-                                  required
                                   onChange={(val) => handleUpdateTxItem(idx, 'detail', val)}
-                                  inputClassName="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-colors placeholder:text-slate-400"
+                                  inputClassName={`w-full px-3 py-2 bg-white border rounded-xl text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 transition-colors placeholder:text-slate-400 ${
+                                    itemErr?.detail ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-500' : 'border-slate-200 focus:ring-indigo-500/20 focus:border-indigo-500'
+                                  }`}
                                 />
                               ) : (
                                 <input
@@ -3669,35 +4127,52 @@ function Finance({
                                   placeholder="พิมพ์ชื่อรายการรายรับ..."
                                   value={it.detail}
                                   onChange={(e) => handleUpdateTxItem(idx, 'detail', e.target.value)}
-                                  required
-                                  className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-colors placeholder:text-slate-400"
+                                  className={`w-full px-3 py-2 bg-white border rounded-xl text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 transition-colors placeholder:text-slate-400 ${
+                                    itemErr?.detail ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-500' : 'border-slate-200 focus:ring-indigo-500/20 focus:border-indigo-500'
+                                  }`}
                                 />
                               )}
+                              {itemErr?.detail && (
+                                <p className="mt-1 text-xs font-semibold text-rose-600">{itemErr.detail.message}</p>
+                              )}
                             </div>
-                            <div className="flex items-center gap-2 sm:col-span-2">
-                              <span className="text-xs text-slate-500 font-bold sm:hidden">จำนวน:</span>
-                              <input
-                                type="number"
-                                min="1"
-                                value={it.quantity}
-                                onChange={(e) => handleUpdateTxItem(idx, 'quantity', e.target.value)}
-                                className="w-full px-2 py-2 bg-white border border-slate-200 rounded-xl text-sm font-bold text-center text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-                              />
+                            <div className="sm:col-span-2">
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs text-slate-500 font-bold sm:hidden">จำนวน:</span>
+                                <input
+                                  type="number"
+                                  min="1"
+                                  value={it.quantity}
+                                  onChange={(e) => handleUpdateTxItem(idx, 'quantity', e.target.value)}
+                                  className={`w-full px-2 py-2 bg-white border rounded-xl text-sm font-bold text-center text-slate-800 focus:outline-none focus:ring-2 ${
+                                    itemErr?.quantity ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-500' : 'border-slate-200 focus:ring-indigo-500/20 focus:border-indigo-500'
+                                  }`}
+                                />
+                              </div>
+                              {itemErr?.quantity && (
+                                <p className="mt-1 text-xs font-semibold text-rose-600">{itemErr.quantity.message}</p>
+                              )}
                             </div>
-                            <div className="flex items-center gap-2 sm:col-span-2">
-                              <span className="text-xs text-slate-500 font-bold sm:hidden">ราคา:</span>
-                              <input
-                                type="number"
-                                min="0"
-                                step="any"
-                                placeholder="0"
-                                value={it.price}
-                                onChange={(e) => handleUpdateTxItem(idx, 'price', e.target.value)}
-                                required
-                                className="w-full px-2.5 py-2 bg-white border border-slate-200 rounded-xl text-sm font-bold text-right text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-                              />
+                            <div className="sm:col-span-2">
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs text-slate-500 font-bold sm:hidden">ราคา:</span>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="any"
+                                  placeholder="0"
+                                  value={it.price}
+                                  onChange={(e) => handleUpdateTxItem(idx, 'price', e.target.value)}
+                                  className={`w-full px-2.5 py-2 bg-white border rounded-xl text-sm font-bold text-right text-slate-800 focus:outline-none focus:ring-2 ${
+                                    itemErr?.price ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-500' : 'border-slate-200 focus:ring-indigo-500/20 focus:border-indigo-500'
+                                  }`}
+                                />
+                              </div>
+                              {itemErr?.price && (
+                                <p className="mt-1 text-xs font-semibold text-rose-600">{itemErr.price.message}</p>
+                              )}
                             </div>
-                            <div className="flex items-center justify-between sm:justify-end gap-2 sm:col-span-2">
+                            <div className="flex items-center justify-between sm:justify-end gap-2 sm:col-span-2 sm:pt-2">
                               <span className="text-xs text-slate-500 font-bold sm:hidden">รวม:</span>
                               <span className="font-black text-sm text-slate-900 tabular-nums">
                                 {formatCurrency(itemTotal)} บาท
@@ -3992,12 +4467,13 @@ function Finance({
           {isMobileScreen && mobileSheetLayout === 'card' && (
             <div className="no-print space-y-3 mb-4">
               {/* List of Mobile Ledger Cards */}
-              {processedData.length === 0 ? (
+              {processedData.length === 0 && dailyWageExpensesInScope.length === 0 ? (
                 <div className="text-center py-10 bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-slate-400 font-medium text-xs">
                   ไม่พบข้อมูลบันทึกกำไรขาดทุนตามเงื่อนไขที่เลือก
                 </div>
               ) : (
-                visibleSheetData.map((item, index) => {
+                <>
+                {visibleSheetData.map((item, index) => {
                 const hasQuotation = item.quotationItems && item.quotationItems.length > 0;
                 const qTotal = item._qTotal;
                 const hasSupport = item.customerSupport && item.customerSupport.length > 0;
@@ -4151,7 +4627,33 @@ function Finance({
                     </div>
                   </div>
                 );
-              })
+              })}
+              {dailyWageExpensesInScope.map((dw) => (
+                <div
+                  key={`dw-mob-${dw.id}`}
+                  onClick={() => handleViewModeChange('payroll')}
+                  className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 flex flex-col gap-2.5 transition active:scale-[0.99] cursor-pointer"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-black text-xs text-violet-700 bg-violet-50 border border-violet-200 px-2.5 py-1 rounded-lg">
+                        WAGE
+                      </span>
+                      <span className="text-xs font-semibold text-slate-700">
+                        {dw._dateFormatted || dw._dateStr}
+                      </span>
+                    </div>
+                    <span className="font-black text-sm text-rose-600 tabular-nums">
+                      -฿{formatCurrency(dw._amount)}
+                    </span>
+                  </div>
+                  <div className="text-sm font-black text-slate-900">
+                    ค่าจ้างเหมาทั้งวัน — {dw._staffLabel}
+                  </div>
+                  {dw.note && <div className="text-xs text-slate-600 font-medium">{dw.note}</div>}
+                </div>
+              ))}
+              </>
             )}
 
             {visibleCount < processedData.length && (
@@ -4184,14 +4686,15 @@ function Finance({
                 </tr>
               </thead>
               <tbody>
-                {processedData.length === 0 ? (
+                {processedData.length === 0 && dailyWageExpensesInScope.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="text-center py-10 text-slate-400 font-medium border border-slate-300">
                       ไม่พบข้อมูลบันทึกกำไรขาดทุนตามเงื่อนไขที่เลือก
                     </td>
                   </tr>
                 ) : (
-                  visibleSheetData.map((item, index) => {
+                  <>
+                  {visibleSheetData.map((item, index) => {
                     // Precomputed Item Metrics
                     const hasQuotation = item.quotationItems && item.quotationItems.length > 0;
                     const qTotal = item._qTotal;
@@ -4333,7 +4836,35 @@ function Finance({
                         </td>
                       </tr>
                     );
-                  })
+                  })}
+                  {dailyWageExpensesInScope.map((dw) => (
+                    <tr
+                      key={`dw-sheet-${dw.id}`}
+                      className="align-top hover:bg-slate-50/50 transition"
+                    >
+                      <td className="border-x border-slate-300 border-b border-dashed border-slate-400 px-3 py-2 text-center font-bold text-slate-800 whitespace-nowrap">
+                        {dw._dateFormatted || dw._dateStr}
+                      </td>
+                      <td className="border-x border-slate-300 border-b border-dashed border-slate-400 px-4 py-2 text-slate-800">
+                        <div className="font-black text-slate-900 leading-snug">
+                          ค่าจ้างเหมาทั้งวัน - {dw._staffLabel}
+                        </div>
+                        {dw.note && (
+                          <div className="text-xs text-slate-600 mt-0.5">{dw.note}</div>
+                        )}
+                      </td>
+                      <td className="border-x border-slate-300 border-b border-dashed border-slate-400 px-3 py-2 text-right font-bold text-slate-500">-</td>
+                      <td className="border-x border-slate-300 border-b border-dashed border-slate-400 px-3 py-2 text-right font-bold text-slate-500">-</td>
+                      <td className="border-x border-slate-300 border-b border-dashed border-slate-400 px-3 py-2 text-right font-bold text-emerald-700 bg-emerald-50/30">-</td>
+                      <td className="border-x border-slate-300 border-b border-dashed border-slate-400 px-3 py-2 text-right font-bold text-rose-600 bg-rose-50/30 tabular-nums">
+                        {formatCurrency(dw._amount)}
+                      </td>
+                      <td className="border-x border-slate-300 border-b border-dashed border-slate-400 px-3 py-2 text-right font-black tabular-nums bg-[#fce8e6] text-[#c5221f]">
+                        -{formatCurrency(dw._amount)}
+                      </td>
+                    </tr>
+                  ))}
+                  </>
                 )}
 
                 {visibleCount < processedData.length && (
@@ -4953,6 +5484,24 @@ function Finance({
             </div>
           </div>
         </div>
+      )}
+
+      {/* =========================================================================
+          VIEW 4: HELPER & PART-TIME PAYROLL VIEW (ค่าจ้างทีมงาน & พาร์ทไทม์)
+         ========================================================================= */}
+      {viewMode === 'payroll' && (
+        <HelperPayrollView
+          activities={activities}
+          staffList={staffList}
+          helperLedger={effectiveHelperLedger}
+          remoteProjectWages={effectiveRemoteProjectWages}
+          onRefreshPayroll={handleRefreshHelperPayroll}
+          onOpenProjectModal={onOpenProjectModal}
+          shopInfo={shopInfo}
+          slipsDriveFolderId={slipsDriveFolderId}
+          driveUploadUrl={driveUploadUrl}
+          externalPeriod={activePayrollPeriod}
+        />
       )}
 
       {/* Lightbox Modal for Slips View */}

@@ -8,7 +8,7 @@ import { useModalCloseGuard } from './hooks/useModalCloseGuard';
 import { resolveInventoryImageFolder } from './services/inventoryImageService.js';
 import { resolveRolePermissions } from './utils/rolePermissions.js';
 import {
-  Home,
+  Home as HomeIcon,
   BarChart2,
   Settings as SettingsIcon,
   Search,
@@ -112,6 +112,7 @@ import {
   QrCode,
   RefreshCw
 } from 'lucide-react';
+import HomeView from './Home';
 import Finance from './Finance';
 import Calendar from './Calendar';
 import Analytics from './Analytics';
@@ -179,6 +180,26 @@ import {
   syncSupportCashToWarehouse,
   shouldAutoSyncExpenseLine
 } from './utils/financeInventoryBridge';
+import {
+  loadHelperPayrollBundleLocalFirst,
+  mergeProjectWageItems,
+  isWageExpenseCategory,
+  detectSameDayWageOverlap,
+  sumDailyWagesInRange
+} from './services/helperPayrollService.js';
+
+const makeClientUuid = () =>
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+        const r = (Math.random() * 16) | 0;
+        const v = c === 'x' ? r : (r & 0x3) | 0x8;
+        return v.toString(16);
+      });
+
+const isValidExpenseUuid = (val) =>
+  typeof val === 'string' &&
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(val);
 
 
 // Constants & Utilities
@@ -218,6 +239,7 @@ import UserProfileModal from './components/modals/UserProfileModal';
 import { supabase, getActiveClient } from './services/supabaseClient';
 
 const navItems = [
+  { name: 'Home', icon: HomeIcon, label: 'หน้าหลัก', shortLabel: 'หน้าหลัก' },
   { name: 'Calendar', icon: CalendarIcon, label: 'ปฏิทินงาน', shortLabel: 'ปฏิทิน' },
   { name: 'Plans', icon: List, label: 'แผนงาน', shortLabel: 'แผนงาน' },
   { name: 'Checklists', icon: ClipboardCheck, label: 'เช็กลิสต์เตรียมงาน', shortLabel: 'เช็กลิสต์' },
@@ -234,6 +256,7 @@ const navItems = [
 
 // --- URL Routing Helpers for Direct Page Links (e.g. /plans, /finance, /calendar) ---
 const TAB_ROUTES = {
+  Home: 'home',
   Calendar: 'calendar',
   Plans: 'plans',
   Checklists: 'checklists',
@@ -249,6 +272,8 @@ const TAB_ROUTES = {
 };
 
 const ROUTE_TO_TAB = {
+  homeview: 'Home',
+  home: 'Home',
   calendarview: 'Calendar',
   calendar: 'Calendar',
   plansview: 'Plans',
@@ -296,7 +321,7 @@ const getBasePath = () => {
 };
 
 const getTabFromUrl = () => {
-  if (typeof window === 'undefined') return 'Calendar';
+  if (typeof window === 'undefined') return 'Home';
 
   // 1. Pathname segment (e.g. /PlansView or /dreamPJ/PlansView)
   const pathname = window.location.pathname || '';
@@ -321,7 +346,7 @@ const getTabFromUrl = () => {
     return ROUTE_TO_TAB[hash];
   }
 
-  return 'Calendar';
+  return 'Home';
 };
 
 const updateUrlForTab = (tabName) => {
@@ -533,9 +558,9 @@ const App = () => {
   });
 
   const [activeTab, setActiveTab] = useState(() => {
-    return getTabFromUrl();
+    return getTabFromUrl() || 'Home';
   });
-  const [visitedTabs, setVisitedTabs] = useState(() => new Set([getTabFromUrl() || 'Calendar']));
+  const [visitedTabs, setVisitedTabs] = useState(() => new Set([getTabFromUrl() || 'Home']));
   const lastFocusSyncRef = useRef(0);
   const lastMasterSyncRef = useRef(0);
 
@@ -644,7 +669,7 @@ const App = () => {
     if (!isLoggedIn || trackingId || quotationId || resetToken) return;
     if (allowedNavItems.length === 0) return;
     if (!allowedTabSet.has(activeTab)) {
-      const fallbackTab = allowedNavItems[0].name;
+      const fallbackTab = allowedNavItems[0]?.name || 'Calendar';
       setVisitedTabs((prev) => {
         if (prev.has(fallbackTab)) return prev;
         const next = new Set(prev);
@@ -2932,7 +2957,36 @@ const App = () => {
               allowedPages: foundUser.allowedPages
           });
 
-          const targetTab = getTabFromUrl() || activeTab || 'Calendar';
+          const loginRole = String(foundUser.role || '').trim();
+          const loginRoleLower = loginRole.toLowerCase();
+          let loginAllowedNav = navItems;
+          if (loginRole && loginRoleLower !== 'admin') {
+            let rolePages = permissionMatrix?.[loginRole]?.allowed_pages;
+            if (!Array.isArray(rolePages) && permissionMatrix && typeof permissionMatrix === 'object') {
+              const matchedKey = Object.keys(permissionMatrix).find((k) => k.toLowerCase() === loginRoleLower);
+              if (matchedKey && Array.isArray(permissionMatrix[matchedKey]?.allowed_pages)) {
+                rolePages = permissionMatrix[matchedKey].allowed_pages;
+              }
+            }
+            if (!Array.isArray(rolePages) && Array.isArray(foundUser.allowedPages)) {
+              rolePages = foundUser.allowedPages;
+            }
+            if (Array.isArray(rolePages)) {
+              const normalizedSet = new Set(rolePages.map((p) => (p === 'Venues' ? 'Locations' : p)));
+              loginAllowedNav = navItems.filter((item) => normalizedSet.has(item.name));
+            }
+          }
+          const urlTab = getTabFromUrl();
+          const defaultLoginTab = loginAllowedNav[0]?.name || 'Calendar';
+          const targetTab = (urlTab && loginAllowedNav.some((item) => item.name === urlTab))
+            ? urlTab
+            : defaultLoginTab;
+          setVisitedTabs((prev) => {
+            if (prev.has(targetTab)) return prev;
+            const next = new Set(prev);
+            next.add(targetTab);
+            return next;
+          });
           setActiveTab(targetTab); 
 
           const profileJson = JSON.stringify({
@@ -2969,7 +3023,7 @@ const App = () => {
       } catch (e) {}
       setIsLoggedIn(false);
       setUserProfile(null);
-      handleSelectTab('Calendar');
+      handleSelectTab('Home');
 
       localStorage.removeItem('nexus_auth');
       localStorage.removeItem('nexus_profile');
@@ -3896,14 +3950,254 @@ const App = () => {
   const [serverAnalytics, setServerAnalytics] = useState(null);
   const [serverStats, setServerStats] = useState(null);
 
+  // --- Helper & Part-Time Payroll State & Sync ---
+  const [helperPayrollBundle, setHelperPayrollBundle] = useState({
+    ledgerEntries: [],
+    remoteProjectWages: []
+  });
+  const [localStaffDirectory, setLocalStaffDirectory] = useState([]);
+
+  useEffect(() => {
+    if (!isLoggedIn) {
+      setLocalStaffDirectory([]);
+      return;
+    }
+    let cancelled = false;
+    const reloadLocalStaff = async () => {
+      try {
+        const rows = await db?.staff?.toArray?.();
+        if (!cancelled && Array.isArray(rows)) {
+          setLocalStaffDirectory(
+            rows.filter((s) => s && s.id && !String(s.id).startsWith('staff-'))
+          );
+        }
+      } catch {
+        // Ignore IDB read errors
+      }
+    };
+    reloadLocalStaff();
+    window.addEventListener('f2u_staff_updated', reloadLocalStaff);
+    window.addEventListener('f2u:staff-realtime', reloadLocalStaff);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('f2u_staff_updated', reloadLocalStaff);
+      window.removeEventListener('f2u:staff-realtime', reloadLocalStaff);
+    };
+  }, [isLoggedIn, authorizedUsers]);
+
+  const helperStaffOptions = useMemo(() => {
+    const legacyUsernameMap = {
+      '1': '2611001',
+      aom: '2611002',
+      dream: '2611003',
+      chuti: '2611004'
+    };
+    const localById = new Map();
+    for (const s of localStaffDirectory) {
+      const sid = String(s.id || s.staff_code || '').trim();
+      if (sid) localById.set(sid, s);
+    }
+
+    const byId = new Map();
+    const sourceUsers = Array.isArray(authorizedUsers) && authorizedUsers.length > 0
+      ? authorizedUsers
+      : localStaffDirectory;
+
+    for (const u of sourceUsers) {
+      if (!u) continue;
+      const rawUname = String(u.username || '').trim().toLowerCase();
+      const sid = String(
+        u.staffCode || u.staff_code || u.id || legacyUsernameMap[rawUname] || u.username || ''
+      ).trim();
+      if (!sid || byId.has(sid)) continue;
+      const local = localById.get(sid);
+      if (local && (local.is_active === false || local.is_banned_permanent)) continue;
+      if (u.is_active === false || u.is_banned_permanent) continue;
+
+      const nick = local?.nickname || u.nickname || '';
+      const fullName = local?.name || u.name || u.username || sid;
+      const displayName = nick && fullName && nick !== fullName
+        ? `${nick} (${fullName})`
+        : (nick || fullName);
+
+      byId.set(sid, {
+        value: sid,
+        label: `${displayName} • ${sid}`,
+        color: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+        dotColor: 'bg-indigo-500'
+      });
+    }
+
+    return [
+      { value: '', label: '-- ไม่ระบุผู้รับค่าจ้าง --', color: '', dotColor: 'bg-slate-400' },
+      ...Array.from(byId.values())
+    ];
+  }, [authorizedUsers, localStaffDirectory]);
+
+  const helperStaffComboboxOptions = useMemo(() => {
+    return helperStaffOptions
+      .filter((opt) => opt.value)
+      .map((opt) => {
+        const displayName = String(opt.label || '').split(' • ')[0].trim();
+        return {
+          id: opt.value,
+          value: displayName,
+          label: displayName,
+          badge: opt.value,
+          keywords: `${displayName} ${opt.value}`,
+          raw: { staffId: opt.value, displayName }
+        };
+      });
+  }, [helperStaffOptions]);
+
+  const canAccessHelperPayroll = Boolean(
+    isLoggedIn && (rolePermissions.canManageCash || rolePermissions.canEditPricing)
+  );
+
+  const refreshHelperPayroll = useCallback(() => {
+    if (!canAccessHelperPayroll) {
+      return Promise.resolve({ ledgerEntries: [], remoteProjectWages: [] });
+    }
+    return loadHelperPayrollBundleLocalFirst((data) => {
+      if (data) setHelperPayrollBundle(data);
+    }).then((finalData) => {
+      if (Array.isArray(finalData?.remoteProjectWages) && finalData.remoteProjectWages.length > 0) {
+        const remoteStatusById = new Map();
+        for (const row of finalData.remoteProjectWages) {
+          if (!row?.id) continue;
+          remoteStatusById.set(String(row.id), {
+            payoutStatus: (row.payout_status || row.payoutStatus) === 'paid' ? 'paid' : 'unpaid',
+            settlementId: row.settlement_id || row.settlementId || null
+          });
+        }
+        if (remoteStatusById.size > 0) {
+          setAllActivities((prev) => {
+            let anyChanged = false;
+            const next = prev.map((act) => {
+              if (!Array.isArray(act?.expenses)) return act;
+              let actChanged = false;
+              const nextExpenses = act.expenses.map((ex) => {
+                const remote = ex?.id ? remoteStatusById.get(String(ex.id)) : null;
+                if (!remote) return ex;
+                const curStatus = (ex.payoutStatus || ex.payout_status) === 'paid' ? 'paid' : 'unpaid';
+                const curSettlement = ex.settlementId ?? ex.settlement_id ?? null;
+                if (curStatus === remote.payoutStatus && curSettlement === remote.settlementId) {
+                  return ex;
+                }
+                actChanged = true;
+                return {
+                  ...ex,
+                  payoutStatus: remote.payoutStatus,
+                  settlementId: remote.settlementId
+                };
+              });
+              if (!actChanged) return act;
+              anyChanged = true;
+              return { ...act, expenses: nextExpenses };
+            });
+            return anyChanged ? next : prev;
+          });
+        }
+      }
+      return finalData;
+    });
+  }, [canAccessHelperPayroll]);
+
+  useEffect(() => {
+    if (!canAccessHelperPayroll) {
+      setHelperPayrollBundle({ ledgerEntries: [], remoteProjectWages: [] });
+      return;
+    }
+    refreshHelperPayroll();
+  }, [canAccessHelperPayroll, refreshHelperPayroll]);
+
+  useEffect(() => {
+    if (!isLoggedIn) return;
+    const handleHelperPayrollUpdated = (e) => {
+      const updatedExpenseId = e?.detail?.updatedExpenseId;
+      if (updatedExpenseId) {
+        const nextPayoutStatus = e.detail.payoutStatus === 'paid' ? 'paid' : 'unpaid';
+        setAllActivities((prev) =>
+          prev.map((act) => {
+            if (!Array.isArray(act?.expenses)) return act;
+            const hasMatch = act.expenses.some((ex) => String(ex?.id) === String(updatedExpenseId));
+            if (!hasMatch) return act;
+            return {
+              ...act,
+              expenses: act.expenses.map((ex) =>
+                String(ex?.id) === String(updatedExpenseId)
+                  ? { ...ex, payoutStatus: nextPayoutStatus, settlementId: null }
+                  : ex
+              )
+            };
+          })
+        );
+      }
+      refreshHelperPayroll();
+    };
+    window.addEventListener('f2u_helper_payroll_updated', handleHelperPayrollUpdated);
+    return () => window.removeEventListener('f2u_helper_payroll_updated', handleHelperPayrollUpdated);
+  }, [isLoggedIn, refreshHelperPayroll]);
+
+  const mergedProjectWageItems = useMemo(
+    () => mergeProjectWageItems(helperPayrollBundle.remoteProjectWages, allActivities),
+    [helperPayrollBundle.remoteProjectWages, allActivities]
+  );
+
   const analyticsData = useMemo(() => {
     const totals = serverAnalytics?.totals || {};
     const statusCounts = serverAnalytics?.status_counts || {};
 
+    let analyticsStartStr = '';
+    let analyticsEndStr = '';
+    if (analyticsFilter.dateMode === 'year' && analyticsFilter.date) {
+      const year = String(analyticsFilter.date).slice(0, 4);
+      analyticsStartStr = `${year}-01-01`;
+      analyticsEndStr = `${year}-12-31`;
+    } else if (analyticsFilter.dateMode === 'month' && analyticsFilter.date) {
+      const [y, m] = String(analyticsFilter.date).split('-').map(Number);
+      if (y && m) {
+        const lastDay = new Date(y, m, 0).getDate();
+        const mm = String(m).padStart(2, '0');
+        analyticsStartStr = `${y}-${mm}-01`;
+        analyticsEndStr = `${y}-${mm}-${String(lastDay).padStart(2, '0')}`;
+      }
+    } else if (analyticsFilter.dateMode === 'week' && analyticsFilter.date) {
+      const monday = new Date(analyticsFilter.date + 'T00:00:00');
+      if (!isNaN(monday.getTime())) {
+        const day = monday.getDay();
+        monday.setDate(monday.getDate() - (day === 0 ? 6 : day - 1));
+        const sunday = new Date(monday);
+        sunday.setDate(sunday.getDate() + 6);
+        const dayString = (d) =>
+          `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        analyticsStartStr = dayString(monday);
+        analyticsEndStr = dayString(sunday);
+      }
+    } else if (analyticsFilter.dateMode === 'date' && analyticsFilter.date) {
+      analyticsStartStr = String(analyticsFilter.date).slice(0, 10);
+      analyticsEndStr = String(analyticsFilter.date).slice(0, 10);
+    } else if (analyticsFilter.dateMode === 'range') {
+      analyticsStartStr = analyticsFilter.dateRange?.start
+        ? String(analyticsFilter.dateRange.start).slice(0, 10)
+        : '';
+      analyticsEndStr = analyticsFilter.dateRange?.end
+        ? String(analyticsFilter.dateRange.end).slice(0, 10)
+        : '';
+    }
+
+    const dailyWageInAnalytics = sumDailyWagesInRange(
+      helperPayrollBundle.ledgerEntries,
+      analyticsStartStr,
+      analyticsEndStr
+    );
+
     const currentRevenue = Number(totals.revenue ?? totals.total_revenue ?? 0);
     const currentSupport = Number(totals.support ?? totals.total_customer_support ?? 0);
-    const currentCost = Number(totals.cost ?? totals.total_expenses ?? 0);
-    const currentProfit = Number(totals.profit ?? totals.total_net_profit ?? (currentRevenue - currentCost));
+    const baseCost = Number(totals.cost ?? totals.total_expenses ?? 0);
+    const baseProfit = Number(totals.profit ?? totals.total_net_profit ?? (currentRevenue - baseCost));
+    const currentCost = baseCost + dailyWageInAnalytics;
+    const currentProfit = baseProfit - dailyWageInAnalytics;
 
     const totalProjects = Number(statusCounts.total ?? totals.total_projects ?? totals.total_orders ?? 0);
     const completedProjects = Number(statusCounts.completed || 0);
@@ -3914,11 +4208,13 @@ const App = () => {
 
     const avgOrderValue = Number(totals.avg_order_value ?? (totalProjects > 0 ? currentRevenue / totalProjects : 0));
     const avgSupportValue = totalProjects > 0 ? currentSupport / totalProjects : 0;
-    const netMarginPercent = totals.net_margin_pct !== undefined
-      ? Number(totals.net_margin_pct).toFixed(1)
-      : totals.net_margin_percent !== undefined
-        ? Number(totals.net_margin_percent).toFixed(1)
-        : (currentRevenue > 0 ? ((currentProfit / currentRevenue) * 100).toFixed(1) : '0.0');
+    const netMarginPercent = dailyWageInAnalytics > 0
+      ? (currentRevenue > 0 ? ((currentProfit / currentRevenue) * 100).toFixed(1) : '0.0')
+      : totals.net_margin_pct !== undefined
+        ? Number(totals.net_margin_pct).toFixed(1)
+        : totals.net_margin_percent !== undefined
+          ? Number(totals.net_margin_percent).toFixed(1)
+          : (currentRevenue > 0 ? ((currentProfit / currentRevenue) * 100).toFixed(1) : '0.0');
 
     const allExpensesList = Array.isArray(serverAnalytics?.expenses)
       ? serverAnalytics.expenses.map((e) => ({
@@ -3926,6 +4222,18 @@ const App = () => {
           amount: Number(e.amount || 0),
         }))
       : [];
+    if (dailyWageInAnalytics > 0) {
+      const existingWageIdx = allExpensesList.findIndex((e) => e.category === 'ค่าจ้างรายวัน');
+      if (existingWageIdx >= 0) {
+        allExpensesList[existingWageIdx] = {
+          ...allExpensesList[existingWageIdx],
+          amount: allExpensesList[existingWageIdx].amount + dailyWageInAnalytics,
+        };
+      } else {
+        allExpensesList.push({ category: 'ค่าจ้างรายวัน', amount: dailyWageInAnalytics });
+      }
+      allExpensesList.sort((a, b) => b.amount - a.amount);
+    }
     const maxExpense = allExpensesList.length > 0 ? Math.max(...allExpensesList.map((e) => e.amount), 1) : 1;
 
     const topPerformers = Array.isArray(serverAnalytics?.top_artists)
@@ -4044,7 +4352,14 @@ const App = () => {
       maxVenueCount,
       lowMarginProjects,
     };
-  }, [serverAnalytics]);
+  }, [
+    serverAnalytics,
+    helperPayrollBundle.ledgerEntries,
+    analyticsFilter.dateMode,
+    analyticsFilter.date,
+    analyticsFilter.dateRange?.start,
+    analyticsFilter.dateRange?.end,
+  ]);
 
   // Sync scroll on mobile window scroll
   useEffect(() => {
@@ -4389,9 +4704,13 @@ const App = () => {
           if (detail.expenses && detail.expenses.length > 0) {
             const loadedExpenses = detail.expenses.map((item) => ({
               ...item,
+              id: item.id || makeClientUuid(),
               quantity: item.quantity !== undefined ? item.quantity : 1,
               unitPrice: item.unitPrice !== undefined ? item.unitPrice : (item.price || 0),
               date: item.date || detailFallbackDate,
+              helperStaffId: item.helperStaffId || item.helper_staff_id || '',
+              payoutStatus: (item.payoutStatus || item.payout_status) === 'paid' ? 'paid' : 'unpaid',
+              settlementId: item.settlementId ?? item.settlement_id ?? null,
             }));
             setExpenses(loadedExpenses);
           }
@@ -4444,17 +4763,21 @@ const App = () => {
           const fallbackDate = activity.paymentDate || activity.rawDateTime || getNowDateString();
           const loadedExpenses = activity.expenses.map(item => ({
               ...item,
+              id: item.id || makeClientUuid(),
               quantity: item.quantity !== undefined ? item.quantity : 1,
               unitPrice: item.unitPrice !== undefined ? item.unitPrice : (item.price || 0),
-              date: item.date || fallbackDate
+              date: item.date || fallbackDate,
+              helperStaffId: item.helperStaffId || item.helper_staff_id || '',
+              payoutStatus: (item.payoutStatus || item.payout_status) === 'paid' ? 'paid' : 'unpaid',
+              settlementId: item.settlementId ?? item.settlement_id ?? null
           }));
           setExpenses(loadedExpenses);
       } else if ((parseFloat(activity.totalExpenses || activity.total_expenses || activity.cost) || 0) > 0) {
           const fallbackDate = activity.paymentDate || activity.rawDateTime || getNowDateString();
           const expTotal = parseFloat(activity.totalExpenses || activity.total_expenses || activity.cost) || 0;
-          setExpenses([{ category: 'ต้นทุน/ค่าใช้จ่ายเดิม', detail: 'ค่าใช้จ่ายจริงรวม', quantity: 1, unitPrice: expTotal, price: expTotal, date: fallbackDate }]);
+          setExpenses([{ id: makeClientUuid(), category: 'ต้นทุน/ค่าใช้จ่ายเดิม', detail: 'ค่าใช้จ่ายจริงรวม', quantity: 1, unitPrice: expTotal, price: expTotal, date: fallbackDate }]);
       } else {
-          setExpenses([{ category: '', detail: '', quantity: 1, unitPrice: 0, price: 0, date: getNowDateString() }]);
+          setExpenses([{ id: makeClientUuid(), category: '', detail: '', quantity: 1, unitPrice: 0, price: 0, date: getNowDateString() }]);
       }
 
       setNote(activity.note || '');
@@ -4500,7 +4823,7 @@ const App = () => {
       setNote('');
       setWage(0);
       setDeliveryFee(0); 
-      setExpenses([{ category: '', detail: '', quantity: 1, unitPrice: 0, price: 0, date: todayDateStr }]); // [MODIFIED] Init
+      setExpenses([{ id: makeClientUuid(), category: '', detail: '', quantity: 1, unitPrice: 0, price: 0, date: todayDateStr }]); // [MODIFIED] Init
       setQuotationItems([{ category: '', detail: '', quantity: 1, unitPrice: 0, price: 0, date: todayDateStr }]); // [MODIFIED] Init
       setCustomerSupportItems([{ denomination: 1000, quantity: 0, price: 0, date: todayDateStr }]); 
       setPaymentStatus(paymentStatuses.length > 0 ? paymentStatuses[0].value : 'unpaid');
@@ -4583,6 +4906,18 @@ const App = () => {
     }
 
     const preserveExistingPricing = Boolean(editingId && existingProject && !rolePermissions.canEditPricing);
+    const normalizedExpenses = preserveExistingPricing
+      ? (Array.isArray(existingProject.expenses) ? existingProject.expenses : [])
+      : (Array.isArray(expenses) ? expenses : []).map((ex) => {
+          const cleanHelperStaffId = String(ex?.helperStaffId || ex?.helper_staff_id || '').trim();
+          return {
+            ...ex,
+            id: isValidExpenseUuid(ex?.id) ? ex.id : makeClientUuid(),
+            helperStaffId: cleanHelperStaffId,
+            payoutStatus: (ex?.payoutStatus || ex?.payout_status) === 'paid' ? 'paid' : 'unpaid',
+            settlementId: cleanHelperStaffId ? (ex?.settlementId ?? ex?.settlement_id ?? null) : null
+          };
+        });
 
     const activityData = {
       id: finalId, // [MODIFIED] ใช้ finalId ที่ผ่านการตรวจสอบแล้วว่าไม่ชนแน่นอน
@@ -4612,7 +4947,7 @@ const App = () => {
       quotationItems: preserveExistingPricing ? (Array.isArray(existingProject.quotationItems) ? existingProject.quotationItems : []) : quotationItems, 
       dealStatus: dealStatus,
       transportStatus: transportStatus,
-      expenses: preserveExistingPricing ? (Array.isArray(existingProject.expenses) ? existingProject.expenses : []) : expenses,
+      expenses: normalizedExpenses,
       customerSupport: preserveExistingPricing ? (Array.isArray(existingProject.customerSupport) ? existingProject.customerSupport : []) : customerSupportItems,
       note: note,
       recipient: recipientName,
@@ -4794,6 +5129,13 @@ const App = () => {
            }
         });
 
+        const hadOrHasHelperWage =
+          (Array.isArray(activityData.expenses) && activityData.expenses.some((ex) => Boolean(ex?.helperStaffId))) ||
+          (Array.isArray(existingProject?.expenses) && existingProject.expenses.some((ex) => Boolean(ex?.helperStaffId || ex?.helper_staff_id)));
+        if (hadOrHasHelperWage && typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('f2u_helper_payroll_updated'));
+        }
+
         setIsSaving(false);
         closeModal(true);
         const reassignedNote = !editingId && previewIdBeforeSave && finalId !== previewIdBeforeSave
@@ -4853,6 +5195,9 @@ const App = () => {
     try {
       await deleteProjectSync(deleteConfirm.id);
       setAllActivities(prev => prev.filter(item => item.id !== deleteConfirm.id));
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('f2u_helper_payroll_updated'));
+      }
       showToast("ลบข้อมูลเรียบร้อยแล้ว", 'success');
       closeDeleteModal();
       if (deleteConfirm.fromModal) {
@@ -4873,7 +5218,30 @@ const App = () => {
 
   const handleAddExpense = () => {
     if (!rolePermissions.canEditPricing) return;
-    setExpenses([...expenses, { category: '', detail: '', quantity: 1, unitPrice: 0, price: 0, date: getNowDateString() }]); // [MODIFIED] Add with qty and date
+    setExpenses([...expenses, { id: makeClientUuid(), category: '', detail: '', quantity: 1, unitPrice: 0, price: 0, date: getNowDateString() }]); // [MODIFIED] Add with qty and date
+  };
+
+  const handleAddHelperWageExpense = () => {
+    if (!rolePermissions.canEditPricing) return;
+    const defaultDate =
+      (deliveryStart ? String(deliveryStart).slice(0, 10) : '') ||
+      (projectDateTime ? String(projectDateTime).slice(0, 10) : '') ||
+      getNowDateString();
+    setExpenses([
+      ...expenses,
+      {
+        id: makeClientUuid(),
+        date: defaultDate,
+        category: 'ค่าจ้าง',
+        detail: '',
+        quantity: 1,
+        unitPrice: '',
+        price: 0,
+        helperStaffId: '',
+        payoutStatus: 'unpaid',
+        settlementId: null
+      }
+    ]);
   };
 
   const handleRemoveExpense = (index) => {
@@ -4884,30 +5252,57 @@ const App = () => {
 
   const handleExpenseChange = (index, field, value) => {
     if (!rolePermissions.canEditPricing) return;
-    const newExpenses = [...expenses];
-    const item = { ...newExpenses[index] };
+    setExpenses((prev) => {
+      const newExpenses = [...prev];
+      const item = { ...newExpenses[index] };
+      if (!item.id) item.id = makeClientUuid();
 
-    // [MODIFIED] Handle Quantity, Unit Price, and Date changes
-    if (field === 'category') item.category = value;
-    if (field === 'detail') item.detail = value;
-    if (field === 'date') item.date = value;
-    
-    if (field === 'quantity') {
+      // [MODIFIED] Handle Quantity, Unit Price, Date, and Helper Wage changes
+      if (field === 'category') {
+        item.category = value;
+        if (isWageExpenseCategory(value)) {
+          item.quantity = 1;
+          if (!item.payoutStatus) item.payoutStatus = 'unpaid';
+          if (item.settlementId === undefined) item.settlementId = null;
+        }
+      }
+      if (field === 'detail') item.detail = value;
+      if (field === 'date') item.date = value;
+      if (field === 'helperStaffId') {
+        const nextStaffId = value || '';
+        item.helperStaffId = nextStaffId;
+        item.quantity = 1;
+        if (nextStaffId) {
+          const matchedOpt = helperStaffOptions.find((opt) => String(opt.value) === String(nextStaffId));
+          if (matchedOpt?.label) {
+            item.detail = String(matchedOpt.label).split(' • ')[0].trim();
+          }
+        }
+        if (!item.payoutStatus) item.payoutStatus = 'unpaid';
+        if (item.settlementId === undefined) item.settlementId = null;
+      }
+      if (field === 'payoutStatus') {
+        item.payoutStatus = value === 'paid' ? 'paid' : 'unpaid';
+        item.settlementId = null;
+      }
+
+      if (field === 'quantity') {
         const qty = parseFloat(value) || 0;
         item.quantity = qty;
         // Recalculate total price
         item.price = qty * (parseFloat(item.unitPrice) || 0);
-    }
-    
-    if (field === 'unitPrice') {
+      }
+
+      if (field === 'unitPrice') {
         const uPrice = parseFloat(value) || 0;
-        item.unitPrice = uPrice;
+        item.unitPrice = value === '' ? '' : uPrice;
         // Recalculate total price
         item.price = (parseFloat(item.quantity) || 1) * uPrice;
-    }
+      }
 
-    newExpenses[index] = item;
-    setExpenses(newExpenses);
+      newExpenses[index] = item;
+      return newExpenses;
+    });
   };
 
   const handleAddQuotationItem = () => {
@@ -5765,6 +6160,18 @@ const App = () => {
     // [PERFORMANCE FIX] ใช้เทคนิค Lazy Mount + Persistent Warm Layout พร้อม startTransition เพื่อความลื่นไหลระดับ 60fps
     return (
       <>
+        {/* --- Tab: Home --- */}
+        {visitedTabs.has('Home') && (
+          <PersistentPage active={activeTab === 'Home'} className="block">
+            <HomeView
+              userProfile={userProfile}
+              activities={allActivities}
+              shopInfo={shopInfo}
+              isActive={activeTab === 'Home'}
+            />
+          </PersistentPage>
+        )}
+
         {/* --- Tab: Calendar --- */}
         {visitedTabs.has('Calendar') && (
           <PersistentPage active={activeTab === 'Calendar'} className="block h-full">
@@ -5854,7 +6261,12 @@ const App = () => {
                   transportStatuses={transportStatuses}
                   paymentStatuses={paymentStatuses}
                   shopInfo={shopInfo}
+                  slipsDriveFolderId={getFolderIdByType('slips')}
+                  driveUploadUrl={GOOGLE_SCRIPT_URL}
                   onOpenProjectModal={openModal}
+                  helperLedger={helperPayrollBundle.ledgerEntries}
+                  remoteProjectWages={helperPayrollBundle.remoteProjectWages}
+                  onRefreshHelperPayroll={refreshHelperPayroll}
                   themeColor={shopInfo?.themeColor || 'indigo'}
                   dateFilterMode={financeFilter.dateMode}
                   setDateFilterMode={(m) => updateTabFilter('Finance', { dateMode: m })}
@@ -6012,6 +6424,10 @@ const App = () => {
               onCloseCreate={() => setIsCreateStaffOpen(false)}
               onRefresh={fetchSettings}
               profilesDriveFolderId={getFolderIdByType('profiles')}
+              helperLedger={helperPayrollBundle.ledgerEntries}
+              remoteProjectWages={helperPayrollBundle.remoteProjectWages}
+              onRefreshHelperPayroll={refreshHelperPayroll}
+              onOpenProjectModal={openModal}
             />
           </PersistentPage>
         )}
@@ -6485,6 +6901,10 @@ const App = () => {
 
                 {/* ================= ZONE 3: RIGHT PRIMARY ACTIONS (STRICT <= 3 + [⋯] OVERFLOW) ================= */}
                 <div className="justify-self-end flex items-center justify-end gap-0.5 sm:gap-1.5 lg:gap-2 shrink-0 min-w-0 relative">
+                  {activeTab === 'Home' && (
+                    <div id="home-header-action-slot" className="hidden lg:flex items-center gap-2 shrink-0" />
+                  )}
+
                   {/* Standard Single-CTA Pages (<= 3 right actions across all viewports) */}
                   {singleCreateAction && (
                     <button
@@ -6793,7 +7213,7 @@ const App = () => {
 
             {/* Row 1: Primary Quick Navigation (5 Slots — strictly filtered by role permissions) */}
             {(() => {
-              const preferredPrimary = ['Calendar', 'Plans', 'Finance'];
+              const preferredPrimary = ['Home', 'Calendar', 'Plans'];
               const primarySlots = [];
               preferredPrimary.forEach((name) => {
                 const found = allowedNavItems.find((i) => i.name === name);
@@ -6810,6 +7230,7 @@ const App = () => {
               const primaryNames = new Set(primarySlots.map((p) => p.name));
               const drawerItems = allowedNavItems.filter((item) => !primaryNames.has(item.name));
               const shortLabelMap = {
+                Home: 'หน้าหลัก',
                 Calendar: 'ปฏิทิน',
                 Plans: 'แผนงาน',
                 Checklists: 'เช็กลิสต์',
@@ -8409,7 +8830,28 @@ const App = () => {
                                    <div></div>
                                 </div>
 
-                                {expenses.map((item, idx) => (
+                                {expenses.map((item, idx) => {
+                                    const showHelperWageControls =
+                                      isWageExpenseCategory(item.category) || Boolean(item.helperStaffId);
+                                    const effExpenseDate =
+                                      (item.date ? String(item.date).slice(0, 10) : '') ||
+                                      (deliveryStart ? String(deliveryStart).slice(0, 10) : '') ||
+                                      (projectDateTime ? String(projectDateTime).slice(0, 10) : '') ||
+                                      '';
+                                    const wageOverlap =
+                                      showHelperWageControls && item.helperStaffId
+                                        ? detectSameDayWageOverlap({
+                                            staffId: item.helperStaffId,
+                                            dateStr: effExpenseDate,
+                                            addingType: 'PROJECT_WAGE',
+                                            excludeId: item.id,
+                                            projectWageItems: mergedProjectWageItems,
+                                            ledgerEntries: helperPayrollBundle.ledgerEntries
+                                          })
+                                        : { hasOverlap: false, message: '' };
+                                    const isExpenseReadOnly = viewOnlyMode || !rolePermissions.canEditPricing;
+
+                                    return (
                                     <div 
                                         key={idx} 
                                         className="rounded-2xl sm:rounded-none border border-rose-200 sm:border-none overflow-visible bg-white sm:bg-transparent shadow-xs sm:shadow-none animate-in fade-in slide-in-from-left-2 duration-300"
@@ -8458,39 +8900,123 @@ const App = () => {
                                                />
                                             </div>
                                             <div>
-                                               <span className="sm:hidden text-sm font-bold text-rose-500 mb-1.5 block">รายละเอียด</span>
-                                               <DbCombobox
-                                                 options={inventoryItems}
-                                                 dbTable="inventory_items"
-                                                 disabled={viewOnlyMode || !rolePermissions.canEditPricing}
-                                                 placeholder="รายละเอียด (เช่น โฟม, ดอกไม้)..."
-                                                 value={item.detail}
-                                                 onChange={(val) => handleExpenseChange(idx, 'detail', val)}
-                                                 inputClassName={`w-full h-[46px] px-3 py-3 bg-white border border-rose-200 rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 text-slate-800 ${(viewOnlyMode || !rolePermissions.canEditPricing) ? 'bg-slate-50 opacity-80 cursor-not-allowed' : ''}`}
-                                               />
+                                               <span className="sm:hidden text-sm font-bold text-rose-500 mb-1.5 block">
+                                                 {showHelperWageControls ? 'ผู้รับค่าจ้าง' : 'รายละเอียด'}
+                                               </span>
+                                               {showHelperWageControls ? (
+                                                 <DbCombobox
+                                                   key="helper-staff-picker"
+                                                   options={helperStaffComboboxOptions}
+                                                   disabled={isExpenseReadOnly}
+                                                   placeholder="พิมพ์ชื่อพนักงานเพื่อค้นหา..."
+                                                   emptyText="ไม่พบชื่อพนักงานในระบบ"
+                                                   ariaLabel="ผู้รับค่าจ้าง"
+                                                   value={
+                                                     item.detail ||
+                                                     helperStaffComboboxOptions.find((o) => String(o.id) === String(item.helperStaffId))?.label ||
+                                                     ''
+                                                   }
+                                                   onSelectOption={(opt) => {
+                                                     const staffId = opt?.raw?.staffId || opt?.id || '';
+                                                     handleExpenseChange(idx, 'helperStaffId', staffId);
+                                                   }}
+                                                   onChange={(val) => {
+                                                     const trimmed = String(val || '').trim();
+                                                     handleExpenseChange(idx, 'detail', val);
+                                                     if (!trimmed) {
+                                                       handleExpenseChange(idx, 'helperStaffId', '');
+                                                     } else {
+                                                       const exactMatch = helperStaffComboboxOptions.find(
+                                                         (o) =>
+                                                           o.label.toLowerCase() === trimmed.toLowerCase() ||
+                                                           String(o.id).toLowerCase() === trimmed.toLowerCase()
+                                                       );
+                                                       handleExpenseChange(idx, 'helperStaffId', exactMatch ? exactMatch.id : '');
+                                                     }
+                                                   }}
+                                                   inputClassName={`w-full h-[46px] px-3 py-3 bg-white border border-indigo-200 rounded-xl text-base font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-slate-800 ${isExpenseReadOnly ? 'bg-slate-50 opacity-80 cursor-not-allowed' : ''}`}
+                                                 />
+                                               ) : (
+                                                 <DbCombobox
+                                                   key="expense-detail-picker"
+                                                   options={inventoryItems}
+                                                   dbTable="inventory_items"
+                                                   disabled={isExpenseReadOnly}
+                                                   placeholder="รายละเอียด (เช่น โฟม, ดอกไม้)..."
+                                                   value={item.detail}
+                                                   onChange={(val) => handleExpenseChange(idx, 'detail', val)}
+                                                   inputClassName={`w-full h-[46px] px-3 py-3 bg-white border border-rose-200 rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 text-slate-800 ${isExpenseReadOnly ? 'bg-slate-50 opacity-80 cursor-not-allowed' : ''}`}
+                                                 />
+                                               )}
                                             </div>
-                                            <div>
-                                               <span className="sm:hidden text-sm font-bold text-rose-500 mb-1.5 block">จำนวน</span>
-                                               <input
-                                                 type="number"
-                                                 placeholder="1"
-                                                 value={item.quantity}
-                                                 disabled={viewOnlyMode || !rolePermissions.canEditPricing}
-                                                 onChange={(e) => handleExpenseChange(idx, 'quantity', e.target.value)}
-                                                 className={`w-full h-[46px] px-2 py-3 bg-white border border-rose-200 rounded-xl text-base font-bold text-center text-slate-700 focus:ring-2 focus:ring-rose-500/20 ${(viewOnlyMode || !rolePermissions.canEditPricing) ? 'bg-slate-50 opacity-80 cursor-not-allowed' : ''}`}
-                                               />
-                                            </div>
-                                            <div>
-                                               <span className="sm:hidden text-sm font-bold text-rose-500 mb-1.5 block">ราคา/หน่วย</span>
-                                               <input
-                                                 type="number"
-                                                 placeholder="0.00"
-                                                 value={item.unitPrice !== undefined ? item.unitPrice : item.price}
-                                                 disabled={viewOnlyMode || !rolePermissions.canEditPricing}
-                                                 onChange={(e) => handleExpenseChange(idx, 'unitPrice', e.target.value)}
-                                                 className={`w-full h-[46px] px-3 py-3 bg-white border border-rose-200 rounded-xl text-base font-semibold text-rose-800 focus:ring-2 focus:ring-rose-500/20 text-right ${(viewOnlyMode || !rolePermissions.canEditPricing) ? 'bg-slate-50 opacity-80 cursor-not-allowed' : ''}`}
-                                               />
-                                            </div>
+                                            {showHelperWageControls ? (
+                                              <div className="sm:col-span-2 grid grid-cols-2 sm:flex items-center gap-1.5">
+                                                <div className="flex-1 min-w-0">
+                                                  <span className="sm:hidden text-sm font-bold text-rose-500 mb-1.5 block">จำนวนเงิน</span>
+                                                  <input
+                                                    type="number"
+                                                    placeholder="0.00"
+                                                    value={item.unitPrice !== undefined ? item.unitPrice : item.price}
+                                                    disabled={isExpenseReadOnly}
+                                                    onChange={(e) => handleExpenseChange(idx, 'unitPrice', e.target.value)}
+                                                    className={`w-full h-[46px] px-2.5 py-3 bg-white border border-rose-200 rounded-xl text-base font-semibold text-rose-800 focus:ring-2 focus:ring-rose-500/20 text-right ${isExpenseReadOnly ? 'bg-slate-50 opacity-80 cursor-not-allowed' : ''}`}
+                                                  />
+                                                </div>
+                                                <div className="shrink-0">
+                                                  <span className="sm:hidden text-sm font-bold text-rose-500 mb-1.5 block">สถานะจ่าย</span>
+                                                  <button
+                                                    type="button"
+                                                    disabled={isExpenseReadOnly}
+                                                    title={
+                                                      item.payoutStatus === 'paid'
+                                                        ? (item.settlementId ? 'เคลียร์ยอดสิ้นเดือนแล้ว' : 'จ่ายงานนี้แล้ว · กดเพื่อเปลี่ยนเป็นรอจ่าย')
+                                                        : 'รอรวมจ่ายสิ้นเดือน · กดเพื่อเปลี่ยนเป็นจ่ายแล้ว'
+                                                    }
+                                                    onClick={() =>
+                                                      handleExpenseChange(
+                                                        idx,
+                                                        'payoutStatus',
+                                                        item.payoutStatus === 'paid' ? 'unpaid' : 'paid'
+                                                      )
+                                                    }
+                                                    className={`w-full sm:w-auto h-[46px] px-2.5 rounded-xl text-xs font-bold border transition select-none whitespace-nowrap inline-flex items-center justify-center gap-1 ${
+                                                      item.payoutStatus === 'paid'
+                                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100'
+                                                        : 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100'
+                                                    } ${isExpenseReadOnly ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer active:scale-95'}`}
+                                                  >
+                                                    {item.payoutStatus === 'paid'
+                                                      ? (item.settlementId ? '✅ เคลียร์แล้ว' : '✅ จ่ายแล้ว')
+                                                      : '⏳ รอจ่าย'}
+                                                  </button>
+                                                </div>
+                                              </div>
+                                            ) : (
+                                              <>
+                                                <div>
+                                                   <span className="sm:hidden text-sm font-bold text-rose-500 mb-1.5 block">จำนวน</span>
+                                                   <input
+                                                     type="number"
+                                                     placeholder="1"
+                                                     value={item.quantity}
+                                                     disabled={isExpenseReadOnly}
+                                                     onChange={(e) => handleExpenseChange(idx, 'quantity', e.target.value)}
+                                                     className={`w-full h-[46px] px-2 py-3 bg-white border border-rose-200 rounded-xl text-base font-bold text-center text-slate-700 focus:ring-2 focus:ring-rose-500/20 ${isExpenseReadOnly ? 'bg-slate-50 opacity-80 cursor-not-allowed' : ''}`}
+                                                   />
+                                                </div>
+                                                <div>
+                                                   <span className="sm:hidden text-sm font-bold text-rose-500 mb-1.5 block">ราคา/หน่วย</span>
+                                                   <input
+                                                     type="number"
+                                                     placeholder="0.00"
+                                                     value={item.unitPrice !== undefined ? item.unitPrice : item.price}
+                                                     disabled={isExpenseReadOnly}
+                                                     onChange={(e) => handleExpenseChange(idx, 'unitPrice', e.target.value)}
+                                                     className={`w-full h-[46px] px-3 py-3 bg-white border border-rose-200 rounded-xl text-base font-semibold text-rose-800 focus:ring-2 focus:ring-rose-500/20 text-right ${isExpenseReadOnly ? 'bg-slate-50 opacity-80 cursor-not-allowed' : ''}`}
+                                                   />
+                                                </div>
+                                              </>
+                                            )}
                                             <div className="hidden sm:flex justify-center">
                                                {!viewOnlyMode && rolePermissions.canEditPricing && (
                                                    <button
@@ -8504,8 +9030,16 @@ const App = () => {
                                                )}
                                             </div>
                                         </div>
+
+                                        {/* Soft Same-Day Overlap Warning (only shown when same person already has a daily wage on this exact date) */}
+                                        {showHelperWageControls && wageOverlap.hasOverlap && (
+                                          <div className="mx-3 mb-2 sm:mx-0 sm:mt-1 sm:mb-0.5 inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800 bg-amber-100/80 border border-amber-300/80 px-2.5 py-1 rounded-lg w-fit">
+                                            <span>⚡ {wageOverlap.message}</span>
+                                          </div>
+                                        )}
                                     </div>
-                                 ))}
+                                    );
+                                 })}
                               </div>
 
                               <div className="flex flex-wrap justify-between items-center gap-2 mt-4">

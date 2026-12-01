@@ -66,12 +66,12 @@ export const QUOTATION_LEGACY_COLUMNS = 'id,project_id,category,detail,quantity,
 export const QUOTATION_COLUMNS = 'id,project_id,category,detail,quantity,unit_price,price,item_date,is_voided';
 export const SUPPORT_COLUMNS = 'id,project_id,denomination,quantity,price,item_date';
 export const EXPENSE_LEGACY_COLUMNS = 'id,project_id,category,detail,quantity,unit_price,price,item_date';
-export const EXPENSE_COLUMNS = 'id,project_id,category,detail,quantity,unit_price,price,item_date,is_voided';
+export const EXPENSE_COLUMNS = 'id,project_id,category,detail,quantity,unit_price,price,item_date,is_voided,helper_staff_id,payout_status,settlement_id';
 export const LOCATION_COLUMNS = 'id,name,zone,gate_info,parking_height_limit,dock_contact_phone,default_map_link,loading_dock_map_link,delivery_tips,is_active';
 export const SHOP_SETTINGS_LEGACY_COLUMNS = 'id,shop_name,phone,email,address,line_id,facebook,instagram,tiktok,twitter,wechat,telegram,logo_url,theme_color,theme_mode,custom_color_value,drive_folders,reference_folder_id,assets_folder_id,slips_folder_id,line_bot_token,telegram_bot_token,telegram_chat_id,project_categories,expense_categories,deal_statuses,transport_statuses,updated_at';
 export const SHOP_SETTINGS_COLUMNS = 'id,shop_name,phone,email,address,line_id,facebook,instagram,tiktok,twitter,wechat,telegram,logo_url,theme_color,theme_mode,custom_color_value,drive_folders,reference_folder_id,assets_folder_id,slips_folder_id,line_bot_token,telegram_bot_token,telegram_chat_id,project_categories,expense_categories,deal_statuses,transport_statuses,payment_statuses,updated_at';
 export const STAFF_LEGACY_COLUMNS = 'id,username,full_name,nickname,phone,email,citizen_id,birth_date,address,emergency_contact,role_id,is_active,profile_image_url,roles(id,name,label,code,allowed_pages)';
-export const STAFF_COLUMNS = 'id,username,full_name,nickname,phone,email,citizen_id,birth_date,address,emergency_contact,role_id,is_active,banned_until,is_banned_permanent,ban_reason,profile_image_url,roles(id,name,label,code,allowed_pages)';
+export const STAFF_COLUMNS = 'id,username,full_name,nickname,phone,email,citizen_id,birth_date,address,emergency_contact,role_id,is_active,banned_until,is_banned_permanent,ban_reason,default_daily_wage,profile_image_url,roles(id,name,label,code,allowed_pages)';
 export const ROLE_COLUMNS = 'id,name,code,label,description,allowed_pages,can_edit_pricing,can_delete_project,can_borrow_tools,can_manage_users,is_system_role';
 export const CUSTOMER_COLUMNS = 'id,name,phone,line_id,social_account,email,tax_id,billing_address,vip_tier,primary_artist_id,created_at';
 export const INVENTORY_COLUMNS = 'id,code,name,category_id,item_type,unit,current_stock,min_alert_threshold,average_cost,storage_location,color,size,status,is_active';
@@ -86,7 +86,7 @@ export const DEFAULT_PERMISSION_MATRIX = {
   admin: {
     label: 'แอดมิน (Admin)',
     code: '11',
-    allowed_pages: ['Calendar', 'Plans', 'Checklists', 'Finance', 'Quotations', 'Inventory', 'Locations', 'Artists', 'Customers', 'Staff', 'Analytics', 'Settings'],
+    allowed_pages: ['Home', 'Calendar', 'Plans', 'Checklists', 'Finance', 'Quotations', 'Inventory', 'Locations', 'Artists', 'Customers', 'Staff', 'Analytics', 'Settings'],
     can_edit_pricing: true,
     can_delete_project: true,
     can_borrow_tools: true,
@@ -95,7 +95,7 @@ export const DEFAULT_PERMISSION_MATRIX = {
   technician: {
     label: 'ช่างจัดดอกไม้ (Technician)',
     code: '21',
-    allowed_pages: ['Calendar', 'Plans', 'Checklists', 'Inventory', 'Locations', 'Artists'],
+    allowed_pages: ['Home', 'Calendar', 'Plans', 'Checklists', 'Inventory', 'Locations', 'Artists'],
     can_edit_pricing: false,
     can_delete_project: false,
     can_borrow_tools: true,
@@ -104,7 +104,7 @@ export const DEFAULT_PERMISSION_MATRIX = {
   driver: {
     label: 'พนักงานจัดส่ง (Driver)',
     code: '31',
-    allowed_pages: ['Calendar', 'Plans', 'Checklists', 'Locations'],
+    allowed_pages: ['Home', 'Calendar', 'Plans', 'Checklists', 'Locations'],
     can_edit_pricing: false,
     can_delete_project: false,
     can_borrow_tools: false,
@@ -113,7 +113,7 @@ export const DEFAULT_PERMISSION_MATRIX = {
   accountant: {
     label: 'ฝ่ายบัญชี/การเงิน (Accountant)',
     code: '41',
-    allowed_pages: ['Calendar', 'Plans', 'Finance', 'Quotations', 'Customers', 'Analytics'],
+    allowed_pages: ['Home', 'Calendar', 'Plans', 'Finance', 'Quotations', 'Customers', 'Analytics'],
     can_edit_pricing: true,
     can_delete_project: false,
     can_borrow_tools: false,
@@ -152,10 +152,15 @@ export const isMissingPaymentStatusesColumnError = (error) => {
 export const isMissingIsVoidedColumnError = (error) => {
   if (!error) return false;
   const msg = `${error.message || ''} ${error.details || ''} ${error.hint || ''}`.toLowerCase();
+  const hasMissingColKeyword =
+    msg.includes('is_voided') ||
+    msg.includes('helper_staff_id') ||
+    msg.includes('payout_status') ||
+    msg.includes('settlement_id');
   if (error.code === '42703' || error.code === 'PGRST204') {
-    return !msg.trim() || msg.includes('is_voided');
+    return !msg.trim() || hasMissingColKeyword;
   }
-  return msg.includes('is_voided') && (
+  return hasMissingColKeyword && (
     msg.includes('does not exist') ||
     msg.includes('schema cache') ||
     msg.includes('could not find')
@@ -166,7 +171,7 @@ export const isMissingStaffBanColumnError = (error) => {
   if (!error) return false;
   const msg = `${error.message || ''} ${error.details || ''} ${error.hint || ''}`.toLowerCase();
   if (error.code === '42703' || error.code === 'PGRST204') {
-    return !msg.trim() || msg.includes('banned_until') || msg.includes('is_banned_permanent') || msg.includes('ban_reason');
+    return !msg.trim() || msg.includes('banned_until') || msg.includes('is_banned_permanent') || msg.includes('ban_reason') || msg.includes('default_daily_wage');
   }
   return (msg.includes('banned_until') || msg.includes('is_banned_permanent') || msg.includes('ban_reason')) && (
     msg.includes('does not exist') ||
@@ -305,7 +310,10 @@ export function transformSupabaseProjectToUi(row, childItems = {}, existing = {}
     unitPrice: Number(ex.unit_price) || 0,
     price: Number(ex.price) || 0,
     date: ex.item_date || '',
-    is_voided: Boolean(ex.is_voided)
+    is_voided: Boolean(ex.is_voided),
+    helperStaffId: ex.helper_staff_id || '',
+    payoutStatus: ex.payout_status === 'paid' ? 'paid' : 'unpaid',
+    settlementId: ex.settlement_id || null
   }));
 
   const images = Array.isArray(row.images) && row.images.length > 0
@@ -509,7 +517,10 @@ export function transformUiToSupabase(activityData) {
     price: Number(ex.price) || 0,
     item_date: ex.date || ex.item_date || null,
     is_voided: isChildItemVoided(ex),
-    sort_order: idx
+    sort_order: idx,
+    helper_staff_id: ex.helperStaffId || ex.helper_staff_id || null,
+    payout_status: (ex.payoutStatus || ex.payout_status) === 'paid' ? 'paid' : 'unpaid',
+    settlement_id: ex.settlementId || ex.settlement_id || null
   }));
 
   return { projectRow, quotationItems, customerSupport, expenses };
@@ -2122,7 +2133,10 @@ export async function fetchProjectDetailOnDemand(projectId) {
       unitPrice: Number(ex.unit_price) || 0,
       price: Number(ex.price) || 0,
       date: ex.item_date || '',
-      is_voided: Boolean(ex.is_voided)
+      is_voided: Boolean(ex.is_voided),
+      helperStaffId: ex.helper_staff_id || '',
+      payoutStatus: ex.payout_status === 'paid' ? 'paid' : 'unpaid',
+      settlementId: ex.settlement_id || null
     }));
 
     const nextImages = !detailRes.error && Array.isArray(data.images)
@@ -3329,6 +3343,7 @@ export async function loadStaffLocalFirst(onUpdate) {
             banned_until: u.banned_until || null,
             is_banned_permanent: Boolean(u.is_banned_permanent),
             ban_reason: u.ban_reason || '',
+            default_daily_wage: Number(u.default_daily_wage) || 0,
             created_at: u.created_at || ''
           };
         });
@@ -3438,6 +3453,7 @@ export async function saveStaffSync(staffData) {
       address: validated.address || '',
       emergency_contact: validated.emergency_contact || '',
       avatar_url: cleanStaffAvatar,
+      default_daily_wage: Math.max(0, Number(validated.default_daily_wage ?? staffData?.default_daily_wage ?? existingLocal?.default_daily_wage) || 0),
       is_active: validated.is_active !== undefined ? validated.is_active : true,
       updated_at: new Date().toISOString()
     };
@@ -3458,6 +3474,7 @@ export async function saveStaffSync(staffData) {
           birth_date: payload.birth_date || null,
           address: payload.address || null,
           emergency_contact: payload.emergency_contact || null,
+          default_daily_wage: payload.default_daily_wage || 0,
           profile_image_url: cleanStaffAvatar || null,
           is_active: payload.is_active
         };

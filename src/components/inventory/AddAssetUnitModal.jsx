@@ -1,5 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { useForm, Controller } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import {
   X,
   QrCode,
@@ -9,6 +11,7 @@ import Toast from '../common/Toast.jsx';
 import StatusDropdown from '../common/StatusDropdown.jsx';
 import { useWarehouseCommandKey } from '../../hooks/useWarehouseCommandKey.js';
 import { useModalCloseGuard } from '../../hooks/useModalCloseGuard.jsx';
+import { assetUnitFormSchema } from '../../schemas/miscFormsSchema.js';
 
 /**
  * AddAssetUnitModal Component
@@ -26,9 +29,33 @@ export default function AddAssetUnitModal({
   onSearchItems,
   isSubmitting = false
 }) {
-  const [selectedItemId, setSelectedItemId] = useState('');
-  const [unitCode, setUnitCode] = useState('');
-  const [notes, setNotes] = useState('');
+  // Derive default asset item ID if none manually selected
+  const defaultItemId = useMemo(() => {
+    if (targetItem?.id) return String(targetItem.id);
+    const firstAsset = items.find((it) => it.item_type === 'asset' || it.item_type === 'tool');
+    return firstAsset?.id ? String(firstAsset.id) : '';
+  }, [targetItem, items]);
+
+  const {
+    register,
+    control,
+    handleSubmit,
+    watch,
+    setValue,
+    getValues,
+    reset,
+    formState: { errors, isDirty }
+  } = useForm({
+    resolver: zodResolver(assetUnitFormSchema),
+    defaultValues: {
+      item_id: defaultItemId,
+      unit_code: '',
+      notes: ''
+    }
+  });
+
+  const unitCode = watch('unit_code');
+
   const [toastMessage, setToastMessage] = useState(null);
   const [isLocalPending, setIsLocalPending] = useState(false);
   const [search, setSearch] = useState('');
@@ -54,14 +81,22 @@ export default function AddAssetUnitModal({
   const previouslyFocusedRef = useRef(null);
   const { getKey, clearKey } = useWarehouseCommandKey();
 
-  // Derive default asset item ID if none manually selected
-  const defaultItemId = useMemo(() => {
-    if (targetItem?.id) return String(targetItem.id);
-    const firstAsset = items.find((it) => it.item_type === 'asset' || it.item_type === 'tool');
-    return firstAsset?.id ? String(firstAsset.id) : '';
-  }, [targetItem, items]);
+  // Sync default item_id when modal opens or items load
+  useEffect(() => {
+    if (isOpen) {
+      reset({
+        item_id: defaultItemId,
+        unit_code: '',
+        notes: ''
+      });
+    }
+  }, [isOpen, targetItem?.id, reset]);
 
-  const effectiveItemId = selectedItemId || defaultItemId;
+  useEffect(() => {
+    if (isOpen && defaultItemId && !getValues('item_id')) {
+      setValue('item_id', defaultItemId, { shouldDirty: false });
+    }
+  }, [isOpen, defaultItemId, getValues, setValue]);
 
   // Save and restore focus
   useEffect(() => {
@@ -75,9 +110,8 @@ export default function AddAssetUnitModal({
   const pending = isSubmitting || isLocalPending || isSearching;
 
   const doClose = () => {
-    setSelectedItemId('');
-    setUnitCode('');
-    setNotes('');
+    reset({ item_id: defaultItemId, unit_code: '', notes: '' });
+    setSearch('');
     if (onClose) onClose();
   };
 
@@ -88,7 +122,7 @@ export default function AddAssetUnitModal({
     isOpen,
     onClose: doClose,
     shouldConfirm: true,
-    watch: isOpen ? [selectedItemId, unitCode, notes] : null,
+    dirty: isDirty,
     disabled: pending,
     listenEscape: true,
   });
@@ -100,24 +134,14 @@ export default function AddAssetUnitModal({
     requestClose();
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const onValidSubmit = async (data) => {
     if (isPendingRef.current || pending) return;
 
-    if (!effectiveItemId) {
-      setToastMessage({ type: 'error', text: 'กรุณาเลือกรายการเครื่องมือ' });
-      return;
-    }
-    if (!unitCode.trim()) {
-      setToastMessage({ type: 'error', text: 'กรุณาระบุรหัสประจำชิ้น' });
-      return;
-    }
-
     const payload = {
-      unit_code: unitCode.trim(),
-      item_id: effectiveItemId,
+      unit_code: data.unit_code.trim(),
+      item_id: data.item_id,
       status: 'AVAILABLE',
-      notes: notes.trim()
+      notes: (data.notes || '').trim()
     };
 
     const actionName = 'asset_unit_add';
@@ -137,9 +161,7 @@ export default function AddAssetUnitModal({
         const result = onSaveUnit(fullPayload, () => {
           callbackFired = true;
           clearKey(actionName);
-          setSelectedItemId('');
-          setUnitCode('');
-          setNotes('');
+          reset({ item_id: defaultItemId, unit_code: '', notes: '' });
           isPendingRef.current = false;
           setIsLocalPending(false);
           if (onClose) onClose();
@@ -151,9 +173,7 @@ export default function AddAssetUnitModal({
           if (confirmedResult?.success === false) throw new Error(confirmedResult.error || 'Save failed');
           if (!callbackFired && isPendingRef.current) {
             clearKey(actionName);
-            setSelectedItemId('');
-            setUnitCode('');
-            setNotes('');
+            reset({ item_id: defaultItemId, unit_code: '', notes: '' });
             isPendingRef.current = false;
             setIsLocalPending(false);
             if (onClose) onClose();
@@ -206,7 +226,7 @@ export default function AddAssetUnitModal({
         </header>
 
         {/* Scrollable Form Body */}
-        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+        <form onSubmit={handleSubmit(onValidSubmit)} noValidate className="flex flex-col flex-1 min-h-0 overflow-hidden">
           <div className="p-4 sm:p-5 space-y-3.5 flex-1 overflow-y-auto min-w-0">
             {/* Tool Item */}
             <div>
@@ -219,7 +239,7 @@ export default function AddAssetUnitModal({
                     value={search}
                     onChange={(e) => {
                       setSearch(e.target.value);
-                      setSelectedItemId('');
+                      setValue('item_id', '', { shouldDirty: false });
                     }}
                     className="w-full min-h-[44px] pl-3 pr-9 border border-slate-200 rounded-xl text-sm outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
                   />
@@ -228,7 +248,7 @@ export default function AddAssetUnitModal({
                       type="button"
                       onClick={() => {
                         setSearch('');
-                        setSelectedItemId('');
+                        setValue('item_id', '', { shouldDirty: false });
                       }}
                       aria-label="ล้างคำค้นหา"
                       title="ล้างคำค้นหา"
@@ -242,23 +262,32 @@ export default function AddAssetUnitModal({
               <label className="block text-sm font-bold text-slate-700 mb-1">
                 รายการเครื่องมือ: <span className="text-rose-600">*</span>
               </label>
-              <StatusDropdown
-                value={effectiveItemId}
-                onChange={(val) => setSelectedItemId(val)}
-                disabled={pending}
-                placeholder="-- เลือกรายการเครื่องมือ --"
-                showDot={false}
-                options={[
-                  { value: '', label: '-- เลือกรายการเครื่องมือ --' },
-                  ...items
-                    .filter((it) => it.item_type === 'asset' || it.item_type === 'tool')
-                    .map((it) => ({
-                      value: it.id,
-                      label: `${it.name}${it.color ? ` (สี${it.color})` : ''}${it.code ? ` [${it.code}]` : ''}`
-                    }))
-                ]}
-                className="w-full"
+              <Controller
+                name="item_id"
+                control={control}
+                render={({ field }) => (
+                  <StatusDropdown
+                    value={field.value || ''}
+                    onChange={(val) => field.onChange(val)}
+                    disabled={pending}
+                    placeholder="-- เลือกรายการเครื่องมือ --"
+                    showDot={false}
+                    options={[
+                      { value: '', label: '-- เลือกรายการเครื่องมือ --' },
+                      ...items
+                        .filter((it) => it.item_type === 'asset' || it.item_type === 'tool')
+                        .map((it) => ({
+                          value: it.id,
+                          label: `${it.name}${it.color ? ` (สี${it.color})` : ''}${it.code ? ` [${it.code}]` : ''}`
+                        }))
+                    ]}
+                    className="w-full"
+                  />
+                )}
               />
+              {errors.item_id && (
+                <p className="text-xs text-rose-600 mt-1">{errors.item_id.message}</p>
+              )}
             </div>
 
             {/* Unit Code */}
@@ -268,13 +297,14 @@ export default function AddAssetUnitModal({
               </label>
               <input
                 type="text"
-                required
                 disabled={pending}
-                value={unitCode}
-                onChange={(e) => setUnitCode(e.target.value)}
+                {...register('unit_code')}
                 placeholder="เช่น SC-001, SC-002, DR-001..."
-                className="w-full min-h-[44px] px-3 bg-white border border-slate-200 rounded-xl text-sm font-mono font-bold text-slate-900 outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
+                className={`w-full min-h-[44px] px-3 bg-white border rounded-xl text-sm font-mono font-bold text-slate-900 outline-hidden focus:border-[var(--theme-main,#8b5cf6)] ${errors.unit_code ? 'border-rose-400' : 'border-slate-200'}`}
               />
+              {errors.unit_code && (
+                <p className="text-xs text-rose-600 mt-1">{errors.unit_code.message}</p>
+              )}
               <p className="text-[11px] text-slate-400 mt-1">
                 * รหัสนี้จะถูกแปลงเป็น QR รูปแบบ `F2U:T:{unitCode || '<รหัส>'}` และไม่เปลี่ยนตามผู้ถือ
               </p>
@@ -286,11 +316,13 @@ export default function AddAssetUnitModal({
               <input
                 type="text"
                 disabled={pending}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
+                {...register('notes')}
                 placeholder="เช่น ด้ามสีฟ้า สติ๊กเกอร์สีส้ม..."
-                className="w-full min-h-[44px] px-3 bg-white border border-slate-200 rounded-xl text-sm sm:text-sm outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
+                className={`w-full min-h-[44px] px-3 bg-white border rounded-xl text-sm sm:text-sm outline-hidden focus:border-[var(--theme-main,#8b5cf6)] ${errors.notes ? 'border-rose-400' : 'border-slate-200'}`}
               />
+              {errors.notes && (
+                <p className="text-xs text-rose-600 mt-1">{errors.notes.message}</p>
+              )}
             </div>
           </div>
 
@@ -306,7 +338,7 @@ export default function AddAssetUnitModal({
             </button>
             <button
               type="submit"
-              disabled={pending || !effectiveItemId || !unitCode.trim()}
+              disabled={pending}
               className="min-h-[44px] px-5 py-2 bg-[var(--theme-main,#8b5cf6)] hover:bg-[var(--theme-hover,#7c3aed)] text-[var(--theme-on-main,#ffffff)] rounded-xl text-sm sm:text-sm font-bold shadow-xs transition disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
             >
               {pending && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}

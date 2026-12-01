@@ -48,6 +48,21 @@ db.version(7).stores({
   project_checklist_items: 'id, document_id, project_id, parent_id, [document_id+section], status, sort_order, denomination, unit_code, updated_at'
 });
 
+db.version(8).stores({
+  project_expenses: 'id, project_id, helper_staff_id, payout_status, sort_order',
+  employee_payroll: 'id, staff_id, entry_type, entry_date, payout_status, settlement_id, updated_at'
+});
+
+db.version(9).stores({
+  helper_ledger: null,
+  employee_payroll: 'id, staff_id, entry_type, entry_date, payout_status, settlement_id, updated_at'
+});
+
+db.version(10).stores({
+  employee_payroll: 'id, staff_id, entry_type, entry_date, payout_status, settlement_id, voucher_no, updated_at',
+  staff_attendance: 'id, staff_id, work_date, [staff_id+work_date], status, updated_at'
+});
+
 // ป้องกัน Safari / มือถือ ลบแคชทิ้งด้วย Storage Persistence
 if (typeof window !== 'undefined' && navigator.storage && navigator.storage.persist) {
   navigator.storage.persist().then(persistent => {
