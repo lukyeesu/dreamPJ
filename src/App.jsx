@@ -6,6 +6,7 @@ import DbCombobox from './components/common/DbCombobox';
 import StatusDropdown from './components/common/StatusDropdown';
 import { useModalCloseGuard } from './hooks/useModalCloseGuard';
 import { resolveInventoryImageFolder } from './services/inventoryImageService.js';
+import { resolveRolePermissions } from './utils/rolePermissions.js';
 import {
   Home,
   BarChart2,
@@ -598,6 +599,11 @@ const App = () => {
 
   const [loginError, setLoginError] = useState('');
   const [userProfile, setUserProfile] = useState(null);
+
+  const rolePermissions = useMemo(
+    () => resolveRolePermissions(userProfile, permissionMatrix),
+    [userProfile, permissionMatrix]
+  );
 
   const allowedNavItems = useMemo(() => {
     const rawRole = String(userProfile?.role || '').trim();
@@ -4537,6 +4543,10 @@ const App = () => {
     const previewIdBeforeSave = currentId;
     let finalId = currentId;
 
+    const existingProject = editingId
+      ? allActivities.find(item => item.id === editingId) || null
+      : null;
+
     if (!editingId) {
       if (typeof allocateNextProjectCodeSync === 'function') {
         try {
@@ -4565,13 +4575,14 @@ const App = () => {
       }
     } else {
       // กรณีแก้ไข: เช็คว่างานนี้ยังอยู่ในระบบไหม
-      const stillExists = allActivities.some(item => item.id === editingId);
-      if (!stillExists) {
+      if (!existingProject) {
         showToast("ไม่สามารถบันทึกได้: รายการนี้ถูกลบไปแล้วโดยผู้ใช้อื่น", "error");
         setIsSaving(false);
         return;
       }
     }
+
+    const preserveExistingPricing = Boolean(editingId && existingProject && !rolePermissions.canEditPricing);
 
     const activityData = {
       id: finalId, // [MODIFIED] ใช้ finalId ที่ผ่านการตรวจสอบแล้วว่าไม่ชนแน่นอน
@@ -4591,18 +4602,18 @@ const App = () => {
       rawDateTime: projectDateTime,
       paymentDate: paymentDate, // [ADDED]
       paymentStatus: paymentStatus || 'unpaid', // [ADDED]
-      depositAmount: parseFloat(depositAmount) || 0, // [ADDED]
+      depositAmount: preserveExistingPricing ? (parseFloat(existingProject.depositAmount) || 0) : (parseFloat(depositAmount) || 0), // [ADDED]
       deliveryDate: displayDeliveryDate,
       rawDeliveryStart: deliveryStart,
       rawDeliveryEnd: deliveryEnd,
       rawDeliveryDateTime: deliveryEnd, 
-      wage: totalQuotation, 
-      deliveryFee: 0, 
-      quotationItems: quotationItems, 
+      wage: preserveExistingPricing ? (parseFloat(existingProject.wage) || 0) : totalQuotation, 
+      deliveryFee: preserveExistingPricing ? (parseFloat(existingProject.deliveryFee) || 0) : 0, 
+      quotationItems: preserveExistingPricing ? (Array.isArray(existingProject.quotationItems) ? existingProject.quotationItems : []) : quotationItems, 
       dealStatus: dealStatus,
       transportStatus: transportStatus,
-      expenses: expenses,
-      customerSupport: customerSupportItems,
+      expenses: preserveExistingPricing ? (Array.isArray(existingProject.expenses) ? existingProject.expenses : []) : expenses,
+      customerSupport: preserveExistingPricing ? (Array.isArray(existingProject.customerSupport) ? existingProject.customerSupport : []) : customerSupportItems,
       note: note,
       recipient: recipientName,
       recipientPhone: recipientPhone,
@@ -4750,7 +4761,7 @@ const App = () => {
 
         // 2. Seamless Bridge: ซิงก์ธนบัตรสนับสนุนศิลปิน / รายการซื้อของเข้ากระเป๋าคลังอัตโนมัติ (Idempotent)
         let syncedNotesMsg = '';
-        if (syncSupportToCashVault && Array.isArray(activityData.customerSupport) && activityData.customerSupport.length > 0) {
+        if (!preserveExistingPricing && syncSupportToCashVault && Array.isArray(activityData.customerSupport) && activityData.customerSupport.length > 0) {
           const supRes = await syncSupportCashToWarehouse({
             projectId: activityData.id,
             supportLines: activityData.customerSupport.map((l) => ({ ...l, syncToCashVault: true })),
@@ -4760,7 +4771,7 @@ const App = () => {
             syncedNotesMsg += ` + เติม/จองธนบัตรคลัง ${supRes.syncedCount} รายการ`;
           }
         }
-        if (syncExpensesToWarehouse && Array.isArray(activityData.expenses) && activityData.expenses.length > 0) {
+        if (!preserveExistingPricing && syncExpensesToWarehouse && Array.isArray(activityData.expenses) && activityData.expenses.length > 0) {
           const expRes = await syncExpenseLinesToWarehouse({
             projectId: activityData.id,
             expenseLines: activityData.expenses.map((l) => ({
@@ -4811,6 +4822,11 @@ const App = () => {
   };
   
   const handleDeleteProject = () => {
+    if (!rolePermissions.canDeleteProject) {
+      showToast('คุณไม่มีสิทธิ์ลบโปรเจกต์งาน', 'error');
+      setDeleteConfirm({ show: false, id: null, fromModal: false });
+      return;
+    }
     if (editingId) {
       setDeleteConfirm({ show: true, id: editingId, fromModal: true });
     }
@@ -4818,10 +4834,20 @@ const App = () => {
 
   const handleDeleteFromTable = (e, id) => {
     e.stopPropagation();
+    if (!rolePermissions.canDeleteProject) {
+      showToast('คุณไม่มีสิทธิ์ลบโปรเจกต์งาน', 'error');
+      setDeleteConfirm({ show: false, id: null, fromModal: false });
+      return;
+    }
     setDeleteConfirm({ show: true, id, fromModal: false });
   };
 
   const executeDelete = async () => {
+    if (!rolePermissions.canDeleteProject) {
+      showToast('คุณไม่มีสิทธิ์ลบโปรเจกต์งาน', 'error');
+      setDeleteConfirm({ show: false, id: null, fromModal: false });
+      return;
+    }
     if (!deleteConfirm.id) return;
     setIsSaving(true);
     try {
@@ -4846,15 +4872,18 @@ const App = () => {
   };
 
   const handleAddExpense = () => {
+    if (!rolePermissions.canEditPricing) return;
     setExpenses([...expenses, { category: '', detail: '', quantity: 1, unitPrice: 0, price: 0, date: getNowDateString() }]); // [MODIFIED] Add with qty and date
   };
 
   const handleRemoveExpense = (index) => {
+    if (!rolePermissions.canEditPricing) return;
     const newExpenses = expenses.filter((_, i) => i !== index);
     setExpenses(newExpenses);
   };
 
   const handleExpenseChange = (index, field, value) => {
+    if (!rolePermissions.canEditPricing) return;
     const newExpenses = [...expenses];
     const item = { ...newExpenses[index] };
 
@@ -4882,15 +4911,18 @@ const App = () => {
   };
 
   const handleAddQuotationItem = () => {
+    if (!rolePermissions.canEditPricing) return;
     setQuotationItems([...quotationItems, { category: '', detail: '', quantity: 1, unitPrice: 0, price: 0, date: getNowDateString() }]); // [MODIFIED] Add with qty and date
   };
 
   const handleRemoveQuotationItem = (index) => {
+    if (!rolePermissions.canEditPricing) return;
     const newItems = quotationItems.filter((_, i) => i !== index);
     setQuotationItems(newItems);
   };
 
   const handleQuotationItemChange = (index, field, value) => {
+    if (!rolePermissions.canEditPricing) return;
     const newItems = [...quotationItems];
     const item = { ...newItems[index] };
 
@@ -4916,6 +4948,7 @@ const App = () => {
   };
 
   const handleSupportItemChange = (index, field, value) => {
+    if (!rolePermissions.canEditPricing) return;
     const newItems = [...customerSupportItems];
     const item = { ...newItems[index] };
 
@@ -4943,10 +4976,12 @@ const App = () => {
   };
 
   const handleAddSupportItem = () => {
+    if (!rolePermissions.canEditPricing) return;
     setCustomerSupportItems([...customerSupportItems, { denomination: 1000, quantity: 1, price: 1000, date: getNowDateString() }]);
   };
 
   const handleRemoveSupportItem = (index) => {
+    if (!rolePermissions.canEditPricing) return;
     const newItems = customerSupportItems.filter((_, i) => i !== index);
     setCustomerSupportItems(newItems);
   };
@@ -5167,7 +5202,8 @@ const App = () => {
                   </div>
                 )}
                 {/* [MODIFIED] Mobile Action Buttons - Includes Game Inventory Shortcut */}
-                <div className="grid grid-cols-4 gap-1.5 mt-2">
+                <div className={`grid ${rolePermissions.canDeleteProject ? 'grid-cols-4' : 'grid-cols-3'} gap-1.5 mt-2`}>
+                    {rolePermissions.canDeleteProject && (
                     <button 
                         onClick={(e) => handleDeleteFromTable(e, item.id)} 
                         className="flex items-center justify-center gap-1 py-2.5 bg-rose-50 border border-rose-100 text-rose-600 font-bold hover:bg-rose-100 rounded-xl transition shadow-sm cursor-pointer"
@@ -5175,6 +5211,7 @@ const App = () => {
                     >
                         <Trash2 className="w-4 h-4" /> 
                     </button>
+                    )}
                     <button 
                         onClick={(e) => handleOpenProjectInventoryBag(e, item)} 
                         className="flex items-center justify-center gap-1 py-2.5 bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold hover:bg-emerald-100 rounded-xl transition-colors shadow-sm text-xs cursor-pointer"
@@ -5459,6 +5496,7 @@ const App = () => {
                               >
                                 <Edit className="w-4 h-4" />
                               </button>
+                              {rolePermissions.canDeleteProject && (
                               <button
                                 onClick={(e) => handleDeleteFromTable(e, item.id)}
                                 className="p-2 bg-white border border-slate-200 text-rose-500 hover:bg-rose-50 rounded-lg transition shadow-sm"
@@ -5466,6 +5504,7 @@ const App = () => {
                               >
                                 <Trash2 className="w-4 h-4" />
                               </button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -5854,6 +5893,7 @@ const App = () => {
               onCloseCreate={() => setIsCreateQuotationOpen(false)}
               onOpenProjectModal={openModal}
               onRefresh={fetchProjects}
+              canEditPricing={rolePermissions.canEditPricing}
             />
           </PersistentPage>
         )}
@@ -5888,6 +5928,7 @@ const App = () => {
               isActive={activeTab === 'Inventory'}
               userProfile={userProfile}
               permissionMatrix={permissionMatrix}
+              canBorrowTools={rolePermissions.canBorrowTools}
             />
           </PersistentPage>
         )}
@@ -7430,15 +7471,26 @@ const App = () => {
 
                              {paymentStatus === 'deposit' ? (
                                <div className="space-y-2 animate-in fade-in duration-200">
-                                 <label className="text-sm font-bold text-blue-700 ml-1">ยอดเงินมัดจำ (บาท)</label>
+                                 <div className="flex items-center justify-between gap-2">
+                                   <label className="text-sm font-bold text-blue-700 ml-1">ยอดเงินมัดจำ (บาท)</label>
+                                   {!rolePermissions.canEditPricing && (
+                                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-500 border border-slate-200">
+                                       <Lock className="w-3 h-3" />
+                                       ดูอย่างเดียว · ไม่มีสิทธิ์แก้ไขราคา
+                                     </span>
+                                   )}
+                                 </div>
                                  <input
                                    type="number"
                                    min="0"
                                    value={depositAmount === 0 ? '' : depositAmount}
-                                   disabled={viewOnlyMode}
-                                   onChange={(e) => setDepositAmount(parseFloat(e.target.value) || 0)}
+                                   disabled={viewOnlyMode || !rolePermissions.canEditPricing}
+                                   onChange={(e) => {
+                                     if (!rolePermissions.canEditPricing) return;
+                                     setDepositAmount(parseFloat(e.target.value) || 0);
+                                   }}
                                    placeholder="ระบุยอดเงินมัดจำ..."
-                                   className="w-full px-4 py-3 bg-white border border-blue-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 font-bold text-blue-800"
+                                   className={`w-full px-4 py-3 bg-white border border-blue-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 font-bold text-blue-800 ${(viewOnlyMode || !rolePermissions.canEditPricing) ? 'bg-slate-50 opacity-80 cursor-not-allowed' : ''}`}
                                  />
                                </div>
                              ) : (
@@ -8025,9 +8077,15 @@ const App = () => {
 
                  {/* ส่วนที่ 3: การเงิน */}
                  <div className="mt-10 space-y-6" ref={part3Ref}>
-                     <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
+                     <div className="flex flex-wrap items-center gap-2 pb-2 border-b border-slate-100">
                           <span className="bg-slate-900 text-white w-6 h-6 rounded-lg flex items-center justify-center text-xs font-bold">3</span>
                           <h4 className="font-bold text-slate-800 text-lg">การเงิน & เสนอราคา (Quotation)</h4>
+                          {!rolePermissions.canEditPricing && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-500 border border-slate-200 ml-auto">
+                              <Lock className="w-3 h-3" />
+                              ดูอย่างเดียว · ไม่มีสิทธิ์แก้ไขราคา
+                            </span>
+                          )}
                      </div>
 
                      {/* 3.1: Customer Support (Bank Calculator) */}
@@ -8061,7 +8119,7 @@ const App = () => {
                                                   <Wallet className="w-4 h-4 text-white/90" />
                                                   รายการที่ {idx + 1}
                                               </span>
-                                              {!viewOnlyMode && (
+                                              {!viewOnlyMode && rolePermissions.canEditPricing && (
                                                   <button
                                                       type="button"
                                                       onClick={() => handleRemoveSupportItem(idx)}
@@ -8080,12 +8138,12 @@ const App = () => {
                                               <span className="sm:hidden text-sm font-bold text-slate-700 mb-1.5 block text-left">วันที่รับเงิน</span>
                                               <ModernDateTimePicker
                                                   value={item.date ? item.date.slice(0, 10) : ''}
-                                                  disabled={viewOnlyMode}
+                                                  disabled={viewOnlyMode || !rolePermissions.canEditPricing}
                                                   hasTime={false}
                                                   compact={false}
                                                   placeholder="เลือกวันที่..."
                                                   onChange={(e) => handleSupportItemChange(idx, 'date', e.target.value)}
-                                                  className={`!px-3 !py-3 h-[46px] border-indigo-200 bg-white text-slate-800 font-medium ${viewOnlyMode ? 'opacity-80 cursor-not-allowed' : ''}`}
+                                                  className={`!px-3 !py-3 h-[46px] border-indigo-200 bg-white text-slate-800 font-medium ${(viewOnlyMode || !rolePermissions.canEditPricing) ? 'opacity-80 cursor-not-allowed' : ''}`}
                                               />
                                           </div>
 
@@ -8094,7 +8152,7 @@ const App = () => {
                                               <span className="sm:hidden text-sm font-bold text-slate-700 mb-1.5 block text-left">ประเภทแบงค์</span>
                                               <StatusDropdown
                                                   value={item.denomination}
-                                                  disabled={viewOnlyMode}
+                                                  disabled={viewOnlyMode || !rolePermissions.canEditPricing}
                                                   options={BANKNOTE_DENOMINATION_OPTIONS}
                                                   showDot={true}
                                                   placeholder="เลือกแบงค์..."
@@ -8111,9 +8169,9 @@ const App = () => {
                                                   type="number"
                                                   placeholder="จำนวน"
                                                   value={item.quantity === 0 ? '' : item.quantity} 
-                                                  disabled={viewOnlyMode}
+                                                  disabled={viewOnlyMode || !rolePermissions.canEditPricing}
                                                   onChange={(e) => handleSupportItemChange(idx, 'quantity', e.target.value)}
-                                                  className={`w-full h-[46px] px-2 py-3 bg-white border border-indigo-200 rounded-xl text-base text-center font-bold text-slate-800 placeholder:text-slate-400 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 ${viewOnlyMode ? 'bg-slate-50 opacity-80 cursor-not-allowed' : ''}`}
+                                                  className={`w-full h-[46px] px-2 py-3 bg-white border border-indigo-200 rounded-xl text-base text-center font-bold text-slate-800 placeholder:text-slate-400 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 ${(viewOnlyMode || !rolePermissions.canEditPricing) ? 'bg-slate-50 opacity-80 cursor-not-allowed' : ''}`}
                                               />
                                           </div>
 
@@ -8124,9 +8182,9 @@ const App = () => {
                                                   type="number"
                                                   placeholder="0.00"
                                                   value={item.price === 0 ? '' : item.price} 
-                                                  disabled={viewOnlyMode}
+                                                  disabled={viewOnlyMode || !rolePermissions.canEditPricing}
                                                   onChange={(e) => handleSupportItemChange(idx, 'price', e.target.value)}
-                                                  className={`w-full h-[46px] px-3 py-3 bg-indigo-50/70 border border-indigo-200 rounded-xl text-base font-black text-indigo-900 text-center sm:text-right focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 ${viewOnlyMode ? 'opacity-80 cursor-not-allowed' : ''}`}
+                                                  className={`w-full h-[46px] px-3 py-3 bg-indigo-50/70 border border-indigo-200 rounded-xl text-base font-black text-indigo-900 text-center sm:text-right focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 ${(viewOnlyMode || !rolePermissions.canEditPricing) ? 'opacity-80 cursor-not-allowed' : ''}`}
                                               />
                                           </div>
 
@@ -8137,15 +8195,15 @@ const App = () => {
                                                   type="text"
                                                   placeholder="รายละเอียด (ถ้ามี)"
                                                   value={item.detail || ''}
-                                                  disabled={viewOnlyMode}
+                                                  disabled={viewOnlyMode || !rolePermissions.canEditPricing}
                                                   onChange={(e) => handleSupportItemChange(idx, 'detail', e.target.value)}
-                                                  className={`w-full h-[46px] px-3 py-3 bg-white border border-indigo-200 rounded-xl text-base text-left text-slate-800 placeholder:text-slate-400 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 ${viewOnlyMode ? 'bg-slate-50 opacity-80 cursor-not-allowed' : ''}`}
+                                                  className={`w-full h-[46px] px-3 py-3 bg-white border border-indigo-200 rounded-xl text-base text-left text-slate-800 placeholder:text-slate-400 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 ${(viewOnlyMode || !rolePermissions.canEditPricing) ? 'bg-slate-50 opacity-80 cursor-not-allowed' : ''}`}
                                               />
                                           </div>
 
                                           {/* 6. ปุ่มลบ (Desktop Only) */}
                                           <div className="hidden sm:flex justify-center">
-                                              {!viewOnlyMode && (
+                                              {!viewOnlyMode && rolePermissions.canEditPricing && (
                                                   <button
                                                       type="button"
                                                       onClick={() => handleRemoveSupportItem(idx)}
@@ -8164,7 +8222,7 @@ const App = () => {
                               {/* Footer Action Bar */}
                               <div className="flex flex-wrap justify-between items-center gap-2 mt-4 pt-3 border-t border-indigo-100/80">
                                   <div className="flex flex-wrap items-center gap-3">
-                                    {!viewOnlyMode && (
+                                    {!viewOnlyMode && rolePermissions.canEditPricing && (
                                       <button
                                           type="button"
                                           onClick={handleAddSupportItem}
@@ -8174,7 +8232,7 @@ const App = () => {
                                           เพิ่มรายการเงิน
                                       </button>
                                     )}
-                                    {!viewOnlyMode && (
+                                    {!viewOnlyMode && rolePermissions.canEditPricing && (
                                       <label className="inline-flex items-center gap-1.5 text-sm font-bold text-indigo-800 bg-white/80 px-3 py-2 rounded-xl border border-indigo-200 cursor-pointer select-none">
                                         <input
                                           type="checkbox"
@@ -8224,7 +8282,7 @@ const App = () => {
                                                <FileText className="w-4 h-4 text-white/90" />
                                                รายการที่ {idx + 1}
                                            </span>
-                                           {!viewOnlyMode && (
+                                           {!viewOnlyMode && rolePermissions.canEditPricing && (
                                                <button
                                                    type="button"
                                                    onClick={() => handleRemoveQuotationItem(idx)}
@@ -8242,21 +8300,23 @@ const App = () => {
                                           <span className="sm:hidden text-sm font-bold text-emerald-600 mb-1.5 block">วันที่ทำบิล/รับเงิน</span>
                                           <ModernDateTimePicker
                                             value={item.date ? item.date.slice(0, 10) : ''}
+                                            disabled={viewOnlyMode || !rolePermissions.canEditPricing}
                                             hasTime={false}
                                             compact={false}
                                             placeholder="เลือกวันที่..."
                                             onChange={(e) => handleQuotationItemChange(idx, 'date', e.target.value)}
-                                            className="!px-3 !py-3 h-[46px] border-emerald-200"
+                                            className={`!px-3 !py-3 h-[46px] border-emerald-200 ${(viewOnlyMode || !rolePermissions.canEditPricing) ? 'opacity-80 cursor-not-allowed' : ''}`}
                                           />
                                        </div>
                                        <div>
                                           <span className="sm:hidden text-sm font-bold text-emerald-600 mb-1.5 block">หมวดหมู่</span>
                                           <DbCombobox
                                             options={projectCategories}
+                                            disabled={viewOnlyMode || !rolePermissions.canEditPricing}
                                             placeholder="ระบุหมวดหมู่..."
                                             value={item.category}
                                             onChange={(val) => handleQuotationItemChange(idx, 'category', val)}
-                                            inputClassName="w-full h-[46px] px-3 py-3 bg-white border border-emerald-200 rounded-xl text-base font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-slate-800"
+                                            inputClassName={`w-full h-[46px] px-3 py-3 bg-white border border-emerald-200 rounded-xl text-base font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-slate-800 ${(viewOnlyMode || !rolePermissions.canEditPricing) ? 'bg-slate-50 opacity-80 cursor-not-allowed' : ''}`}
                                           />
                                        </div>
                                        <div>
@@ -8265,8 +8325,9 @@ const App = () => {
                                             type="text"
                                             placeholder="รายละเอียดเพิ่มเติม..."
                                             value={item.detail}
+                                            disabled={viewOnlyMode || !rolePermissions.canEditPricing}
                                             onChange={(e) => handleQuotationItemChange(idx, 'detail', e.target.value)}
-                                            className="w-full h-[46px] px-3 py-3 bg-white border border-emerald-200 rounded-xl text-base focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-slate-800"
+                                            className={`w-full h-[46px] px-3 py-3 bg-white border border-emerald-200 rounded-xl text-base focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-slate-800 ${(viewOnlyMode || !rolePermissions.canEditPricing) ? 'bg-slate-50 opacity-80 cursor-not-allowed' : ''}`}
                                           />
                                        </div>
                                        <div>
@@ -8275,8 +8336,9 @@ const App = () => {
                                             type="number"
                                             placeholder="1"
                                             value={item.quantity}
+                                            disabled={viewOnlyMode || !rolePermissions.canEditPricing}
                                             onChange={(e) => handleQuotationItemChange(idx, 'quantity', e.target.value)}
-                                            className="w-full h-[46px] px-2 py-3 bg-white border border-emerald-200 rounded-xl text-base font-bold text-center text-slate-700 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                                            className={`w-full h-[46px] px-2 py-3 bg-white border border-emerald-200 rounded-xl text-base font-bold text-center text-slate-700 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 ${(viewOnlyMode || !rolePermissions.canEditPricing) ? 'bg-slate-50 opacity-80 cursor-not-allowed' : ''}`}
                                           />
                                        </div>
                                        <div>
@@ -8285,13 +8347,14 @@ const App = () => {
                                             type="number"
                                             placeholder="0.00"
                                             value={item.unitPrice !== undefined ? item.unitPrice : item.price}
+                                            disabled={viewOnlyMode || !rolePermissions.canEditPricing}
                                             onChange={(e) => handleQuotationItemChange(idx, 'unitPrice', e.target.value)}
-                                            className="w-full h-[46px] px-3 py-3 bg-white border border-emerald-200 rounded-xl text-base font-black text-emerald-700 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-right"
+                                            className={`w-full h-[46px] px-3 py-3 bg-white border border-emerald-200 rounded-xl text-base font-black text-emerald-700 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-right ${(viewOnlyMode || !rolePermissions.canEditPricing) ? 'bg-slate-50 opacity-80 cursor-not-allowed' : ''}`}
                                           />
                                        </div>
                                        {/* 6. ปุ่มลบ (Desktop Only) */}
                                        <div className="hidden sm:flex justify-center">
-                                          {!viewOnlyMode && (
+                                          {!viewOnlyMode && rolePermissions.canEditPricing && (
                                               <button
                                                 type="button"
                                                 onClick={() => handleRemoveQuotationItem(idx)}
@@ -8308,13 +8371,18 @@ const App = () => {
                               </div>
 
                               <div className="flex justify-between items-center mt-4">
-                                  <button
-                                    onClick={handleAddQuotationItem}
-                                    className="flex items-center gap-2 text-sm font-bold text-emerald-600 hover:text-emerald-700 hover:bg-emerald-100 px-3 py-2 rounded-xl transition w-fit cursor-pointer"
-                                  >
-                                    <Plus className="w-4 h-4" />
-                                    เพิ่มรายการเสนอราคา
-                                  </button>
+                                  {!viewOnlyMode && rolePermissions.canEditPricing ? (
+                                    <button
+                                      type="button"
+                                      onClick={handleAddQuotationItem}
+                                      className="flex items-center gap-2 text-sm font-bold text-emerald-600 hover:text-emerald-700 hover:bg-emerald-100 px-3 py-2 rounded-xl transition w-fit cursor-pointer"
+                                    >
+                                      <Plus className="w-4 h-4" />
+                                      เพิ่มรายการเสนอราคา
+                                    </button>
+                                  ) : (
+                                    <div />
+                                  )}
                                   <div className="text-base font-black text-emerald-800 bg-white px-4 py-2 rounded-xl border border-emerald-200 shadow-2xs font-mono">
                                       รวม: ฿{quotationItems.reduce((sum, item) => sum + (parseFloat(item.price) || 0), 0).toLocaleString()}
                                   </div>
@@ -8352,7 +8420,7 @@ const App = () => {
                                                 <TrendingDown className="w-4 h-4 text-white/90" />
                                                 รายการที่ {idx + 1}
                                             </span>
-                                            {!viewOnlyMode && (
+                                            {!viewOnlyMode && rolePermissions.canEditPricing && (
                                                 <button
                                                     type="button"
                                                     onClick={() => handleRemoveExpense(idx)}
@@ -8370,21 +8438,23 @@ const App = () => {
                                                <span className="sm:hidden text-sm font-bold text-rose-500 mb-1.5 block">วันที่จ่ายเงิน</span>
                                                <ModernDateTimePicker
                                                  value={item.date ? item.date.slice(0, 10) : ''}
+                                                 disabled={viewOnlyMode || !rolePermissions.canEditPricing}
                                                  hasTime={false}
                                                  compact={false}
                                                  placeholder="เลือกวันที่..."
                                                  onChange={(e) => handleExpenseChange(idx, 'date', e.target.value)}
-                                                 className="!px-3 !py-3 h-[46px] border-rose-200"
+                                                 className={`!px-3 !py-3 h-[46px] border-rose-200 ${(viewOnlyMode || !rolePermissions.canEditPricing) ? 'opacity-80 cursor-not-allowed' : ''}`}
                                                />
                                             </div>
                                             <div>
                                                <span className="sm:hidden text-sm font-bold text-rose-500 mb-1.5 block">หมวดหมู่</span>
                                                <DbCombobox
                                                  options={expenseCategories}
+                                                 disabled={viewOnlyMode || !rolePermissions.canEditPricing}
                                                  placeholder="หมวดหมู่..."
                                                  value={item.category}
                                                  onChange={(val) => handleExpenseChange(idx, 'category', val)}
-                                                 inputClassName="w-full h-[46px] px-3 py-3 bg-white border border-rose-200 rounded-xl text-base font-medium focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 text-slate-800"
+                                                 inputClassName={`w-full h-[46px] px-3 py-3 bg-white border border-rose-200 rounded-xl text-base font-medium focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 text-slate-800 ${(viewOnlyMode || !rolePermissions.canEditPricing) ? 'bg-slate-50 opacity-80 cursor-not-allowed' : ''}`}
                                                />
                                             </div>
                                             <div>
@@ -8392,10 +8462,11 @@ const App = () => {
                                                <DbCombobox
                                                  options={inventoryItems}
                                                  dbTable="inventory_items"
+                                                 disabled={viewOnlyMode || !rolePermissions.canEditPricing}
                                                  placeholder="รายละเอียด (เช่น โฟม, ดอกไม้)..."
                                                  value={item.detail}
                                                  onChange={(val) => handleExpenseChange(idx, 'detail', val)}
-                                                 inputClassName="w-full h-[46px] px-3 py-3 bg-white border border-rose-200 rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 text-slate-800"
+                                                 inputClassName={`w-full h-[46px] px-3 py-3 bg-white border border-rose-200 rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 text-slate-800 ${(viewOnlyMode || !rolePermissions.canEditPricing) ? 'bg-slate-50 opacity-80 cursor-not-allowed' : ''}`}
                                                />
                                             </div>
                                             <div>
@@ -8404,8 +8475,9 @@ const App = () => {
                                                  type="number"
                                                  placeholder="1"
                                                  value={item.quantity}
+                                                 disabled={viewOnlyMode || !rolePermissions.canEditPricing}
                                                  onChange={(e) => handleExpenseChange(idx, 'quantity', e.target.value)}
-                                                 className="w-full h-[46px] px-2 py-3 bg-white border border-rose-200 rounded-xl text-base font-bold text-center text-slate-700 focus:ring-2 focus:ring-rose-500/20"
+                                                 className={`w-full h-[46px] px-2 py-3 bg-white border border-rose-200 rounded-xl text-base font-bold text-center text-slate-700 focus:ring-2 focus:ring-rose-500/20 ${(viewOnlyMode || !rolePermissions.canEditPricing) ? 'bg-slate-50 opacity-80 cursor-not-allowed' : ''}`}
                                                />
                                             </div>
                                             <div>
@@ -8414,12 +8486,13 @@ const App = () => {
                                                  type="number"
                                                  placeholder="0.00"
                                                  value={item.unitPrice !== undefined ? item.unitPrice : item.price}
+                                                 disabled={viewOnlyMode || !rolePermissions.canEditPricing}
                                                  onChange={(e) => handleExpenseChange(idx, 'unitPrice', e.target.value)}
-                                                 className="w-full h-[46px] px-3 py-3 bg-white border border-rose-200 rounded-xl text-base font-semibold text-rose-800 focus:ring-2 focus:ring-rose-500/20 text-right"
+                                                 className={`w-full h-[46px] px-3 py-3 bg-white border border-rose-200 rounded-xl text-base font-semibold text-rose-800 focus:ring-2 focus:ring-rose-500/20 text-right ${(viewOnlyMode || !rolePermissions.canEditPricing) ? 'bg-slate-50 opacity-80 cursor-not-allowed' : ''}`}
                                                />
                                             </div>
                                             <div className="hidden sm:flex justify-center">
-                                               {!viewOnlyMode && (
+                                               {!viewOnlyMode && rolePermissions.canEditPricing && (
                                                    <button
                                                      type="button"
                                                      onClick={() => handleRemoveExpense(idx)}
@@ -8437,6 +8510,7 @@ const App = () => {
 
                               <div className="flex flex-wrap justify-between items-center gap-2 mt-4">
                                   <div className="flex flex-wrap items-center gap-3">
+                                    {!viewOnlyMode && rolePermissions.canEditPricing && (
                                       <button
                                         type="button"
                                         onClick={handleAddExpense}
@@ -8445,7 +8519,8 @@ const App = () => {
                                         <Plus className="w-4 h-4" />
                                         เพิ่มรายการจ่าย
                                       </button>
-                                    {!viewOnlyMode && (
+                                    )}
+                                    {!viewOnlyMode && rolePermissions.canEditPricing && (
                                       <label className="inline-flex items-center gap-1.5 text-sm font-bold text-rose-800 bg-white px-3 py-2 rounded-xl border border-rose-200 cursor-pointer select-none">
                                         <input
                                           type="checkbox"
@@ -8521,7 +8596,7 @@ const App = () => {
                      </div>
 
                      {/* Quick Save Button for Finance Section (View Only Mode) */}
-                     {viewOnlyMode && (
+                     {viewOnlyMode && rolePermissions.canEditPricing && (
                         <div className="mt-4 flex justify-end animate-in fade-in slide-in-from-top-2 duration-300">
                             <div className="flex items-center gap-3 bg-amber-50 border border-amber-100 p-2 pl-4 rounded-2xl">
                                 <span className="text-xs font-bold text-amber-700">
@@ -8560,13 +8635,13 @@ const App = () => {
                  </div>
              </div>
 
-             {/* Footer Actions - Responsive: Mobile (35/65) | PC (Split Left/Right) */}
+                     {/* Footer Actions - Responsive: Mobile (35/65) | PC (Split Left/Right) */}
              <div className="px-4 pt-4 sm:px-8 sm:py-6 border-t border-slate-100 bg-white/90 backdrop-blur-xl sticky bottom-0 z-30 safe-area-bottom-modal">
                  <div className="flex items-center justify-center sm:justify-between gap-3 w-full">
                      
                      {/* Left Side: Delete Button (35% on Mobile, Auto on PC) */}
                      {/* Using a conditional rendering for the wrapper to maintain layout */}
-                     {editingId ? (
+                     {editingId && rolePermissions.canDeleteProject ? (
                         <button
                              onClick={handleDeleteProject}
                              className="w-[35%] sm:w-auto group flex items-center justify-center gap-2 py-3.5 sm:px-6 rounded-2xl text-rose-500 bg-rose-50 hover:bg-rose-100 transition-all duration-300 border border-transparent hover:border-rose-100 active:scale-95 shadow-sm shrink-0"
@@ -8581,7 +8656,7 @@ const App = () => {
                      )}
 
                      {/* Right Side: Main Actions (Remaining width on Mobile, Auto/Right on PC) */}
-                     <div className={`${editingId ? 'flex-1' : 'w-full'} sm:flex-none sm:w-auto sm:ml-auto`}>
+                     <div className={`${editingId && rolePermissions.canDeleteProject ? 'flex-1' : 'w-full'} sm:flex-none sm:w-auto sm:ml-auto`}>
                          {viewOnlyMode ? (
                             <button
                                 onClick={() => setViewOnlyMode(false)}

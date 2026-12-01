@@ -97,6 +97,7 @@ export default function Inventory({
   isActive = true,
   userProfile = null,
   permissionMatrix = null,
+  canBorrowTools = true,
   inventoryImageFolderId = '',
   driveUploadUrl = ''
 }) {
@@ -277,6 +278,10 @@ export default function Inventory({
     if (!isActive || typeof window === 'undefined') return undefined;
 
     const handleTriggerScan = () => {
+      if (!canBorrowTools) {
+        showToast('คุณไม่มีสิทธิ์เบิก-ยืมอุปกรณ์และพัสดุ', 'error');
+        return;
+      }
       setScannerIntent('borrow');
       setIsScannerOpen(true);
     };
@@ -304,7 +309,7 @@ export default function Inventory({
       window.removeEventListener('trigger-inventory-history', handleTriggerHistory);
       window.removeEventListener('trigger-inventory-refresh', handleTriggerRefresh);
     };
-  }, [isActive, openPrint, refreshSummary, refreshOperations, isPrivilegedCashUser, refreshCash, onRefresh]);
+  }, [isActive, canBorrowTools, showToast, openPrint, refreshSummary, refreshOperations, isPrivilegedCashUser, refreshCash, onRefresh]);
 
   const loadUnitCatalog = async (search = '') => {
     const request = ++unitCatalogRequestRef.current;
@@ -341,6 +346,10 @@ export default function Inventory({
   }, [cartItems]);
 
   const handleToggleSelectItem = useCallback((item) => {
+    if (!canBorrowTools) {
+      showToast('คุณไม่มีสิทธิ์เบิก-ยืมอุปกรณ์และพัสดุ', 'error');
+      return;
+    }
     const itemId = String(item.id);
     const isAsset = String(item.item_type || '').toLowerCase() === 'asset' || String(item.item_type || '').toLowerCase() === 'tool';
 
@@ -367,7 +376,7 @@ export default function Inventory({
       }
     });
     if (isAsset) loadItemUnits(itemId);
-  }, [assetUnits, loadItemUnits]);
+  }, [canBorrowTools, showToast, assetUnits, loadItemUnits]);
 
   const handleUpdateCartItemQty = useCallback((itemId, qty) => {
     setCartItems(prev => prev.map(it => String(it.id) === String(itemId) ? { ...it, quantity: qty } : it));
@@ -442,6 +451,11 @@ export default function Inventory({
         }
 
         // Available unit -> Add straight into Game Bag!
+        if (!canBorrowTools) {
+          setIsScannerOpen(false);
+          showToast('คุณไม่มีสิทธิ์เบิก-ยืมอุปกรณ์และพัสดุ', 'error');
+          return;
+        }
         setGameBagItems((prev) => {
           const exists = prev.find((it) => String(it.id) === String(itemMatch.id));
           if (exists) {
@@ -470,6 +484,11 @@ export default function Inventory({
         } catch {}
       }
       if (catalogMatch) {
+        if (!canBorrowTools) {
+          setIsScannerOpen(false);
+          showToast('คุณไม่มีสิทธิ์เบิก-ยืมอุปกรณ์และพัสดุ', 'error');
+          return;
+        }
         setGameBagItems((prev) => {
           const exists = prev.find((it) => String(it.id) === String(catalogMatch.id));
           if (exists) {
@@ -525,6 +544,12 @@ export default function Inventory({
       return;
     }
 
+    if (!canBorrowTools) {
+      setIsScannerOpen(false);
+      showToast('คุณไม่มีสิทธิ์เบิก-ยืมอุปกรณ์และพัสดุ', 'error');
+      return;
+    }
+
     const isUnitAvailable = String(unitMatch.status || '').toUpperCase() === 'AVAILABLE' && !unitMatch.borrowed_by;
     if (!isUnitAvailable) {
       showToast(`เครื่องมือรหัส "${unitMatch.unit_code}" ไม่พร้อมให้เบิกใช้งานในขณะนี้ (สถานะ: ${unitMatch.status || 'ไม่ระบุ'})`, 'error');
@@ -564,10 +589,14 @@ export default function Inventory({
     });
 
     showToast(`เพิ่ม "${itemMatch.name} (${unitMatch.unit_code})" ลงในตะกร้าแล้ว`);
-  }, [assetUnits, items, setAssetUnits, viewExperience, scannerIntent, cartItems, showToast, refreshSummary, refreshOperations, emitChecklistToolReturned]);
+  }, [canBorrowTools, assetUnits, items, setAssetUnits, viewExperience, scannerIntent, cartItems, showToast, refreshSummary, refreshOperations, emitChecklistToolReturned]);
 
   // Submit Issue Cart transaction (Atomic mixed cart via createIssue with stable idempotency key)
   const handleSubmitIssueCart = async (payload, onSuccess) => {
+    if (!canBorrowTools) {
+      showToast('คุณไม่มีสิทธิ์เบิก-ยืมอุปกรณ์และพัสดุ', 'error');
+      return;
+    }
     if (isPendingSubmitRef.current) return;
     isPendingSubmitRef.current = true;
     setIsSubmittingCart(true);
@@ -965,18 +994,26 @@ export default function Inventory({
   useEffect(() => {
     if (externalGameActionRequest && externalGameActionRequest.projectId) {
       setViewExperience('game');
-      setGameInitialProjectIds([String(externalGameActionRequest.projectId)]);
-      setIsGameBagExpanded(true);
+      if (canBorrowTools) {
+        setGameInitialProjectIds([String(externalGameActionRequest.projectId)]);
+        setIsGameBagExpanded(true);
+      } else {
+        showToast('คุณไม่มีสิทธิ์เบิก-ยืมอุปกรณ์และพัสดุ', 'error');
+      }
       if (typeof onClearExternalGameAction === 'function') {
         onClearExternalGameAction();
       }
     }
-  }, [externalGameActionRequest, onClearExternalGameAction]);
+  }, [externalGameActionRequest, onClearExternalGameAction, canBorrowTools, showToast]);
 
   // =========================================================================
   // 1-TAP GAME BAG DOCK HANDLERS
   // =========================================================================
   const handleTapPickGameItem = useCallback((item) => {
+    if (!canBorrowTools) {
+      showToast('คุณไม่มีสิทธิ์เบิก-ยืมอุปกรณ์และพัสดุ', 'error');
+      return;
+    }
     if (!item?.id) return;
     const itemId = String(item.id);
     const cls = String(item.item_type || '').trim().toLowerCase();
@@ -1012,7 +1049,7 @@ export default function Inventory({
       if (maxStock <= 0) return prev;
       return [...prev, { ...item, quantity: 1, unitCodes: [] }];
     });
-  }, [assetUnits, loadItemUnits]);
+  }, [canBorrowTools, showToast, assetUnits, loadItemUnits]);
 
   const handleUpdateGameBagItemQty = useCallback((itemId, nextQty) => {
     const num = Math.floor(Number(nextQty) || 0);
@@ -1045,6 +1082,10 @@ export default function Inventory({
   }, []);
 
   const handleAddComboToGameBag = useCallback((companionItem, suggestQty = 1) => {
+    if (!canBorrowTools) {
+      showToast('คุณไม่มีสิทธิ์เบิก-ยืมอุปกรณ์และพัสดุ', 'error');
+      return;
+    }
     if (!companionItem?.id) return;
     const compId = String(companionItem.id);
     const maxStock = Math.max(1, Number(companionItem.current_stock) || 1);
@@ -1060,7 +1101,7 @@ export default function Inventory({
       }
       return [...prev, { ...companionItem, quantity: addQty, unitCodes: [] }];
     });
-  }, []);
+  }, [canBorrowTools, showToast]);
 
   const handleRemoveGameBagItem = useCallback((itemId) => {
     setGameBagItems((prev) => prev.filter((it) => String(it.id) !== String(itemId)));
@@ -1110,6 +1151,10 @@ export default function Inventory({
   }, []);
 
   const handleLoadStagedBagToDock = useCallback((bag) => {
+    if (!canBorrowTools) {
+      showToast('คุณไม่มีสิทธิ์เบิก-ยืมอุปกรณ์และพัสดุ', 'error');
+      return;
+    }
     if (!bag) return;
     const hydrated = (bag.items || []).map((line) => {
       const catalogItem = items.find((i) => String(i.id) === String(line.item_id)) || {};
@@ -1137,7 +1182,7 @@ export default function Inventory({
         : [];
     setGameInitialProjectIds(projIds);
     setIsGameBagExpanded(true);
-  }, [items, loadItemUnits]);
+  }, [canBorrowTools, showToast, items, loadItemUnits]);
 
   const handleQuickReturnToolFromGrid = useCallback(async (unitCode) => {
     await handleReturnTools({
@@ -1345,12 +1390,18 @@ export default function Inventory({
             operations={operations}
             cashSummary={cashSummary}
             isPrivilegedCashUser={isPrivilegedCashUser}
+            canBorrowTools={canBorrowTools}
+            onNotify={showToast}
             activities={activities}
             stagedBags={stagedBags}
             bagItems={gameBagItems}
             bagCashLines={gameBagCashLines}
             isRefreshing={isLoading || isCashLoading}
             onSmartScanClick={() => {
+              if (!canBorrowTools) {
+                showToast('คุณไม่มีสิทธิ์เบิก-ยืมอุปกรณ์และพัสดุ', 'error');
+                return;
+              }
               setScannerIntent('borrow');
               setIsScannerOpen(true);
             }}
@@ -1420,6 +1471,10 @@ export default function Inventory({
             onOpenCategories={() => setIsCategoriesOpen(true)}
             onOpenBatchPrint={() => openPrint()}
             onOpenScanner={() => {
+              if (!canBorrowTools) {
+                showToast('คุณไม่มีสิทธิ์เบิก-ยืมอุปกรณ์และพัสดุ', 'error');
+                return;
+              }
               setScannerIntent('borrow');
               setIsScannerOpen(true);
             }}
@@ -1482,8 +1537,9 @@ export default function Inventory({
                 />
               </div>
 
-              {cartItems.length > 0 && <button type="button" onClick={() => setIsMobileCartOpen(true)} className="lg:hidden fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] md:bottom-4 left-4 right-4 z-40 min-h-12 rounded-2xl bg-[var(--theme-main)] text-[var(--theme-on-main)] font-bold shadow-lg">เปิดรายการเบิก ({cartItems.length})</button>}
+              {canBorrowTools && cartItems.length > 0 && <button type="button" onClick={() => setIsMobileCartOpen(true)} className="lg:hidden fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] md:bottom-4 left-4 right-4 z-40 min-h-12 rounded-2xl bg-[var(--theme-main)] text-[var(--theme-on-main)] font-bold shadow-lg">เปิดรายการเบิก ({cartItems.length})</button>}
               {/* Contextual Issue Cart Drawer (4 cols on desktop) */}
+              {canBorrowTools && (
               <div className={cartItems.length ? 'lg:col-span-4 lg:sticky lg:top-4 space-y-3' : 'hidden'}>
                 <IssueCartDrawer
                   isOpen={isActive && activeMainTab === 'stock' && isMobileCartOpen && cartItems.length > 0}
@@ -1502,6 +1558,7 @@ export default function Inventory({
                   isSubmitting={isSubmittingCart}
                 />
               </div>
+              )}
             </PersistentPage>
 
           {/* ========================================================================= */}
@@ -1533,6 +1590,10 @@ export default function Inventory({
             isActive={isActive}
             userProfile={userProfile}
             onOpenIssueCartWithProject={projectId => {
+              if (!canBorrowTools) {
+                showToast('คุณไม่มีสิทธิ์เบิก-ยืมอุปกรณ์และพัสดุ', 'error');
+                return;
+              }
               setIssueProjectId(projectId || ''); setIsMobileCartOpen(true); setActiveMainTab('stock');
             }}
           />}
@@ -1587,7 +1648,7 @@ export default function Inventory({
       {/* ========================================================================= */}
 
       {/* Floating + Slide-Up Game Bag Dock (Appears automatically when items/cash are picked!) */}
-      {isActive && viewExperience === 'game' && (
+      {isActive && viewExperience === 'game' && (canBorrowTools || isPrivilegedCashUser) && (
         <GameActionModal
           bagItems={gameBagItems}
           bagCashLines={gameBagCashLines}

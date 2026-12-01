@@ -32,7 +32,8 @@ import {
   RotateCcw,
   Link as LinkIcon,
   HelpCircle,
-  ChevronDown
+  ChevronDown,
+  Lock
 } from 'lucide-react';
 import { CustomerQuotationView } from './components/customer/CustomerQuotationView';
 import { db } from './services/db';
@@ -62,7 +63,8 @@ function Quotations({
   isCreateOpen = false,
   onCloseCreate,
   onOpenProjectModal,
-  onRefresh
+  onRefresh,
+  canEditPricing = true
 }) {
   // Navigation & Filter States
   const { isFilterStuck, filterSentinelRef } = useStickyFilter();
@@ -113,6 +115,20 @@ function Quotations({
   const showToast = (message, type = 'success') => {
     setToast({ show: true, message, type });
   };
+
+  const canEditPricingRef = useRef(canEditPricing);
+  canEditPricingRef.current = canEditPricing;
+
+  const guardPricingEdit = () => {
+    if (!canEditPricingRef.current) {
+      showToast('คุณไม่มีสิทธิ์แก้ไขราคาและใบเสนอราคา', 'error');
+      return false;
+    }
+    return true;
+  };
+
+  const effectiveIsViewOnly = isViewOnly || !canEditPricing;
+  const effectiveIsRatesViewOnly = isRatesViewOnly || !canEditPricing;
 
   // Project Combobox Search State
   const [projectSearchQuery, setProjectSearchQuery] = useState('');
@@ -235,7 +251,7 @@ function Quotations({
   } = useModalCloseGuard({
     isOpen: isModalOpen,
     onClose: () => setIsModalOpen(false),
-    shouldConfirm: !isViewOnly,
+    shouldConfirm: !effectiveIsViewOnly,
     watch: isModalOpen ? [
       title,
       clientName,
@@ -256,7 +272,7 @@ function Quotations({
   } = useModalCloseGuard({
     isOpen: isRatesModalOpen,
     onClose: () => setIsRatesModalOpen(false),
-    shouldConfirm: !isRatesViewOnly,
+    shouldConfirm: !effectiveIsRatesViewOnly,
     watch: isRatesModalOpen ? [editingRates, newRateName, newRatePrice] : null,
     listenEscape: false,
   });
@@ -541,6 +557,7 @@ function Quotations({
 
   // Open Create Modal with fresh form
   const handleOpenCreateModal = () => {
+    if (!guardPricingEdit()) return;
     const newNo = generateNextQuoteNo();
 
     setIsViewOnly(false);
@@ -626,6 +643,7 @@ function Quotations({
 
   // Clone Flow (Core Feature 6.2 in หน้าเสนอราคา.md)
   const handleCloneQuotation = (doc) => {
+    if (!guardPricingEdit()) return;
     const newNo = generateNextQuoteNo();
 
     setIsViewOnly(false);
@@ -657,6 +675,7 @@ function Quotations({
 
   // Add Item Handlers
   const handleAddBackdropRow = () => {
+    if (!guardPricingEdit()) return;
     setBackdropItems(prev => [
       ...prev,
       {
@@ -675,6 +694,7 @@ function Quotations({
 
   // Row Handlers for Section 3.3 (Floral & Inventory Items)
   const handleAddFloralRow = () => {
+    if (!guardPricingEdit()) return;
     setFloralItems(prev => [
       ...prev,
       {
@@ -690,6 +710,7 @@ function Quotations({
   };
 
   const handleSelectInventoryItem = (index, invItem) => {
+    if (!guardPricingEdit()) return;
     const cost = Number(invItem.average_cost) || 0;
     const updated = [...floralItems];
     updated[index] = {
@@ -709,6 +730,7 @@ function Quotations({
   };
 
   const handleSelectCustomItem = (index, customName) => {
+    if (!guardPricingEdit()) return;
     const updated = [...floralItems];
     updated[index] = {
       ...updated[index],
@@ -721,6 +743,7 @@ function Quotations({
   };
 
   const handleSetCostPrice = (index, cost) => {
+    if (!guardPricingEdit()) return;
     const updated = [...floralItems];
     updated[index] = {
       ...updated[index],
@@ -732,6 +755,7 @@ function Quotations({
 
   // Handle Material Selection Change
   const handleMaterialChange = (index, selectedRateName) => {
+    if (!guardPricingEdit()) return;
     const matchedRate = materialRates.find(r => r.name === selectedRateName);
     const updated = [...backdropItems];
     if (matchedRate) {
@@ -750,6 +774,7 @@ function Quotations({
 
   // Revert price back to standard price (ปุ่มกด คืนค่า ใน Price Override Logic)
   const handleRevertBasePrice = (index) => {
+    if (!guardPricingEdit()) return;
     const updated = [...backdropItems];
     updated[index].unitPriceSqm = updated[index].basePriceSqm;
     setBackdropItems(updated);
@@ -758,7 +783,8 @@ function Quotations({
   // Save Quotation
   const handleSaveQuotation = async (e) => {
     if (e) e.preventDefault();
-    if (isViewOnly) return;
+    if (!guardPricingEdit()) return;
+    if (effectiveIsViewOnly) return;
     if (!title.trim()) {
       showToast('กรุณาระบุชื่องาน / ศิลปิน', 'error');
       return;
@@ -837,6 +863,7 @@ function Quotations({
 
   // Trigger Delete Confirmation Modal
   const promptDeleteQuotation = (id, quoteNumber) => {
+    if (!guardPricingEdit()) return;
     setDeleteConfirm({
       isOpen: true,
       id,
@@ -846,6 +873,7 @@ function Quotations({
 
   // Confirmed Delete Quotation
   const handleConfirmDeleteQuotation = async () => {
+    if (!guardPricingEdit()) return;
     if (!deleteConfirm.id) return;
     try {
       await deleteQuotationSync(deleteConfirm.id);
@@ -869,7 +897,8 @@ function Quotations({
   // Save Master Rates
   const handleSaveMasterRates = async (e) => {
     e.preventDefault();
-    if (isRatesViewOnly) return;
+    if (!guardPricingEdit()) return;
+    if (effectiveIsRatesViewOnly) return;
     try {
       for (const rate of editingRates) {
         await saveMaterialRateSync(rate);
@@ -884,6 +913,7 @@ function Quotations({
 
   // Add New Master Rate
   const handleAddNewRate = () => {
+    if (!guardPricingEdit()) return;
     if (!newRateName.trim() || !newRatePrice) return;
     const newRate = {
       id: generateUuid(),
@@ -906,6 +936,13 @@ function Quotations({
 
   return (
     <div className="flex flex-col gap-6 min-h-full pb-24 md:pb-6 px-4 sm:px-8 lg:px-10 pt-4">
+      {!canEditPricing && (
+        <div className="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-slate-100/90 border border-slate-200/80 text-slate-600 text-xs sm:text-sm font-semibold w-fit">
+          <Lock className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+          <span>โหมดอ่านอย่างเดียว · ไม่มีสิทธิ์แก้ไขราคา</span>
+        </div>
+      )}
+
       {/* 4 Summary Metric Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="bg-white p-4 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-100 shadow-sm flex flex-col justify-between">
@@ -1000,7 +1037,9 @@ function Quotations({
               {filteredQuotations.length === 0 ? (
                 <tr>
                   <td colSpan="7" className="py-12 text-center text-slate-500 font-medium text-sm">
-                    ไม่พบรายการคำนวณราคา กดปุ่ม "+ คำนวณราคา" เพื่อเริ่มต้นประเมินต้นทุน
+                    {canEditPricing
+                      ? 'ไม่พบรายการคำนวณราคา กดปุ่ม "+ คำนวณราคา" เพื่อเริ่มต้นประเมินต้นทุน'
+                      : 'ไม่พบรายการคำนวณราคา'}
                   </td>
                 </tr>
               ) : (
@@ -1085,17 +1124,19 @@ function Quotations({
                           <button
                             onClick={() => handleOpenEditModal(doc)}
                             className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors cursor-pointer"
-                            title="ดู/แก้ไขข้อมูล"
+                            title={canEditPricing ? 'ดู/แก้ไขข้อมูล' : 'ดูรายละเอียด'}
                           >
                             <Eye className="w-4 h-4" />
                           </button>
-                          <button
-                            onClick={() => handleCloneQuotation(doc)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 transition-colors cursor-pointer"
-                            title="ใช้เป็นต้นแบบ (Clone)"
-                          >
-                            <Copy className="w-4 h-4" />
-                          </button>
+                          {canEditPricing && (
+                            <button
+                              onClick={() => handleCloneQuotation(doc)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 transition-colors cursor-pointer"
+                              title="ใช้เป็นต้นแบบ (Clone)"
+                            >
+                              <Copy className="w-4 h-4" />
+                            </button>
+                          )}
                           <button
                             onClick={() => handleCopyLink(doc.quote_no)}
                             className="p-1.5 rounded-lg text-slate-400 hover:text-purple-600 hover:bg-purple-50 transition-colors cursor-pointer"
@@ -1103,13 +1144,15 @@ function Quotations({
                           >
                             {copiedId === doc.quote_no ? <Check className="w-4 h-4 text-emerald-600" /> : <Share2 className="w-4 h-4" />}
                           </button>
-                          <button
-                            onClick={() => promptDeleteQuotation(doc.id, doc.quote_no)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                            title="ลบรายการคำนวณราคา"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          {canEditPricing && (
+                            <button
+                              onClick={() => promptDeleteQuotation(doc.id, doc.quote_no)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                              title="ลบรายการคำนวณราคา"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -1159,15 +1202,17 @@ function Quotations({
                   )}
                 </div>
 
-                <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                  <button
-                    onClick={() => handleCloneQuotation(doc)}
-                    className="p-1.5 text-slate-400 hover:text-emerald-600"
-                    title="โคลนงาน"
-                  >
-                    <Copy className="w-4 h-4" />
-                  </button>
-                </div>
+                {canEditPricing && (
+                  <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      onClick={() => handleCloneQuotation(doc)}
+                      className="p-1.5 text-slate-400 hover:text-emerald-600"
+                      title="โคลนงาน"
+                    >
+                      <Copy className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Price Breakdown */}
@@ -1208,16 +1253,18 @@ function Quotations({
                 <div>
                   <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
                     <h3 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
-                      {editingDocId ? (isViewOnly ? 'รายละเอียดการคำนวณราคา' : 'แก้ไขการคำนวณราคา') : 'คำนวณราคาใหม่'}
+                      {editingDocId ? (effectiveIsViewOnly ? 'รายละเอียดการคำนวณราคา' : 'แก้ไขการคำนวณราคา') : 'คำนวณราคาใหม่'}
                     </h3>
                     <span className="bg-indigo-50 text-indigo-700 text-xs sm:text-sm px-2.5 py-0.5 sm:py-1 rounded-lg font-bold border border-indigo-200 font-mono w-fit">
                       {quoteNo}
                     </span>
                   </div>
                   <p className="text-xs sm:text-sm text-slate-500 font-medium">
-                    {isViewOnly
-                      ? 'ล็อกป้องกันการแก้ไขโดยไม่ตั้งใจ กดปุ่ม "แก้ไข" ด้านล่างเพื่อปรับข้อมูล'
-                      : 'คำนวณพื้นที่ ตร.ม. อัตโนมัติ ปรับราคาหน้างาน และผูกเลขโปรเจกต์ย้อนหลัง'}
+                    {!canEditPricing
+                      ? 'โหมดอ่านอย่างเดียว · ไม่มีสิทธิ์แก้ไขราคาและใบเสนอราคา'
+                      : effectiveIsViewOnly
+                        ? 'ล็อกป้องกันการแก้ไขโดยไม่ตั้งใจ กดปุ่ม "แก้ไข" ด้านล่างเพื่อปรับข้อมูล'
+                        : 'คำนวณพื้นที่ ตร.ม. อัตโนมัติ ปรับราคาหน้างาน และผูกเลขโปรเจกต์ย้อนหลัง'}
                   </p>
                 </div>
               </div>
@@ -1235,7 +1282,7 @@ function Quotations({
               {/* Scrollable Form Body */}
               <div className="flex-1 overflow-y-auto p-5 sm:p-8 custom-scrollbar overscroll-contain">
                 <fieldset
-                  disabled={isViewOnly}
+                  disabled={effectiveIsViewOnly}
                   className="block min-w-0 border-0 p-0 m-0 space-y-6 [&_input:disabled]:bg-slate-100 [&_input:disabled]:text-slate-500 [&_input:disabled]:cursor-not-allowed [&_select:disabled]:bg-slate-100 [&_select:disabled]:text-slate-500 [&_select:disabled]:cursor-not-allowed [&_textarea:disabled]:bg-slate-100 [&_textarea:disabled]:text-slate-500 [&_textarea:disabled]:cursor-not-allowed [&_button:disabled]:opacity-50 [&_button:disabled]:pointer-events-none"
                 >
                 {/* ส่วนที่ 3.1: ข้อมูลงาน & Searchable Project Combobox */}
@@ -1303,7 +1350,7 @@ function Quotations({
                           placeholder="เช่น คุณแพรว, DMD FC, Butterbear..."
                           value={clientName}
                           onFocus={() => {
-                            if (!isViewOnly) setIsCustomerDropdownOpen(true);
+                            if (!effectiveIsViewOnly) setIsCustomerDropdownOpen(true);
                           }}
                           onChange={(e) => {
                             setClientName(e.target.value);
@@ -1311,7 +1358,7 @@ function Quotations({
                           }}
                           className="w-full pl-3.5 pr-9 py-2.5 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors placeholder:text-slate-400 shadow-2xs"
                         />
-                        {!isViewOnly && clientName && (
+                        {!effectiveIsViewOnly && clientName && (
                           <button
                             type="button"
                             onClick={() => {
@@ -1328,7 +1375,7 @@ function Quotations({
                       </div>
 
                       {/* Dropdown Customer Candidates */}
-                      {!isViewOnly && isCustomerDropdownOpen && filteredCustomerCandidates.length > 0 && (
+                      {!effectiveIsViewOnly && isCustomerDropdownOpen && filteredCustomerCandidates.length > 0 && (
                         <div className="absolute left-0 right-0 top-full mt-1.5 bg-white rounded-2xl shadow-2xl border border-slate-200 z-50 max-h-56 overflow-y-auto divide-y divide-slate-100">
                           <div className="px-3 py-1.5 bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider flex items-center justify-between sticky top-0 backdrop-blur-sm z-10">
                             <span>รายชื่อลูกค้าในฐานข้อมูล</span>
@@ -1386,7 +1433,7 @@ function Quotations({
                           placeholder="พิมพ์รหัสโปรเจกต์ เช่น P-0001 หรือชื่อศิลปิน เพื่อค้นหา..."
                           value={projectCode ? `${projectCode} - ${projectSearchQuery}` : projectSearchQuery}
                           onFocus={() => {
-                            if (!isViewOnly) setIsProjectDropdownOpen(true);
+                            if (!effectiveIsViewOnly) setIsProjectDropdownOpen(true);
                           }}
                           onChange={(e) => {
                             setProjectCode('');
@@ -1399,7 +1446,7 @@ function Quotations({
                               : 'border-slate-200 text-slate-800 focus:ring-indigo-500'
                           }`}
                         />
-                        {!isViewOnly && (projectCode || projectSearchQuery) && (
+                        {!effectiveIsViewOnly && (projectCode || projectSearchQuery) && (
                           <button
                             type="button"
                             onClick={() => {
@@ -1418,7 +1465,7 @@ function Quotations({
                       </div>
 
                       {/* Dropdown Options */}
-                      {!isViewOnly && isProjectDropdownOpen && (
+                      {!effectiveIsViewOnly && isProjectDropdownOpen && (
                         <div className="absolute left-0 right-0 top-full mt-1.5 bg-white rounded-2xl shadow-2xl border border-slate-200 z-50 max-h-60 overflow-y-auto divide-y divide-slate-100">
                           <div
                             onClick={() => {
@@ -1500,7 +1547,7 @@ function Quotations({
                             <Layers className="w-3.5 h-3.5 text-white/90" />
                             รายการที่ {index + 1}
                           </span>
-                          {backdropItems.length > 1 && (
+                          {canEditPricing && backdropItems.length > 1 && (
                             <button
                               type="button"
                               onClick={() => setBackdropItems(backdropItems.filter((_, i) => i !== index))}
@@ -1530,7 +1577,7 @@ function Quotations({
                                   label: `${r.name} — ฿${Number(r.default_price_sqm).toLocaleString()} / ตร.ม.`
                                 }))
                               ]}
-                              disabled={isViewOnly}
+                              disabled={effectiveIsViewOnly}
                               size="sm"
                               showDot={false}
                               placeholder="-- เลือกชนิดวัสดุโครงสร้าง --"
@@ -1660,7 +1707,7 @@ function Quotations({
                                 ฿{item.lineTotal.toLocaleString()}
                               </span>
                             </div>
-                            {backdropItems.length > 1 && (
+                            {canEditPricing && backdropItems.length > 1 && (
                               <button
                                 type="button"
                                 onClick={() => setBackdropItems(backdropItems.filter((_, i) => i !== index))}
@@ -1679,14 +1726,16 @@ function Quotations({
 
                   {/* แถบเพิ่มรายการ & สรุปยอดรวม Backdrop ด้านล่าง */}
                   <div className="flex justify-between items-center mt-3 pt-1">
-                    <button
-                      type="button"
-                      onClick={handleAddBackdropRow}
-                      className="flex items-center gap-2 text-xs font-bold text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 px-3 py-2 rounded-xl transition-all active:scale-95 cursor-pointer w-fit"
-                    >
-                      <Plus className="w-4 h-4" />
-                      <span>เพิ่มรายการป้าย/ฉาก</span>
-                    </button>
+                    {canEditPricing ? (
+                      <button
+                        type="button"
+                        onClick={handleAddBackdropRow}
+                        className="flex items-center gap-2 text-xs font-bold text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 px-3 py-2 rounded-xl transition-all active:scale-95 cursor-pointer w-fit"
+                      >
+                        <Plus className="w-4 h-4" />
+                        <span>เพิ่มรายการป้าย/ฉาก</span>
+                      </button>
+                    ) : <div />}
                     <div className="text-xs sm:text-sm font-bold text-indigo-800 bg-indigo-50 px-3.5 py-1.5 rounded-xl border border-indigo-100">
                       รวม: ฿{totalBackdropCost.toLocaleString()}
                     </div>
@@ -1753,14 +1802,16 @@ function Quotations({
                                 <Palette className="w-3.5 h-3.5 text-white/90" />
                                 รายการที่ {index + 1}
                               </span>
-                              <button
-                                type="button"
-                                onClick={() => setFloralItems(floralItems.filter((_, i) => i !== index))}
-                                className="w-7 h-7 rounded-lg bg-white/20 hover:bg-white/30 text-white flex items-center justify-center transition active:scale-90"
-                                title={`ลบรายการที่ ${index + 1}`}
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+                              {canEditPricing && (
+                                <button
+                                  type="button"
+                                  onClick={() => setFloralItems(floralItems.filter((_, i) => i !== index))}
+                                  className="w-7 h-7 rounded-lg bg-white/20 hover:bg-white/30 text-white flex items-center justify-center transition active:scale-90"
+                                  title={`ลบรายการที่ ${index + 1}`}
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
                             </div>
 
                             <div className="p-3 sm:px-4 sm:py-3.5 grid grid-cols-1 sm:grid-cols-12 gap-2 sm:gap-3 items-start border-b sm:border-b-0 border-slate-100 last:border-b-0 hover:bg-slate-50/60 transition-colors relative">
@@ -1784,7 +1835,7 @@ function Quotations({
                                   placeholder="ค้นหาพัสดุในคลัง หรือพิมพ์ชื่อรายการเอง..."
                                   value={item.name}
                                   onFocus={() => {
-                                    if (!isViewOnly) setActiveFloralDropdownIndex(index);
+                                    if (!effectiveIsViewOnly) setActiveFloralDropdownIndex(index);
                                   }}
                                   onChange={(e) => {
                                     const val = e.target.value;
@@ -1805,7 +1856,7 @@ function Quotations({
                                 />
 
                                 <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
-                                  {!isViewOnly && item.name && (
+                                  {!effectiveIsViewOnly && item.name && (
                                     <button
                                       type="button"
                                       onClick={() => {
@@ -1833,7 +1884,7 @@ function Quotations({
                               </div>
 
                               {/* Dropdown Menu (Opens upward near bottom to prevent modal clipping) */}
-                              {!isViewOnly && isDropdownOpen && (
+                              {!effectiveIsViewOnly && isDropdownOpen && (
                                 <div className={`absolute left-0 right-0 ${openUpwards ? 'bottom-full mb-1.5' : 'top-full mt-1.5'} bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 p-2 max-h-64 overflow-y-auto divide-y divide-slate-100`}>
                                   <div className="px-3 py-2 text-xs font-bold text-slate-600 flex items-center justify-between">
                                     <span className="flex items-center gap-1.5">
@@ -2068,16 +2119,18 @@ function Quotations({
 
                               {/* Col 6: Delete button (sm:col-span-1) */}
                               <div className="hidden sm:flex sm:col-span-1 items-center justify-end sm:justify-center">
-                                <div className="h-[38px] flex items-center justify-end sm:justify-center">
-                                  <button
-                                    type="button"
-                                    onClick={() => setFloralItems(floralItems.filter((_, i) => i !== index))}
-                                    className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                                    title="ลบรายการนี้"
-                                  >
-                                    <Trash2 className="w-4 h-4" />
-                                  </button>
-                                </div>
+                                {canEditPricing && (
+                                  <div className="h-[38px] flex items-center justify-end sm:justify-center">
+                                    <button
+                                      type="button"
+                                      onClick={() => setFloralItems(floralItems.filter((_, i) => i !== index))}
+                                      className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                                      title="ลบรายการนี้"
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                    </button>
+                                  </div>
+                                )}
                               </div>
                             </div>
                             </div>
@@ -2089,21 +2142,25 @@ function Quotations({
                         <div className="p-8 text-center text-slate-500 space-y-2">
                           <Palette className="w-8 h-8 text-slate-400 mx-auto" />
                           <p className="font-bold text-slate-700 text-sm">ยังไม่มีรายการดอกไม้หรืออุปกรณ์เสริม</p>
-                          <p className="text-xs sm:text-sm text-slate-500 font-medium">กด &ldquo;+ เพิ่มรายการเสริม&rdquo; ด้านล่าง เพื่อเลือกพัสดุจากคลังหรือกรอกรายการเสริม</p>
+                          {canEditPricing && (
+                            <p className="text-xs sm:text-sm text-slate-500 font-medium">กด &ldquo;+ เพิ่มรายการเสริม&rdquo; ด้านล่าง เพื่อเลือกพัสดุจากคลังหรือกรอกรายการเสริม</p>
+                          )}
                         </div>
                       )}
                     </div>
 
                     {/* แถบเพิ่มรายการ & สรุปยอดรวม Floral ด้านล่าง */}
                     <div className="flex justify-between items-center px-4 py-3 bg-slate-50/70 border-t border-slate-200 rounded-b-2xl">
-                      <button
-                        type="button"
-                        onClick={handleAddFloralRow}
-                        className="flex items-center gap-2 text-xs font-semibold text-violet-600 hover:text-violet-700 hover:bg-violet-50 px-3 py-1.5 rounded-xl transition-all active:scale-95 cursor-pointer w-fit"
-                      >
-                        <Plus className="w-4 h-4" />
-                        <span>เพิ่มรายการเสริม</span>
-                      </button>
+                      {canEditPricing ? (
+                        <button
+                          type="button"
+                          onClick={handleAddFloralRow}
+                          className="flex items-center gap-2 text-xs font-semibold text-violet-600 hover:text-violet-700 hover:bg-violet-50 px-3 py-1.5 rounded-xl transition-all active:scale-95 cursor-pointer w-fit"
+                        >
+                          <Plus className="w-4 h-4" />
+                          <span>เพิ่มรายการเสริม</span>
+                        </button>
+                      ) : <div />}
                       <div className="text-xs sm:text-sm font-bold text-violet-700 bg-violet-50 px-3.5 py-1.5 rounded-xl border border-violet-100">
                         รวม: ฿{totalFloralCost.toLocaleString()}
                       </div>
@@ -2295,7 +2352,7 @@ function Quotations({
             {/* Sticky Modal Footer Action Buttons (Core 3.4 in หน้าเสนอราคา.md) */}
             <div className="px-5 py-4 sm:px-8 sm:py-5 border-t border-slate-100 bg-white/95 backdrop-blur-xl sticky bottom-0 z-30 flex flex-wrap items-center justify-between gap-3 shrink-0">
               <div>
-                {editingDocId && (
+                {editingDocId && canEditPricing && (
                   <button
                     type="button"
                     onClick={() => promptDeleteQuotation(editingDocId, quoteNo)}
@@ -2313,10 +2370,10 @@ function Quotations({
                   onClick={requestCloseQuoteModal}
                   className="py-3 px-5 sm:px-6 rounded-2xl text-slate-600 bg-slate-100/80 hover:bg-slate-200 font-bold text-sm transition-colors active:scale-95 cursor-pointer"
                 >
-                  {isViewOnly ? 'ปิด' : 'ยกเลิก'}
+                  {effectiveIsViewOnly ? 'ปิด' : 'ยกเลิก'}
                 </button>
 
-                {editingDocId && (
+                {editingDocId && canEditPricing && (
                   <button
                     type="button"
                     onClick={() => handleCloneQuotation({
@@ -2337,7 +2394,7 @@ function Quotations({
                   </button>
                 )}
 
-                {isViewOnly ? (
+                {canEditPricing && (effectiveIsViewOnly ? (
                   <button
                     key="unlock-edit-btn"
                     type="button"
@@ -2361,7 +2418,7 @@ function Quotations({
                     )}
                     <span>{isSaving ? 'กำลังบันทึก...' : 'บันทึกราคาโปรเจกต์'}</span>
                   </button>
-                )}
+                ))}
               </div>
             </div>
           </form>
@@ -2393,7 +2450,9 @@ function Quotations({
                     ตั้งค่าราคากลางวัสดุต่อ ตร.ม.
                   </h3>
                   <p className="text-xs sm:text-sm text-slate-500 font-medium">
-                    กำหนดราคามาตรฐานต่อ ตร.ม. สำหรับใช้ดึงเป็นค่าเริ่มต้นในการคำนวณราคาใหม่
+                    {!canEditPricing
+                      ? 'โหมดอ่านอย่างเดียว · ไม่มีสิทธิ์แก้ไขราคากลางวัสดุ'
+                      : 'กำหนดราคามาตรฐานต่อ ตร.ม. สำหรับใช้ดึงเป็นค่าเริ่มต้นในการคำนวณราคาใหม่'}
                   </p>
                 </div>
               </div>
@@ -2410,7 +2469,7 @@ function Quotations({
               {/* Scrollable Form Body */}
               <div className="flex-1 overflow-y-auto p-5 sm:p-8 custom-scrollbar overscroll-contain">
                 <fieldset
-                  disabled={isRatesViewOnly}
+                  disabled={effectiveIsRatesViewOnly}
                   className="block min-w-0 border-0 p-0 m-0 space-y-4 [&_input:disabled]:bg-slate-100 [&_input:disabled]:text-slate-500 [&_input:disabled]:cursor-not-allowed [&_button:disabled]:opacity-50 [&_button:disabled]:pointer-events-none"
                 >
                 <div className="text-xs sm:text-sm text-amber-900 bg-amber-50/90 p-4 rounded-2xl border border-amber-200/80 leading-relaxed font-medium">
@@ -2446,29 +2505,31 @@ function Quotations({
                 </div>
 
                 {/* Add New Rate Row */}
-                <div className="pt-3 border-t border-slate-100 flex items-center gap-2">
-                  <input
-                    type="text"
-                    placeholder="ชื่อวัสดุใหม่ เช่น พลาสวูด 10 มม."
-                    value={newRateName}
-                    onChange={(e) => setNewRateName(e.target.value)}
-                    className="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
-                  />
-                  <input
-                    type="number"
-                    placeholder="ราคา/ตร.ม."
-                    value={newRatePrice}
-                    onChange={(e) => setNewRatePrice(e.target.value)}
-                    className="w-28 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-bold font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddNewRate}
-                    className="px-4 py-2.5 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-xl text-xs sm:text-sm font-bold shrink-0 transition active:scale-95 cursor-pointer"
-                  >
-                    + เพิ่ม
-                  </button>
-                </div>
+                {canEditPricing && (
+                  <div className="pt-3 border-t border-slate-100 flex items-center gap-2">
+                    <input
+                      type="text"
+                      placeholder="ชื่อวัสดุใหม่ เช่น พลาสวูด 10 มม."
+                      value={newRateName}
+                      onChange={(e) => setNewRateName(e.target.value)}
+                      className="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
+                    />
+                    <input
+                      type="number"
+                      placeholder="ราคา/ตร.ม."
+                      value={newRatePrice}
+                      onChange={(e) => setNewRatePrice(e.target.value)}
+                      className="w-28 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-bold font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddNewRate}
+                      className="px-4 py-2.5 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-xl text-xs sm:text-sm font-bold shrink-0 transition active:scale-95 cursor-pointer"
+                    >
+                      + เพิ่ม
+                    </button>
+                  </div>
+                )}
                 </fieldset>
               </div>
 
@@ -2479,9 +2540,9 @@ function Quotations({
                   onClick={requestCloseRatesModal}
                   className="py-3 px-5 sm:px-6 rounded-2xl text-slate-600 bg-slate-100/80 hover:bg-slate-200 font-bold text-sm transition-colors active:scale-95 cursor-pointer"
                 >
-                  {isRatesViewOnly ? 'ปิด' : 'ยกเลิก'}
+                  {effectiveIsRatesViewOnly ? 'ปิด' : 'ยกเลิก'}
                 </button>
-                {isRatesViewOnly ? (
+                {canEditPricing && (effectiveIsRatesViewOnly ? (
                   <button
                     key="unlock-edit-btn"
                     type="button"
@@ -2500,7 +2561,7 @@ function Quotations({
                     <Check className="w-4 h-4" />
                     <span>บันทึกราคากลาง</span>
                   </button>
-                )}
+                ))}
               </div>
             </form>
           </div>

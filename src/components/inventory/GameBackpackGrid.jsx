@@ -86,6 +86,8 @@ export default function GameBackpackGrid({
   operations = null,
   cashSummary = null,
   isPrivilegedCashUser = false,
+  canBorrowTools = true,
+  onNotify,
   activities = [],
   stagedBags = [],
   bagItems = [],
@@ -586,6 +588,12 @@ export default function GameBackpackGrid({
         </div>
       </HeaderFilterPortal>
 
+      {!canBorrowTools && (
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-600">
+          <span>ดูอย่างเดียว · ไม่มีสิทธิ์เบิก-ยืมอุปกรณ์และพัสดุ</span>
+        </div>
+      )}
+
       {/* ===================================================================== */}
       {/* 3. STAGED BAGS STRIP (Pre-Packed Bags — Greyed-out if taken!)         */}
       {/* ===================================================================== */}
@@ -680,15 +688,17 @@ export default function GameBackpackGrid({
                   </button>
                 </div>
 
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => onLoadStagedBagToDock?.(bag)}
-                    className="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-violet-600 text-white text-xs font-bold transition cursor-pointer"
-                  >
-                    เปิดกระเป๋าเพื่อออกงาน
-                  </button>
-                </div>
+                {canBorrowTools && (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => onLoadStagedBagToDock?.(bag)}
+                      className="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-violet-600 text-white text-xs font-bold transition cursor-pointer"
+                    >
+                      เปิดกระเป๋าเพื่อออกงาน
+                    </button>
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -960,6 +970,10 @@ export default function GameBackpackGrid({
             <div
               key={item.id}
               onClick={() => {
+                if (!canBorrowTools) {
+                  onNotify?.('คุณไม่มีสิทธิ์เบิก-ยืมอุปกรณ์และพัสดุ', 'warning');
+                  return;
+                }
                 if (!isOut || picked) {
                   onTapPickItem?.(item);
                 }
@@ -969,7 +983,9 @@ export default function GameBackpackGrid({
                   ? 'bg-violet-50/40 border-violet-600 ring-2 ring-violet-600 cursor-pointer'
                   : isOut
                     ? 'bg-slate-50 border-slate-200 opacity-80'
-                    : 'bg-white border-slate-200 hover:border-violet-300 cursor-pointer'
+                    : !canBorrowTools
+                      ? 'bg-white border-slate-200'
+                      : 'bg-white border-slate-200 hover:border-violet-300 cursor-pointer'
               }`}
             >
               {/* Top Row: Edit / Unit Code Quick Icons + Stock Stack Badge */}
@@ -1091,7 +1107,7 @@ export default function GameBackpackGrid({
                   ) : (
                     <>
                       <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">
-                        {isOut ? 'ของหมด' : 'แตะเพื่อหยิบ'}
+                        {!canBorrowTools ? 'ดูอย่างเดียว' : isOut ? 'ของหมด' : 'แตะเพื่อหยิบ'}
                       </span>
                       {!isTool ? (
                         <button

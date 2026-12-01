@@ -2,6 +2,7 @@ import { resetProductionSession } from '../services/productionService.js';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import * as warehouseService from '../services/warehouseService.js';
 import { db } from '../services/db.js';
+import { resolveRolePermissions } from '../utils/rolePermissions.js';
 
 /**
  * Pure RBAC helper for Cash / Banknote Vault access.
@@ -10,47 +11,7 @@ import { db } from '../services/db.js';
  * Manage Users (can_manage_users) or Finance page access in Settings.
  */
 export function hasPrivilegedCashAccess(userProfile, permissionMatrix = null, serverCapabilities = null) {
-  if (!userProfile) return false;
-  if (userProfile.can_manage_cash === true || serverCapabilities?.can_manage_cash === true) {
-    return true;
-  }
-
-  const rawRole = String(userProfile.role || '').trim();
-  const normalizedRole = rawRole.toLowerCase();
-  if (
-    normalizedRole === 'admin' ||
-    normalizedRole === 'owner' ||
-    normalizedRole === 'system administrator' ||
-    normalizedRole === 'administrator' ||
-    normalizedRole === 'accountant' ||
-    normalizedRole === 'ผู้ดูแลระบบ' ||
-    normalizedRole === 'ฝ่ายบัญชี'
-  ) {
-    return true;
-  }
-
-  if (userProfile.can_manage_users === true) {
-    return true;
-  }
-
-  let roleConfig = null;
-  if (rawRole && permissionMatrix && typeof permissionMatrix === 'object') {
-    roleConfig = permissionMatrix[rawRole] || null;
-    if (!roleConfig) {
-      const matchedKey = Object.keys(permissionMatrix).find((k) => k.toLowerCase() === normalizedRole);
-      if (matchedKey) roleConfig = permissionMatrix[matchedKey];
-    }
-  }
-
-  if (roleConfig?.can_manage_users === true) {
-    return true;
-  }
-
-  const allowedPages = Array.isArray(roleConfig?.allowed_pages)
-    ? roleConfig.allowed_pages
-    : (Array.isArray(userProfile.allowedPages) ? userProfile.allowedPages : []);
-
-  return allowedPages.some((page) => String(page || '').trim().toLowerCase() === 'finance');
+  return resolveRolePermissions(userProfile, permissionMatrix, serverCapabilities).canManageCash;
 }
 
 /**
