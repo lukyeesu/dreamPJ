@@ -552,24 +552,36 @@ test('Inventory UI Suite — Plan C Component Rendering & State Validation', asy
     assert.ok(Inventory, 'Inventory component loaded successfully');
   });
 
-  await t.test('9. Role-based Cash Access: strictly deny cash capability when !userProfile or non-admin/accountant', () => {
-    // Test the pure RBAC capability logic defined in useWarehouseData
-    const checkCashAccess = (profile) => {
-      return Boolean(
-        profile && (
-          profile.role === 'admin' ||
-          profile.role === 'accountant' ||
-          profile.can_manage_cash === true
-        )
-      );
+  await t.test('9. Role-based Cash Access: strictly deny unprivileged roles, allow Admin/Accountant & custom roles with Finance or Manage Users', () => {
+    const { hasPrivilegedCashAccess } = loadJsxComponent('src/hooks/useWarehouseData.js');
+
+    const matrix = {
+      dev: {
+        allowed_pages: ['Calendar', 'Plans', 'Finance', 'Inventory', 'Settings'],
+        can_manage_users: true
+      },
+      finance_assistant: {
+        allowed_pages: ['Calendar', 'Finance', 'Inventory'],
+        can_manage_users: false
+      },
+      florist_custom: {
+        allowed_pages: ['Calendar', 'Plans', 'Inventory'],
+        can_manage_users: false
+      }
     };
 
-    assert.equal(checkCashAccess(null), false, 'Null user profile must fail closed');
-    assert.equal(checkCashAccess({ role: 'staff' }), false, 'Ordinary staff cannot manage cash');
-    assert.equal(checkCashAccess({ role: 'driver' }), false, 'Driver cannot manage cash');
-    assert.equal(checkCashAccess({ role: 'admin' }), true, 'Admin has cash capability');
-    assert.equal(checkCashAccess({ role: 'accountant' }), true, 'Accountant has cash capability');
-    assert.equal(checkCashAccess({ role: 'supervisor', can_manage_cash: true }), true, 'Explicit cash capability granted');
+    assert.equal(hasPrivilegedCashAccess(null, matrix), false, 'Null user profile must fail closed');
+    assert.equal(hasPrivilegedCashAccess({ role: 'staff' }, matrix), false, 'Ordinary staff cannot manage cash');
+    assert.equal(hasPrivilegedCashAccess({ role: 'driver' }, matrix), false, 'Driver cannot manage cash');
+    assert.equal(hasPrivilegedCashAccess({ role: 'florist_custom' }, matrix), false, 'Custom role without Finance or Manage Users must be denied');
+    assert.equal(hasPrivilegedCashAccess({ role: 'admin' }, matrix), true, 'Admin has cash capability');
+    assert.equal(hasPrivilegedCashAccess({ role: 'accountant' }, matrix), true, 'Accountant has cash capability');
+    assert.equal(hasPrivilegedCashAccess({ role: 'supervisor', can_manage_cash: true }, matrix), true, 'Explicit cash capability granted');
+    assert.equal(hasPrivilegedCashAccess({ role: 'dev' }, matrix), true, 'Custom role dev with Manage Users + Finance must have cash capability');
+    assert.equal(hasPrivilegedCashAccess({ role: 'DEV' }, matrix), true, 'Case-insensitive custom role lookup must work');
+    assert.equal(hasPrivilegedCashAccess({ role: 'finance_assistant' }, matrix), true, 'Custom role with Finance page access must have cash capability');
+    assert.equal(hasPrivilegedCashAccess({ role: 'dev', allowedPages: ['Inventory', 'Finance'] }, null), true, 'Fallback to userProfile.allowedPages when permissionMatrix not synced yet');
+    assert.equal(hasPrivilegedCashAccess({ role: 'custom_no_matrix' }, null, { can_manage_cash: true }), true, 'Server capabilities flag grants cash access');
   });
 
   await t.test('10. Authoritative Empty State: cloud returning empty array does NOT resurrect deleted stock', () => {

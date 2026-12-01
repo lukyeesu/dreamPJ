@@ -4,6 +4,56 @@ import * as warehouseService from '../services/warehouseService.js';
 import { db } from '../services/db.js';
 
 /**
+ * Pure RBAC helper for Cash / Banknote Vault access.
+ * Fail-closed: returns false when userProfile is missing.
+ * Supports built-in Admin/Accountant roles AND custom roles granted
+ * Manage Users (can_manage_users) or Finance page access in Settings.
+ */
+export function hasPrivilegedCashAccess(userProfile, permissionMatrix = null, serverCapabilities = null) {
+  if (!userProfile) return false;
+  if (userProfile.can_manage_cash === true || serverCapabilities?.can_manage_cash === true) {
+    return true;
+  }
+
+  const rawRole = String(userProfile.role || '').trim();
+  const normalizedRole = rawRole.toLowerCase();
+  if (
+    normalizedRole === 'admin' ||
+    normalizedRole === 'owner' ||
+    normalizedRole === 'system administrator' ||
+    normalizedRole === 'administrator' ||
+    normalizedRole === 'accountant' ||
+    normalizedRole === 'ผู้ดูแลระบบ' ||
+    normalizedRole === 'ฝ่ายบัญชี'
+  ) {
+    return true;
+  }
+
+  if (userProfile.can_manage_users === true) {
+    return true;
+  }
+
+  let roleConfig = null;
+  if (rawRole && permissionMatrix && typeof permissionMatrix === 'object') {
+    roleConfig = permissionMatrix[rawRole] || null;
+    if (!roleConfig) {
+      const matchedKey = Object.keys(permissionMatrix).find((k) => k.toLowerCase() === normalizedRole);
+      if (matchedKey) roleConfig = permissionMatrix[matchedKey];
+    }
+  }
+
+  if (roleConfig?.can_manage_users === true) {
+    return true;
+  }
+
+  const allowedPages = Array.isArray(roleConfig?.allowed_pages)
+    ? roleConfig.allowed_pages
+    : (Array.isArray(userProfile.allowedPages) ? userProfile.allowedPages : []);
+
+  return allowedPages.some((page) => String(page || '').trim().toLowerCase() === 'finance');
+}
+
+/**
  * useWarehouseData Hook
  * Central state and lifecycle controller for Plan C Inventory.
  * Provides active-page gating, in-flight deduplication, authoritative empty cloud state,
@@ -15,6 +65,7 @@ export function useWarehouseData({
   assetLoansProp = [],
   activitiesProp = [],
   userProfile = null,
+  permissionMatrix = null,
   activeMainTab = 'stock' // 'stock' | 'flows' | 'cash' | 'history'
 }) {
   // Stable refs for props to prevent effect trigger loops on parent array re-renders
@@ -29,28 +80,16 @@ export function useWarehouseData({
 
   // Primitive auth identity (supporting username, id, staffCode, and staff_code)
   const authUserId = userProfile?.username || userProfile?.id || userProfile?.staffCode || userProfile?.staff_code || null;
-  const authUserRole = userProfile?.role || null;
-
-  // Strictly server-aligned role hint (server remains the ultimate enforcer)
-  // Fail-closed: No profile => false (deny)
-  const normalizedRole = String(authUserRole || '').trim().toLowerCase();
-  const isPrivilegedCashUser = Boolean(
-    userProfile && (
-      normalizedRole === 'admin' ||
-      normalizedRole === 'system administrator' ||
-      normalizedRole === 'administrator' ||
-      normalizedRole === 'accountant' ||
-      normalizedRole === 'ผู้ดูแลระบบ' ||
-      normalizedRole === 'ฝ่ายบัญชี' ||
-      userProfile.can_manage_cash === true
-    )
-  );
 
   // Core warehouse projections
   const [items, setItems] = useState([]);
   const [stockPage, setStockPage] = useState(null);
   const [summaryCounts, setSummaryCounts] = useState({});
   const [capabilities, setCapabilities] = useState({});
+
+  // Strictly server-aligned role & permission hint (server remains the ultimate enforcer)
+  // Fail-closed: No profile => false (deny)
+  const isPrivilegedCashUser = hasPrivilegedCashAccess(userProfile, permissionMatrix, capabilities);
   const [categories, setCategories] = useState([]);
   const [recipients, setRecipients] = useState([]);
   const [rounds, setRounds] = useState([]);

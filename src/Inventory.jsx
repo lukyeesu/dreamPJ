@@ -96,6 +96,7 @@ export default function Inventory({
   onRefresh,
   isActive = true,
   userProfile = null,
+  permissionMatrix = null,
   inventoryImageFolderId = '',
   driveUploadUrl = ''
 }) {
@@ -149,6 +150,7 @@ export default function Inventory({
     assetLoansProp: assetLoans,
     activitiesProp: activities,
     userProfile,
+    permissionMatrix,
     activeMainTab
   });
 

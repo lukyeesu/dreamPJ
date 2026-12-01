@@ -5887,6 +5887,7 @@ const App = () => {
               driveUploadUrl={GOOGLE_SCRIPT_URL}
               isActive={activeTab === 'Inventory'}
               userProfile={userProfile}
+              permissionMatrix={permissionMatrix}
             />
           </PersistentPage>
         )}
