@@ -87,8 +87,8 @@ export default function ItemFormModal({
     } else {
       setName('');
       setCode('');
-      setCategoryId(categories[0]?.id || '');
-      setItemType('consumable');
+      setItemType(defaultItemType || 'consumable');
+      setCategoryId('');
       setUnit('ชิ้น');
       setInitialStock('0');
       setOpeningStockReason('ยอดยกมาเริ่มต้น');
@@ -370,7 +370,15 @@ export default function ItemFormModal({
                       key={t.id}
                       type="button"
                       disabled={Boolean(editingItem) || lockItemType || pending}
-                      onClick={() => setItemType(t.id)}
+                      onClick={() => {
+                        setItemType(t.id);
+                        if (categoryId) {
+                          const selectedCat = categories.find((c) => c.id === categoryId);
+                          if (selectedCat && String(selectedCat.type || 'consumable').toLowerCase() !== t.id) {
+                            setCategoryId('');
+                          }
+                        }
+                      }}
                       className={`min-h-[44px] p-2.5 rounded-xl border text-left transition flex flex-col justify-between ${
                         itemType === t.id
                           ? 'bg-[var(--theme-light,#ede9fe)] border-[var(--theme-main,#8b5cf6)] text-[var(--theme-ink,#4c1d95)]'
@@ -436,10 +444,20 @@ export default function ItemFormModal({
                   showDot={false}
                   options={[
                     { value: '', label: '-- ไม่ระบุหมวดหมู่ --' },
-                    ...categories.map((c) => ({
-                      value: c.id,
-                      label: c.name
-                    }))
+                    ...categories
+                      .filter((c) => {
+                        if (!c) return false;
+                        if (editingItem?.category_id && c.id === editingItem.category_id) return true;
+                        if (c.is_active === false) return false;
+                        return (
+                          String(c.type || 'consumable').toLowerCase() ===
+                          String(itemType || 'consumable').toLowerCase()
+                        );
+                      })
+                      .map((c) => ({
+                        value: c.id,
+                        label: c.name
+                      }))
                   ]}
                   className="w-full"
                 />

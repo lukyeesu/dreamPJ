@@ -213,36 +213,40 @@ export default function CategoryManageModal({
             <label className="block text-sm font-bold text-slate-700">
               + สร้างหมวดหมู่ใหม่:
             </label>
-            <div className="flex flex-col sm:flex-row items-center gap-2">
+            <div className="space-y-2.5">
               <input
                 type="text"
                 required
                 disabled={pending}
                 value={newCatName}
                 onChange={(e) => setNewCatName(e.target.value)}
-                placeholder="เช่น ดอกไม้พลาสติก, กรรไกร, ริบบิ้น..."
-                className="flex-1 w-full min-h-[44px] px-3 bg-white border border-slate-200 rounded-xl text-sm sm:text-sm outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
+                placeholder="พิมพ์ชื่อหมวดหมู่ เช่น ดอกไม้พลาสติก, กรรไกร, ริบบิ้น..."
+                className="w-full min-h-[44px] px-3.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 outline-hidden focus:border-[var(--theme-main,#8b5cf6)] focus:ring-2 focus:ring-[var(--theme-main,#8b5cf6)]/15"
               />
-              <StatusDropdown
-                value={newCatType}
-                onChange={(val) => setNewCatType(val)}
-                disabled={pending}
-                options={[
-                  { value: 'consumable', label: 'สิ้นเปลือง' },
-                  { value: 'reusable', label: 'ใช้ซ้ำ' },
-                  { value: 'asset', label: 'เครื่องมือ' }
-                ]}
-                showDot={false}
-                className="w-full sm:w-40"
-              />
-              <button
-                type="submit"
-                disabled={pending || !newCatName.trim()}
-                className="w-full sm:w-auto min-h-[44px] px-4 bg-[var(--theme-main,#8b5cf6)] hover:bg-[var(--theme-hover,#7c3aed)] disabled:opacity-50 text-[var(--theme-on-main,#ffffff)] rounded-xl text-sm font-bold shadow-xs transition cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
-              >
-                {pending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                <span>เพิ่มหมวด</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <div className="flex-1 min-w-0">
+                  <StatusDropdown
+                    value={newCatType}
+                    onChange={(val) => setNewCatType(val)}
+                    disabled={pending}
+                    options={[
+                      { value: 'consumable', label: 'สิ้นเปลือง' },
+                      { value: 'reusable', label: 'ใช้ซ้ำ' },
+                      { value: 'asset', label: 'เครื่องมือ' }
+                    ]}
+                    showDot={false}
+                    className="w-full !min-h-[44px]"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={pending || !newCatName.trim()}
+                  className="min-h-[44px] px-5 bg-[var(--theme-main,#8b5cf6)] hover:bg-[var(--theme-hover,#7c3aed)] disabled:opacity-50 text-[var(--theme-on-main,#ffffff)] rounded-xl text-sm font-bold shadow-xs transition cursor-pointer flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap"
+                >
+                  {pending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>เพิ่มหมวด</span>
+                </button>
+              </div>
             </div>
           </form>
 

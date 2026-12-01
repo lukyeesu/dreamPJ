@@ -898,7 +898,7 @@ export default function GameBackpackGrid({
       )}
 
       {/* ===================================================================== */}
-      {/* 6. VISUAL BACKPACK ITEM GRID (Direct 1-Tap Pick into Bag!)            */}
+      {/* 6. VISUAL BACKPACK ITEM GRID (Grouped into 4 Clean Sections!)          */}
       {/* ===================================================================== */}
       {filteredBanknotes.length === 0 && filteredItems.length === 0 ? (
         <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center space-y-3">
@@ -911,173 +911,86 @@ export default function GameBackpackGrid({
                 ? 'ไม่พบของในกระเป๋าตามเงื่อนไขที่ค้นหา'
                 : activeClass === 'banknote'
                   ? 'ยังไม่มีธนบัตรในคลังตอนนี้'
-                  : 'ยังไม่มีรายการของในหมวดนี้บน Supabase'}
+                  : 'ยังไม่มีรายการของในหมวดนี้'}
             </h3>
             <p className="text-xs text-slate-500 max-w-md mx-auto">
               {activeClass === 'banknote'
                 ? 'กดปุ่ม + ฿20 ถึง + ฿1,000 ด้านบนเพื่อรับธนบัตรเข้าคลัง หรือบันทึกเงินสนับสนุนศิลปินจากหน้าโปรเจกต์ได้เลย'
-                : 'กดปุ่ม "+ เพิ่มของใหม่" ด้านบน หรือลงบิลซื้อของในหน้าการเงิน ระบบจะเพิ่มเข้ากระเป๋าคลังให้อัตโนมัติ'}
+                : 'กดปุ่ม "+ เพิ่มพัสดุใหม่" ด้านบน หรือลงบิลซื้อของในหน้าการเงิน ระบบจะเพิ่มเข้ากระเป๋าคลังให้อัตโนมัติ'}
             </p>
           </div>
         </div>
-      ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-4">
-          {/* Real Banknote Cards (Only rendered when Supabase has real counts!) */}
-          {filteredBanknotes.map((bn) => {
-            const pickedCash = bagCashByDenom.get(bn.denomination);
-            const recentAdded = recentRestockMap[`cash-${bn.denomination}`];
+      ) : (() => {
+        const consumableItems = filteredItems.filter((it) => normalizeItemClass(it.item_type) === 'consumable');
+        const reusableItems = filteredItems.filter((it) => normalizeItemClass(it.item_type) === 'reusable');
+        const assetItems = filteredItems.filter((it) => normalizeItemClass(it.item_type) === 'asset');
 
-            return (
-              <div
-                key={bn.id}
-                onClick={() => {
-                  if (bn.availableCount > 0) {
-                    onTapPickCash?.(bn.denomination, 20);
-                  }
-                }}
-                className={`group relative rounded-2xl border p-4 flex flex-col justify-between transition cursor-pointer select-none ${
-                  pickedCash
-                    ? 'ring-2 ring-violet-600 border-violet-600 bg-violet-50/40'
-                    : bn.bgClass
-                }`}
-              >
-                <div className="flex items-start justify-between gap-1.5">
-                  <span className={`px-2 py-0.5 rounded-lg text-xs font-bold tabular-nums ${bn.badgeClass}`}>
-                    ฿{bn.denomination.toLocaleString()}
-                  </span>
-                  <span className="px-2 py-0.5 rounded-lg bg-slate-900 text-white text-xs font-bold tabular-nums">
-                    x{bn.availableCount.toLocaleString()} ใบ
-                  </span>
-                </div>
+        const renderSectionHeader = (IconComp, title, count, accentClass) => (
+          <div className="flex items-center gap-2.5">
+            <div className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${accentClass}`}>
+              <IconComp className="w-4 h-4" />
+            </div>
+            <h3 className="text-sm font-extrabold text-slate-800 tracking-tight whitespace-nowrap">
+              {title}
+            </h3>
+            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-bold tabular-nums">
+              {count}
+            </span>
+            <div className="h-px flex-1 bg-slate-200/80" />
+          </div>
+        );
 
-                <div className="my-4 text-center">
-                  <Banknote className={`w-9 h-9 mx-auto mb-1.5 ${bn.accentText}`} />
-                  <div className={`font-bold text-sm ${bn.accentText}`}>{bn.name}</div>
-                  <div className={`text-xs font-semibold tabular-nums ${bn.subText}`}>
-                    ฿{(bn.availableCount * bn.denomination).toLocaleString()}
-                  </div>
-                  {bn.foldingCount > 0 && (
-                    <div className="mt-1 text-[11px] font-semibold text-slate-700">
-                      กำลังพับอยู่ {bn.foldingCount} ใบ
-                    </div>
-                  )}
-                  {recentAdded > 0 && (
-                    <div className="mt-1 text-[11px] font-bold text-emerald-700">
-                      เพิ่งเติม +{recentAdded} ใบ
-                    </div>
-                  )}
-                </div>
+        const renderCatalogCard = (item) => {
+          const cls = normalizeItemClass(item.item_type);
+          const isTool = cls === 'asset';
+          const toolSt = isTool ? toolStatsByItemId.get(String(item.id)) : null;
+          const availableQty = isTool
+            ? toolSt
+              ? toolSt.available
+              : Number(item.current_stock) || 0
+            : Number(item.current_stock) || 0;
+          const totalToolQty = isTool ? (toolSt ? toolSt.total : Number(item.current_stock) || 0) : null;
+          const isLow = lowStockStats.lowItemIds.has(String(item.id));
+          const isOut = availableQty <= 0;
+          const picked = bagItemById.get(String(item.id));
+          const recentAdded = recentRestockMap[String(item.id)];
+          const catName = item.category_id ? categoryMap.get(String(item.category_id))?.name : '';
 
-                {/* Bottom Action: Inline Stepper if picked, else Quick Restock button */}
+          return (
+            <div
+              key={item.id}
+              onClick={() => {
+                if (!isOut || picked) {
+                  onTapPickItem?.(item);
+                }
+              }}
+              className={`group relative rounded-2xl border p-4 flex flex-col justify-between transition select-none ${
+                picked
+                  ? 'bg-violet-50/40 border-violet-600 ring-2 ring-violet-600 cursor-pointer'
+                  : isOut
+                    ? 'bg-slate-50 border-slate-200 opacity-80'
+                    : 'bg-white border-slate-200 hover:border-violet-300 cursor-pointer'
+              }`}
+            >
+              {/* Top Row: Edit / Unit Code Quick Icons + Stock Stack Badge */}
+              <div className="flex items-start justify-between gap-1.5 z-10">
                 <div
-                  className="pt-2 border-t border-black/5 flex items-center justify-between gap-1.5"
+                  className="flex items-center gap-1"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  {pickedCash ? (
-                    <div className="w-full flex items-center justify-between bg-white rounded-xl p-1 border border-violet-300">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onUpdateCashLine?.(bn.denomination, Math.max(0, Number(pickedCash.noteCount) - 10))
-                        }
-                        className="w-7 h-7 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-800 cursor-pointer"
-                      >
-                        <Minus className="w-3.5 h-3.5" />
-                      </button>
-                      <span className="text-xs font-bold text-violet-900 tabular-nums">
-                        หยิบ {pickedCash.noteCount} ใบ
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onUpdateCashLine?.(
-                            bn.denomination,
-                            Math.min(bn.availableCount, Number(pickedCash.noteCount) + 10)
-                          )
-                        }
-                        className="w-7 h-7 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-800 cursor-pointer"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ) : (
-                    <>
-                      <span className="text-[11px] font-semibold text-slate-600">
-                        {bn.availableCount > 0 ? 'แตะเพื่อหยิบ' : 'หมดคลัง'}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          openRestockPopover({
-                            kind: 'cash',
-                            denomination: bn.denomination,
-                            name: bn.name,
-                            unit: 'ใบ'
-                          })
-                        }
-                        className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-900 hover:text-white text-slate-800 border border-slate-300 text-xs font-bold transition cursor-pointer"
-                      >
-                        + เติม
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-
-          {/* Real Catalog Item Slot Cards */}
-          {filteredItems.map((item) => {
-            const cls = normalizeItemClass(item.item_type);
-            const isTool = cls === 'asset';
-            const toolSt = isTool ? toolStatsByItemId.get(String(item.id)) : null;
-            const availableQty = isTool
-              ? toolSt
-                ? toolSt.available
-                : Number(item.current_stock) || 0
-              : Number(item.current_stock) || 0;
-            const totalToolQty = isTool ? (toolSt ? toolSt.total : Number(item.current_stock) || 0) : null;
-            const isLow = lowStockStats.lowItemIds.has(String(item.id));
-            const isOut = availableQty <= 0;
-            const picked = bagItemById.get(String(item.id));
-            const recentAdded = recentRestockMap[String(item.id)];
-            const catName = item.category_id ? categoryMap.get(String(item.category_id))?.name : '';
-
-            return (
-              <div
-                key={item.id}
-                onClick={() => {
-                  if (!isOut || picked) {
-                    onTapPickItem?.(item);
-                  }
-                }}
-                className={`group relative rounded-2xl border p-4 flex flex-col justify-between transition select-none ${
-                  picked
-                    ? 'bg-violet-50/40 border-violet-600 ring-2 ring-violet-600 cursor-pointer'
-                    : isOut
-                      ? 'bg-slate-50 border-slate-200 opacity-80'
-                      : 'bg-white border-slate-200 hover:border-violet-300 cursor-pointer'
-                }`}
-              >
-                {/* Top Row: Edit / Unit Code Quick Icons + Stock Stack Badge */}
-                <div className="flex items-start justify-between gap-1.5 z-10">
-                  <div
-                    className="flex items-center gap-1"
-                    onClick={(e) => e.stopPropagation()}
+                  <button
+                    type="button"
+                    onClick={() => onOpenEditItem?.(item)}
+                    className="p-1.5 rounded-lg bg-slate-100/90 hover:bg-slate-200 text-slate-600 transition cursor-pointer"
+                    title="แก้ไขข้อมูลสินค้า"
                   >
+                    <Edit2 className="w-3 h-3" />
+                  </button>
+                  {isTool && (
                     <button
                       type="button"
-                      onClick={() => onOpenEditItem?.(item)}
-                      className="p-1.5 rounded-lg bg-slate-100/90 hover:bg-slate-200 text-slate-600 transition cursor-pointer"
-                      title="แก้ไขข้อมูลสินค้า"
-                    >
-                      <Edit2 className="w-3 h-3" />
-                    </button>
-                    {isTool && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenAddUnit?.(item)}
-                        className="px-1.5 py-1 rounded-lg bg-slate-100/90 hover:bg-violet-100 text-slate-700 hover:text-violet-800 text-[10px] font-bold transition cursor-pointer"
+                      onClick={() => onOpenAddUnit?.(item)}
+                      className="px-1.5 py-1 rounded-lg bg-slate-100/90 hover:bg-violet-100 text-slate-700 hover:text-violet-800 text-[10px] font-bold transition cursor-pointer"
                         title="เพิ่มรหัสประจำชิ้น เช่น SC-001"
                       >
                         +รหัส
@@ -1210,9 +1123,154 @@ export default function GameBackpackGrid({
                 </div>
               </div>
             );
-          })}
-        </div>
-      )}
+          };
+
+        const gridClass = 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-4';
+
+        return (
+          <div className="space-y-6">
+            {/* Section 1: ธนบัตร */}
+            {filteredBanknotes.length > 0 && (
+              <section className="space-y-3">
+                {renderSectionHeader(Banknote, 'ธนบัตร', filteredBanknotes.length, 'bg-emerald-50 text-emerald-700 border border-emerald-200/80')}
+                <div className={gridClass}>
+                  {filteredBanknotes.map((bn) => {
+                    const pickedCash = bagCashByDenom.get(bn.denomination);
+                    const recentAdded = recentRestockMap[`cash-${bn.denomination}`];
+
+                    return (
+                      <div
+                        key={bn.id}
+                        onClick={() => {
+                          if (bn.availableCount > 0) {
+                            onTapPickCash?.(bn.denomination, 20);
+                          }
+                        }}
+                        className={`group relative rounded-2xl border p-4 flex flex-col justify-between transition cursor-pointer select-none ${
+                          pickedCash
+                            ? 'ring-2 ring-violet-600 border-violet-600 bg-violet-50/40'
+                            : bn.bgClass
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-1.5">
+                          <span className={`px-2 py-0.5 rounded-lg text-xs font-bold tabular-nums ${bn.badgeClass}`}>
+                            ฿{bn.denomination.toLocaleString()}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-lg bg-slate-900 text-white text-xs font-bold tabular-nums">
+                            x{bn.availableCount.toLocaleString()} ใบ
+                          </span>
+                        </div>
+
+                        <div className="my-4 text-center">
+                          <Banknote className={`w-9 h-9 mx-auto mb-1.5 ${bn.accentText}`} />
+                          <div className={`font-bold text-sm ${bn.accentText}`}>{bn.name}</div>
+                          <div className={`text-xs font-semibold tabular-nums ${bn.subText}`}>
+                            ฿{(bn.availableCount * bn.denomination).toLocaleString()}
+                          </div>
+                          {bn.foldingCount > 0 && (
+                            <div className="mt-1 text-[11px] font-semibold text-slate-700">
+                              กำลังพับอยู่ {bn.foldingCount} ใบ
+                            </div>
+                          )}
+                          {recentAdded > 0 && (
+                            <div className="mt-1 text-[11px] font-bold text-emerald-700">
+                              เพิ่งเติม +{recentAdded} ใบ
+                            </div>
+                          )}
+                        </div>
+
+                        <div
+                          className="pt-2 border-t border-black/5 flex items-center justify-between gap-1.5"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {pickedCash ? (
+                            <div className="w-full flex items-center justify-between bg-white rounded-xl p-1 border border-violet-300">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onUpdateCashLine?.(bn.denomination, Math.max(0, Number(pickedCash.noteCount) - 10))
+                                }
+                                className="w-7 h-7 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-800 cursor-pointer"
+                              >
+                                <Minus className="w-3.5 h-3.5" />
+                              </button>
+                              <span className="text-xs font-bold text-violet-900 tabular-nums">
+                                หยิบ {pickedCash.noteCount} ใบ
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onUpdateCashLine?.(
+                                    bn.denomination,
+                                    Math.min(bn.availableCount, Number(pickedCash.noteCount) + 10)
+                                  )
+                                }
+                                className="w-7 h-7 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-800 cursor-pointer"
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          ) : (
+                            <>
+                              <span className="text-[11px] font-semibold text-slate-600">
+                                {bn.availableCount > 0 ? 'แตะเพื่อหยิบ' : 'หมดคลัง'}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openRestockPopover({
+                                    kind: 'cash',
+                                    denomination: bn.denomination,
+                                    name: bn.name,
+                                    unit: 'ใบ'
+                                  })
+                                }
+                                className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-900 hover:text-white text-slate-800 border border-slate-300 text-xs font-bold transition cursor-pointer"
+                              >
+                                + เติม
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {/* Section 2: วัสดุสิ้นเปลือง */}
+            {consumableItems.length > 0 && (
+              <section className="space-y-3">
+                {renderSectionHeader(Layers, 'วัสดุสิ้นเปลือง', consumableItems.length, 'bg-violet-50 text-violet-700 border border-violet-200/80')}
+                <div className={gridClass}>
+                  {consumableItems.map(renderCatalogCard)}
+                </div>
+              </section>
+            )}
+
+            {/* Section 3: วัสดุใช้ซ้ำ */}
+            {reusableItems.length > 0 && (
+              <section className="space-y-3">
+                {renderSectionHeader(RotateCcw, 'วัสดุใช้ซ้ำ', reusableItems.length, 'bg-amber-50 text-amber-700 border border-amber-200/80')}
+                <div className={gridClass}>
+                  {reusableItems.map(renderCatalogCard)}
+                </div>
+              </section>
+            )}
+
+            {/* Section 4: เครื่องมือ / อุปกรณ์ */}
+            {assetItems.length > 0 && (
+              <section className="space-y-3">
+                {renderSectionHeader(Wrench, 'เครื่องมือ / อุปกรณ์', assetItems.length, 'bg-sky-50 text-sky-700 border border-sky-200/80')}
+                <div className={gridClass}>
+                  {assetItems.map(renderCatalogCard)}
+                </div>
+              </section>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Load More Pagination */}
       {hasMore && activeClass !== 'banknote' && (
