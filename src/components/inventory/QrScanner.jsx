@@ -288,12 +288,6 @@ export default function QrScanner({
     try {
       const reader = getOrCreateReader();
 
-      await loadDevices();
-
-      if (currentToken !== generationTokenRef.current || !isMountedRef.current) {
-        return;
-      }
-
       if (!capturedVideoEl) {
         if (isMountedRef.current) setIsLoadingCamera(false);
         return;
@@ -663,18 +657,22 @@ export default function QrScanner({
                 </div>
               )}
 
-              {/* Camera Inactive / Connecting Prompt */}
-              {!cameraActive && (
+              {/* Camera Loading State */}
+              {!cameraActive && isLoadingCamera && (
+                <div className="flex flex-col items-center justify-center gap-2.5 text-white/80 pointer-events-none">
+                  <RefreshCw className="w-7 h-7 animate-spin text-white/90" />
+                  <span className="text-xs font-medium tracking-wide">กำลังเปิดกล้อง...</span>
+                </div>
+              )}
+
+              {/* Camera Inactive / Retry Prompt */}
+              {!cameraActive && !isLoadingCamera && (
                 <div className="w-full max-w-xs rounded-3xl bg-zinc-900/80 backdrop-blur-md border border-white/15 p-6 text-center shadow-2xl">
                   <div className="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center mx-auto mb-3 text-white/90">
-                    {isLoadingCamera ? (
-                      <RefreshCw className="w-6 h-6 animate-spin" />
-                    ) : (
-                      <CameraOff className="w-6 h-6" />
-                    )}
+                    <CameraOff className="w-6 h-6" />
                   </div>
                   <p className="text-sm font-semibold text-white mb-1">
-                    {isLoadingCamera ? 'กำลังเปิดกล้องสแกน...' : 'กล้องยังไม่ทำงาน'}
+                    กล้องยังไม่ทำงาน
                   </p>
                   <p className="text-xs text-white/70 mb-4 leading-relaxed">
                     กดปุ่มด้านล่างเพื่อเปิดกล้องสแกนเต็มหน้าจอ หรือเลือกรูปสติกเกอร์จากอัลบั้ม
@@ -688,17 +686,8 @@ export default function QrScanner({
                     }}
                     className="w-full min-h-[44px] px-5 py-2.5 rounded-full font-semibold text-sm transition flex items-center justify-center gap-2 cursor-pointer active:scale-95"
                   >
-                    {isLoadingCamera ? (
-                      <>
-                        <RefreshCw className="w-4 h-4 animate-spin" />
-                        กำลังเชื่อมต่อกล้อง...
-                      </>
-                    ) : (
-                      <>
-                        <Camera className="w-4 h-4" />
-                        เปิดกล้องสแกน
-                      </>
-                    )}
+                    <Camera className="w-4 h-4" />
+                    เปิดกล้องสแกน
                   </button>
                 </div>
               )}

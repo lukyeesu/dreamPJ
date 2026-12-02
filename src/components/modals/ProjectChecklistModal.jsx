@@ -876,6 +876,7 @@ export default function ProjectChecklistModal({
 }) {
   const [activeDocId, setActiveDocId] = useState(documentId);
   const [isEditing, setIsEditing] = useState(() => !documentId || initialMode === 'edit');
+  const [isEditMetaExpanded, setIsEditMetaExpanded] = useState(false);
   const [activeTab, setActiveTab] = useState('production'); // 'production' | 'tools'
   const [onlyMissing, setOnlyMissing] = useState(false);
 
@@ -1005,6 +1006,7 @@ export default function ProjectChecklistModal({
 
     if (!documentId) {
       setIsEditing(true);
+      setIsEditMetaExpanded(true);
       setIsLoading(false);
       setDocData(null);
       setItems([]);
@@ -1022,6 +1024,7 @@ export default function ProjectChecklistModal({
     }
 
     setIsEditing(initialMode === 'edit');
+    setIsEditMetaExpanded(false);
     setIsLoading(true);
 
     loadChecklistDetailLocalFirst(documentId, (payload) => {
@@ -1318,6 +1321,7 @@ export default function ProjectChecklistModal({
     setProjectImportTab(null);
     setPendingFocusId(null);
     clearUndoStack();
+    setIsEditMetaExpanded(!activeDocId);
     setIsEditing(true);
   };
 
@@ -2179,39 +2183,52 @@ export default function ProjectChecklistModal({
         aria-hidden="true"
       />
       <div className="relative z-10 w-full h-[100dvh] sm:h-[86dvh] sm:max-h-[840px] sm:max-w-3xl lg:max-w-4xl bg-white sm:rounded-3xl shadow-2xl border border-slate-200/80 flex flex-col overflow-hidden modal-animate-in">
-        {/* ======================== MODAL HEADER ======================== */}
-        <div className="px-4 sm:px-6 pt-4 pb-3.5 border-b border-slate-100 bg-white shrink-0 space-y-3">
-          {!isEditing ? (
-            /* VIEW MODE HEADER */
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0 flex-1 space-y-1.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  {effectiveProjectId ? (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-200/80 text-xs font-extrabold tracking-tight">
-                      <FolderKanban className="w-3 h-3" />
-                      {effectiveProjectId}
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200/80 text-xs font-bold">
-                      <ClipboardCheck className="w-3 h-3" />
-                      ลิสต์ทั่วไป
-                    </span>
-                  )}
-                  {docData?.doc_number && (
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200/80 text-[11px] font-mono font-bold tracking-tight">
-                      {docData.doc_number}
-                    </span>
-                  )}
-                </div>
-
-                <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight leading-snug">
-                  {effectiveTitle}
+        {/* ======================== MODAL HEADER (ULTRA-COMPACT <= 94px MOBILE) ======================== */}
+        <div className="relative px-3 sm:px-6 pt-2.5 sm:pt-3.5 pb-2 sm:pb-3 border-b border-slate-100 bg-white shrink-0 space-y-2">
+          {/* Row 1: Unified Compact 1-Row Top Bar (View & Edit Mode) */}
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 min-w-0">
+                {isEditing && (
+                  <span
+                    className="w-5 h-5 rounded-md bg-violet-100 text-violet-700 inline-flex items-center justify-center shrink-0"
+                    title={activeDocId ? 'โหมดแก้ไข' : 'สร้างลิสรายการใหม่'}
+                    aria-label={activeDocId ? 'โหมดแก้ไข' : 'สร้างลิสรายการใหม่'}
+                  >
+                    <Pencil className="w-3 h-3" />
+                  </span>
+                )}
+                <h2 className="text-[15px] sm:text-lg font-extrabold text-slate-900 tracking-tight leading-tight truncate">
+                  {isEditing ? (draftTitle.trim() || 'ลิสรายการใหม่') : effectiveTitle}
                 </h2>
+              </div>
 
-                {(linkedProjectInfo?.delivery_date_display ||
+              <div className="flex items-center gap-1.5 text-[11px] text-slate-500 mt-0.5 min-w-0">
+                {(isEditing ? draftProjectId : effectiveProjectId) ? (
+                  <span className="font-extrabold text-violet-700 shrink-0">
+                    {isEditing ? draftProjectId : effectiveProjectId}
+                  </span>
+                ) : (
+                  <span className="font-semibold text-slate-500 shrink-0">ลิสต์ทั่วไป</span>
+                )}
+                {(isEditing ? docNumber : docData?.doc_number) && (
+                  <>
+                    <span className="text-slate-300 shrink-0">•</span>
+                    <span className="font-mono font-semibold text-slate-500 truncate">
+                      {isEditing ? docNumber : docData.doc_number}
+                    </span>
+                  </>
+                )}
+                {isEditing && isLoadingPreview && (
+                  <Loader2 className="w-3 h-3 animate-spin text-violet-500 shrink-0" />
+                )}
+              </div>
+
+              {!isEditing &&
+                (linkedProjectInfo?.delivery_date_display ||
                   linkedProjectInfo?.artist_name ||
                   linkedProjectInfo?.location_name) && (
-                  <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs text-slate-500">
+                  <div className="hidden sm:flex flex-wrap items-center gap-x-3.5 gap-y-0.5 text-xs text-slate-500 mt-1">
                     {linkedProjectInfo.delivery_date_display && (
                       <span className="inline-flex items-center gap-1">
                         <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
@@ -2227,7 +2244,7 @@ export default function ProjectChecklistModal({
                     {linkedProjectInfo.location_name && (
                       <span className="inline-flex items-center gap-1">
                         <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                        <span className="truncate max-w-[220px] sm:max-w-xs">
+                        <span className="truncate max-w-xs">
                           {linkedProjectInfo.location_name}
                         </span>
                         {linkedProjectInfo.map_link && (
@@ -2245,292 +2262,128 @@ export default function ProjectChecklistModal({
                     )}
                   </div>
                 )}
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                {effectiveCoverImage && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setViewerState({
-                        images: [effectiveCoverImage],
-                        initialIndex: 0,
-                        title: `รูปหลักใบพิมพ์ • ${effectiveTitle}`
-                      })
-                    }
-                    className="h-9 pl-1.5 pr-3 rounded-xl bg-violet-50 hover:bg-violet-100/80 border border-violet-200/80 text-violet-800 text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                    title="ดูรูปหลักสำหรับหน้าพิมพ์"
-                  >
-                    <img
-                      src={processImageUrl(effectiveCoverImage)}
-                      alt=""
-                      referrerPolicy="no-referrer"
-                      className="w-6 h-6 rounded-lg object-cover border border-violet-200 shrink-0"
-                    />
-                    <span className="hidden sm:inline">รูปหลัก</span>
-                  </button>
-                )}
-                {projectAlbumImages.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setViewerState({
-                        images: projectAlbumImages,
-                        initialIndex: 0,
-                        title: `อัลบั้มรูปโปรเจกต์ ${effectiveProjectId || ''}`
-                      })
-                    }
-                    className="h-9 px-3 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                    title="ดูรูปอ้างอิงทั้งหมดของโปรเจกต์"
-                  >
-                    <Images className="w-4 h-4 text-violet-600 shrink-0" />
-                    <span className="hidden sm:inline">รูปโปรเจกต์</span>
-                    <span className="tabular-nums">({projectAlbumImages.length})</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={handleOpenToolScanner}
-                  className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 active:scale-95 transition flex items-center justify-center cursor-pointer shrink-0"
-                  title="สแกน QR / Barcode เครื่องมือเข้างาน"
-                  aria-label="สแกน QR / Barcode เครื่องมือเข้างาน"
-                >
-                  <QrCode className="w-5 h-5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={requestClose}
-                  className="w-9 h-9 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
-                  aria-label="ปิดหน้าต่าง"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
             </div>
-          ) : (
-            /* CREATE / EDIT MODE HEADER */
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-violet-50 text-violet-700 text-xs font-extrabold">
-                    <Pencil className="w-3 h-3" />
-                    {activeDocId ? 'แก้ไขลิสรายการ' : 'สร้างลิสรายการใหม่'}
-                  </span>
-                  {isLoadingPreview && (
-                    <span className="inline-flex items-center gap-1 text-xs text-slate-400">
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      กำลังดึงข้อมูลโปรเจกต์...
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  {draftCoverImage ? (
-                    <div className="h-9 pl-1.5 pr-1.5 rounded-xl bg-violet-50 border border-violet-200/80 text-violet-800 text-xs font-bold inline-flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setPhotoPickerTargetId('__COVER__')}
-                        className="inline-flex items-center gap-1.5 hover:opacity-85 cursor-pointer"
-                        title="เปลี่ยนรูปหลักสำหรับหน้าพิมพ์ (178×127mm)"
-                      >
-                        <img
-                          src={processImageUrl(draftCoverImage)}
-                          alt=""
-                          referrerPolicy="no-referrer"
-                          className="w-6 h-6 rounded-lg object-cover border border-violet-200 shrink-0"
-                        />
-                        <span className="hidden sm:inline">รูปหลักใบพิมพ์</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDraftCoverImage('')}
-                        className="w-5 h-5 rounded-md text-violet-400 hover:text-rose-600 hover:bg-white/80 flex items-center justify-center cursor-pointer"
-                        title="เอารูปหลักออก"
-                        aria-label="เอารูปหลักออก"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ) : (
+
+            {/* Right Action Icons (Compact 32px mobile / 36px sm+, zero clipping) */}
+            <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+              {!isEditing ? (
+                <>
+                  {effectiveCoverImage && (
                     <button
                       type="button"
-                      onClick={() => setPhotoPickerTargetId('__COVER__')}
-                      className="h-9 px-3 rounded-xl bg-slate-100 hover:bg-violet-50 hover:text-violet-700 border border-slate-200/80 hover:border-violet-200 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                      title="เลือกรูปหลัก 1 รูปสำหรับหน้าพิมพ์ (178×127mm)"
+                      onClick={() =>
+                        setViewerState({
+                          images: [effectiveCoverImage],
+                          initialIndex: 0,
+                          title: `รูปหลักใบพิมพ์ • ${effectiveTitle}`
+                        })
+                      }
+                      className="w-8 h-8 sm:w-auto sm:h-9 sm:pl-1.5 sm:pr-2.5 rounded-lg sm:rounded-xl bg-violet-50 hover:bg-violet-100/80 border border-violet-200/80 text-violet-800 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                      title="ดูรูปหลักสำหรับหน้าพิมพ์"
                     >
-                      <ImageIcon className="w-4 h-4 shrink-0" />
-                      <span className="hidden sm:inline">+ รูปหลักใบพิมพ์</span>
+                      <img
+                        src={processImageUrl(effectiveCoverImage)}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                        className="w-6 h-6 rounded-md sm:rounded-lg object-cover border border-violet-200 shrink-0"
+                      />
+                      <span className="hidden sm:inline">รูปหลัก</span>
                     </button>
                   )}
-                  <button
-                    type="button"
-                    onClick={handleOpenToolScanner}
-                    className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 active:scale-95 transition flex items-center justify-center cursor-pointer shrink-0"
-                    title="สแกน QR / Barcode เครื่องมือเข้างาน"
-                    aria-label="สแกน QR / Barcode เครื่องมือเข้างาน"
-                  >
-                    <QrCode className="w-5 h-5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={requestClose}
-                    disabled={isSaving}
-                    className="w-9 h-9 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
-                    aria-label="ปิดหน้าต่าง"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Project Selector Combobox (Optional) + Job/Checklist Code + Editable Title */}
-              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                {/* Searchable Project Dropdown */}
-                <div className="sm:col-span-4 relative" ref={projectMenuRef}>
-                  <label className="block text-[11px] font-bold text-slate-500 mb-1">
-                    ผูกโปรเจกต์ (ไม่บังคับ)
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setIsProjectMenuOpen((v) => !v)}
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 hover:border-slate-300 bg-slate-50/70 hover:bg-white text-left flex items-center justify-between gap-2 text-xs font-bold text-slate-800 transition-colors cursor-pointer"
-                  >
-                    <span className="truncate flex items-center gap-1.5">
-                      <FolderKanban className="w-3.5 h-3.5 text-violet-600 shrink-0" />
-                      {draftProjectId ? (
-                        <span className="truncate">
-                          {draftProjectId}
-                          {linkedProjectInfo?.name ? ` • ${linkedProjectInfo.name}` : ''}
-                        </span>
-                      ) : (
-                        <span className="text-slate-500 font-semibold">
-                          ไม่ผูกโปรเจกต์ (ลิสต์ทั่วไป)
-                        </span>
-                      )}
-                    </span>
-                    <ChevronDown
-                      className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${
-                        isProjectMenuOpen ? 'rotate-180' : ''
-                      }`}
-                    />
-                  </button>
-
-                  {isProjectMenuOpen && (
-                    <div className="absolute left-0 right-0 sm:w-[360px] mt-1.5 bg-white rounded-2xl shadow-xl border border-slate-200 z-30 overflow-hidden">
-                      <div className="p-2 border-b border-slate-100">
-                        <div className="relative flex items-center">
-                          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 pointer-events-none" />
-                          <input
-                            type="text"
-                            value={projectSearchQuery}
-                            onChange={(e) => setProjectSearchQuery(e.target.value)}
-                            placeholder="ค้นหารหัส P-XXXX หรือชื่อโปรเจกต์..."
-                            autoFocus
-                            className="w-full h-9 pl-8 pr-3 rounded-xl bg-slate-100 focus:bg-white border border-transparent focus:border-violet-400 text-xs font-medium text-slate-800 focus:outline-none"
-                          />
-                        </div>
-                      </div>
-                      <div className="max-h-60 overflow-y-auto divide-y divide-slate-100/80">
-                        <button
-                          type="button"
-                          onClick={() => handleSelectProject(null)}
-                          className={`w-full px-3.5 py-2.5 text-left text-xs font-bold flex items-center justify-between hover:bg-slate-50 cursor-pointer ${
-                            !draftProjectId ? 'bg-violet-50/70 text-violet-800' : 'text-slate-600'
-                          }`}
-                        >
-                          <span>ไม่ผูกโปรเจกต์ (ลิสต์ทั่วไป)</span>
-                          {!draftProjectId && <Check className="w-3.5 h-3.5 text-violet-600" />}
-                        </button>
-                        {filteredProjectOptions.map((proj) => {
-                          const isSelected = draftProjectId === proj.id;
-                          return (
-                            <button
-                              key={proj.id}
-                              type="button"
-                              onClick={() => handleSelectProject(proj)}
-                              className={`w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-2 hover:bg-slate-50 cursor-pointer ${
-                                isSelected ? 'bg-violet-50/70' : ''
-                              }`}
-                            >
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-1.5">
-                                  <span className="text-[11px] font-extrabold text-violet-700 bg-violet-50 px-1.5 py-0.5 rounded-md">
-                                    {proj.id}
-                                  </span>
-                                  <span className="text-xs font-bold text-slate-800 truncate">
-                                    {proj.name || '-'}
-                                  </span>
-                                </div>
-                                {(proj.deliveryDate || proj.delivery_date_display || proj.artist || proj.artist_name) && (
-                                  <p className="text-[11px] text-slate-400 truncate mt-0.5">
-                                    {[
-                                      proj.deliveryDate || proj.delivery_date_display,
-                                      proj.artist || proj.artist_name
-                                    ]
-                                      .filter(Boolean)
-                                      .join(' • ')}
-                                  </p>
-                                )}
-                              </div>
-                              {isSelected && <Check className="w-3.5 h-3.5 text-violet-600 shrink-0" />}
-                            </button>
-                          );
-                        })}
-                        {filteredProjectOptions.length === 0 && (
-                          <div className="px-4 py-4 text-center text-xs text-slate-400">
-                            ไม่พบโปรเจกต์ที่ค้นหา
-                          </div>
-                        )}
-                      </div>
-                    </div>
+                  {projectAlbumImages.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setViewerState({
+                          images: projectAlbumImages,
+                          initialIndex: 0,
+                          title: `อัลบั้มรูปโปรเจกต์ ${effectiveProjectId || ''}`
+                        })
+                      }
+                      className="h-8 sm:h-9 px-2 sm:px-2.5 rounded-lg sm:rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer shrink-0"
+                      title="ดูรูปอ้างอิงทั้งหมดของโปรเจกต์"
+                    >
+                      <Images className="w-4 h-4 text-violet-600 shrink-0" />
+                      <span className="hidden sm:inline">รูปโปรเจกต์</span>
+                      <span className="tabular-nums text-[11px] sm:text-xs">({projectAlbumImages.length})</span>
+                    </button>
                   )}
+                </>
+              ) : draftCoverImage ? (
+                <div className="h-8 sm:h-9 p-1 sm:pl-1.5 sm:pr-1.5 rounded-lg sm:rounded-xl bg-violet-50 border border-violet-200/80 text-violet-800 text-xs font-bold inline-flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setPhotoPickerTargetId('__COVER__')}
+                    className="inline-flex items-center gap-1.5 hover:opacity-85 cursor-pointer"
+                    title="เปลี่ยนรูปหลักสำหรับหน้าพิมพ์ (178×127mm)"
+                  >
+                    <img
+                      src={processImageUrl(draftCoverImage)}
+                      alt=""
+                      referrerPolicy="no-referrer"
+                      className="w-6 h-6 rounded-md sm:rounded-lg object-cover border border-violet-200 shrink-0"
+                    />
+                    <span className="hidden sm:inline">รูปหลักใบพิมพ์</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDraftCoverImage('')}
+                    className="w-5 h-5 rounded-md text-violet-400 hover:text-rose-600 hover:bg-white/80 flex items-center justify-center cursor-pointer"
+                    title="เอารูปหลักออก"
+                    aria-label="เอารูปหลักออก"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
                 </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setPhotoPickerTargetId('__COVER__')}
+                  className="w-8 h-8 sm:w-auto sm:h-9 sm:px-2.5 rounded-lg sm:rounded-xl bg-slate-100 hover:bg-violet-50 hover:text-violet-700 border border-slate-200/80 hover:border-violet-200 text-slate-700 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                  title="เลือกรูปหลัก 1 รูปสำหรับหน้าพิมพ์ (178×127mm)"
+                >
+                  <ImageIcon className="w-4 h-4 shrink-0" />
+                  <span className="hidden sm:inline">+ รูปหลักใบพิมพ์</span>
+                </button>
+              )}
 
-                {/* Editable Job / Checklist Code (doc_number) */}
-                <div className="sm:col-span-3">
-                  <label className="block text-[11px] font-bold text-slate-500 mb-1">
-                    รหัสงาน / เช็กลิสต์
-                  </label>
-                  <input
-                    type="text"
-                    value={docNumber}
-                    onChange={(e) => setDocNumber(e.target.value)}
-                    placeholder="CHK-261130-A1B2"
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 font-mono text-xs sm:text-sm font-bold text-slate-800 placeholder:font-normal placeholder:text-slate-400 focus:outline-none"
-                  />
-                </div>
-
-                {/* Editable Checklist Title */}
-                <div className="sm:col-span-5">
-                  <label className="block text-[11px] font-bold text-slate-500 mb-1">
-                    ชื่อลิสรายการ <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={draftTitle}
-                    onChange={(e) => setDraftTitle(e.target.value)}
-                    placeholder="เช่น เตรียมชิ้นงานคอนเสิร์ต หรือ ของออกงานทั่วไป..."
-                    className="w-full h-10 px-3.5 rounded-xl border border-slate-200 focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 text-sm font-bold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:outline-none"
-                  />
-                </div>
-              </div>
+              <button
+                type="button"
+                onClick={handleOpenToolScanner}
+                className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 active:scale-95 transition flex items-center justify-center cursor-pointer shrink-0"
+                title="สแกน QR / Barcode เครื่องมือเข้างาน"
+                aria-label="สแกน QR / Barcode เครื่องมือเข้างาน"
+              >
+                <QrCode className="w-4 h-4 sm:w-5 sm:h-5" />
+              </button>
+              <button
+                type="button"
+                onClick={requestClose}
+                disabled={isEditing && isSaving}
+                className="w-8 h-8 sm:w-9 sm:h-9 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                aria-label="ปิดหน้าต่าง"
+              >
+                <X className="w-4 h-4 sm:w-5 sm:h-5" />
+              </button>
             </div>
-          )}
+          </div>
 
-          {/* Top Segmented Tab Switcher + Progress Strip */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
-            <div className="grid grid-cols-2 p-1 rounded-2xl bg-slate-100 gap-1 sm:w-auto sm:inline-grid">
+          {/* Row 2: Ultra-Slim 1-Line Tabs + Progress % + Missing Filter */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex-1 sm:flex-none grid grid-cols-2 sm:inline-grid p-0.5 rounded-xl bg-slate-100 gap-0.5 min-w-0">
               <button
                 type="button"
                 onClick={() => setActiveTab('production')}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                className={`h-7 sm:h-8 px-2 sm:px-3 rounded-[10px] text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 whitespace-nowrap transition-all cursor-pointer ${
                   activeTab === 'production'
                     ? 'bg-white text-slate-900 shadow-xs'
                     : 'text-slate-500 hover:text-slate-700'
                 }`}
               >
                 <Package className="w-3.5 h-3.5 shrink-0" />
-                <span>เตรียมชิ้นงาน &amp; ธนบัตร</span>
-                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-600 tabular-nums">
+                <span className="sm:hidden">ชิ้นงาน</span>
+                <span className="hidden sm:inline">เตรียมชิ้นงาน &amp; ธนบัตร</span>
+                <span className="px-1.5 py-px rounded-full text-[10px] font-extrabold bg-slate-200/70 text-slate-700 tabular-nums">
                   {productionReadyCount}/{productionParents.length}
                 </span>
               </button>
@@ -2538,19 +2391,20 @@ export default function ProjectChecklistModal({
               <button
                 type="button"
                 onClick={() => setActiveTab('tools')}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                className={`h-7 sm:h-8 px-2 sm:px-3 rounded-[10px] text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 whitespace-nowrap transition-all cursor-pointer ${
                   activeTab === 'tools'
                     ? 'bg-white text-slate-900 shadow-xs'
                     : 'text-slate-500 hover:text-slate-700'
                 }`}
               >
                 <Wrench className="w-3.5 h-3.5 shrink-0" />
-                <span>เครื่องมือ / อุปกรณ์</span>
+                <span className="sm:hidden">อุปกรณ์</span>
+                <span className="hidden sm:inline">เครื่องมือ / อุปกรณ์</span>
                 <span
-                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums ${
+                  className={`px-1.5 py-px rounded-full text-[10px] font-extrabold tabular-nums ${
                     activeBorrowedToolsCount > 0
                       ? 'bg-amber-100 text-amber-800'
-                      : 'bg-slate-100 text-slate-600'
+                      : 'bg-slate-200/70 text-slate-700'
                   }`}
                 >
                   {toolsCustody.length + toolParents.length}
@@ -2559,9 +2413,9 @@ export default function ProjectChecklistModal({
             </div>
 
             {activeTab === 'production' && (
-              <div className="flex items-center justify-between sm:justify-end gap-3">
-                <div className="flex items-center gap-2">
-                  <div className="w-20 h-2 rounded-full bg-slate-100 overflow-hidden">
+              <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+                <div className="hidden sm:flex items-center gap-2">
+                  <div className="w-16 h-1.5 rounded-full bg-slate-100 overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all duration-300 ${
                         summary.progressPct === 100 && summary.totalMain > 0
@@ -2576,26 +2430,252 @@ export default function ProjectChecklistModal({
                   </span>
                 </div>
 
+                <span
+                  className={`sm:hidden text-[11px] font-extrabold tabular-nums ${
+                    summary.progressPct === 100 && summary.totalMain > 0
+                      ? 'text-emerald-600'
+                      : 'text-violet-700'
+                  }`}
+                >
+                  {summary.progressPct}%
+                </span>
+
                 {!isEditing && productionParents.length > 0 && (
                   <button
                     type="button"
                     onClick={() => setOnlyMissing((v) => !v)}
-                    className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-colors cursor-pointer ${
+                    className={`h-7 sm:h-8 px-2 sm:px-2.5 rounded-lg text-[11px] font-bold border whitespace-nowrap transition-colors cursor-pointer ${
                       onlyMissing
                         ? 'bg-amber-50 border-amber-300 text-amber-800'
                         : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
                     }`}
                   >
-                    ดูเฉพาะที่ยังขาด
+                    <span className="sm:hidden">ยังขาด</span>
+                    <span className="hidden sm:inline">ดูเฉพาะที่ยังขาด</span>
                   </button>
                 )}
               </div>
             )}
           </div>
+
+          {/* Edge-to-Edge 2.5px Progress Hairline */}
+          {activeTab === 'production' && (
+            <div className="absolute inset-x-0 bottom-0 h-[2.5px] bg-slate-100 overflow-hidden">
+              <div
+                className={`h-full transition-all duration-300 ${
+                  summary.progressPct === 100 && summary.totalMain > 0
+                    ? 'bg-emerald-500'
+                    : 'theme-logo-bg'
+                }`}
+                style={{ width: `${summary.progressPct}%` }}
+              />
+            </div>
+          )}
         </div>
 
         {/* ======================== MODAL BODY ======================== */}
-        <div className="flex-1 min-h-0 overflow-y-auto bg-[#F8FAFC] px-4 sm:px-6 py-4 space-y-3">
+        <div className="flex-1 min-h-0 overflow-y-auto bg-[#F8FAFC] px-3 sm:px-6 py-3 sm:py-4 space-y-2.5 sm:space-y-3">
+          {/* Mobile-only Linked Project Info Strip (scrolls with body) */}
+          {!isEditing &&
+            !isLoading &&
+            (linkedProjectInfo?.delivery_date_display ||
+              linkedProjectInfo?.artist_name ||
+              linkedProjectInfo?.location_name) && (
+              <div className="sm:hidden px-3 py-2 rounded-xl bg-white border border-slate-200/80 text-[11px] text-slate-600 flex flex-wrap items-center gap-x-3 gap-y-1">
+                {linkedProjectInfo.delivery_date_display && (
+                  <span className="inline-flex items-center gap-1">
+                    <Calendar className="w-3 h-3 text-slate-400 shrink-0" />
+                    <span>{linkedProjectInfo.delivery_date_display}</span>
+                  </span>
+                )}
+                {linkedProjectInfo.artist_name && (
+                  <span className="inline-flex items-center gap-1">
+                    <User className="w-3 h-3 text-slate-400 shrink-0" />
+                    <span>{linkedProjectInfo.artist_name}</span>
+                  </span>
+                )}
+                {linkedProjectInfo.location_name && (
+                  <span className="inline-flex items-center gap-1 min-w-0">
+                    <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
+                    <span className="truncate max-w-[200px]">{linkedProjectInfo.location_name}</span>
+                    {linkedProjectInfo.map_link && (
+                      <a
+                        href={linkedProjectInfo.map_link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-violet-600 inline-flex items-center"
+                        title="เปิดแผนที่"
+                      >
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
+                  </span>
+                )}
+              </div>
+            )}
+
+          {/* Collapsible Edit Metadata Card (scrolls with body — collapsed by default on Edit so list gets ~80% of screen!) */}
+          {isEditing && !isLoading && (
+            <div className="rounded-2xl bg-white border border-slate-200/80 shadow-2xs overflow-visible">
+              <button
+                type="button"
+                onClick={() => setIsEditMetaExpanded((v) => !v)}
+                className="w-full px-3 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-slate-50/70 rounded-2xl transition-colors cursor-pointer"
+              >
+                <div className="min-w-0 flex-1 flex items-center gap-2">
+                  <span className="w-6 h-6 rounded-lg bg-violet-50 text-violet-600 flex items-center justify-center shrink-0">
+                    <Pencil className="w-3.5 h-3.5" />
+                  </span>
+                  <span className="text-xs font-extrabold text-slate-800 shrink-0">ข้อมูลลิสต์</span>
+                  <span className="text-slate-300 shrink-0">•</span>
+                  <span className="text-xs font-semibold text-slate-600 truncate">
+                    {draftTitle.trim() || 'ยังไม่ระบุชื่อ'}
+                  </span>
+                </div>
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-violet-600 shrink-0">
+                  <span>{isEditMetaExpanded ? 'ซ่อน' : 'แก้ไขหัวข้อ/รหัส'}</span>
+                  <ChevronDown
+                    className={`w-4 h-4 transition-transform duration-200 ${
+                      isEditMetaExpanded ? 'rotate-180' : ''
+                    }`}
+                  />
+                </span>
+              </button>
+
+              {isEditMetaExpanded && (
+                <div className="px-3 pb-3 pt-2.5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-12 gap-2.5 sm:gap-3">
+                  {/* Editable Checklist Title */}
+                  <div className="sm:col-span-5">
+                    <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                      ชื่อลิสรายการ <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={draftTitle}
+                      onChange={(e) => setDraftTitle(e.target.value)}
+                      placeholder="เช่น เตรียมชิ้นงานคอนเสิร์ต หรือ ของออกงานทั่วไป..."
+                      className="w-full h-9 sm:h-10 px-3 rounded-xl border border-slate-200 focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 text-sm font-bold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:outline-none"
+                    />
+                  </div>
+
+                  {/* Searchable Project Dropdown */}
+                  <div className="sm:col-span-4 relative" ref={projectMenuRef}>
+                    <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                      ผูกโปรเจกต์ (ไม่บังคับ)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setIsProjectMenuOpen((v) => !v)}
+                      className="w-full h-9 sm:h-10 px-3 rounded-xl border border-slate-200 hover:border-slate-300 bg-slate-50/70 hover:bg-white text-left flex items-center justify-between gap-2 text-xs font-bold text-slate-800 transition-colors cursor-pointer"
+                    >
+                      <span className="truncate flex items-center gap-1.5">
+                        <FolderKanban className="w-3.5 h-3.5 text-violet-600 shrink-0" />
+                        {draftProjectId ? (
+                          <span className="truncate">
+                            {draftProjectId}
+                            {linkedProjectInfo?.name ? ` • ${linkedProjectInfo.name}` : ''}
+                          </span>
+                        ) : (
+                          <span className="text-slate-500 font-semibold">
+                            ไม่ผูกโปรเจกต์ (ลิสต์ทั่วไป)
+                          </span>
+                        )}
+                      </span>
+                      <ChevronDown
+                        className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${
+                          isProjectMenuOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+
+                    {isProjectMenuOpen && (
+                      <div className="absolute left-0 right-0 sm:w-[360px] mt-1.5 bg-white rounded-2xl shadow-xl border border-slate-200 z-30 overflow-hidden">
+                        <div className="p-2 border-b border-slate-100">
+                          <div className="relative flex items-center">
+                            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 pointer-events-none" />
+                            <input
+                              type="text"
+                              value={projectSearchQuery}
+                              onChange={(e) => setProjectSearchQuery(e.target.value)}
+                              placeholder="ค้นหารหัส P-XXXX หรือชื่อโปรเจกต์..."
+                              autoFocus
+                              className="w-full h-9 pl-8 pr-3 rounded-xl bg-slate-100 focus:bg-white border border-transparent focus:border-violet-400 text-xs font-medium text-slate-800 focus:outline-none"
+                            />
+                          </div>
+                        </div>
+                        <div className="max-h-60 overflow-y-auto divide-y divide-slate-100/80">
+                          <button
+                            type="button"
+                            onClick={() => handleSelectProject(null)}
+                            className={`w-full px-3.5 py-2.5 text-left text-xs font-bold flex items-center justify-between hover:bg-slate-50 cursor-pointer ${
+                              !draftProjectId ? 'bg-violet-50/70 text-violet-800' : 'text-slate-600'
+                            }`}
+                          >
+                            <span>ไม่ผูกโปรเจกต์ (ลิสต์ทั่วไป)</span>
+                            {!draftProjectId && <Check className="w-3.5 h-3.5 text-violet-600" />}
+                          </button>
+                          {filteredProjectOptions.map((proj) => {
+                            const isSelected = draftProjectId === proj.id;
+                            return (
+                              <button
+                                key={proj.id}
+                                type="button"
+                                onClick={() => handleSelectProject(proj)}
+                                className={`w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-2 hover:bg-slate-50 cursor-pointer ${
+                                  isSelected ? 'bg-violet-50/70' : ''
+                                }`}
+                              >
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="text-[11px] font-extrabold text-violet-700 bg-violet-50 px-1.5 py-0.5 rounded-md">
+                                      {proj.id}
+                                    </span>
+                                    <span className="text-xs font-bold text-slate-800 truncate">
+                                      {proj.name || '-'}
+                                    </span>
+                                  </div>
+                                  {(proj.deliveryDate || proj.delivery_date_display || proj.artist || proj.artist_name) && (
+                                    <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                                      {[
+                                        proj.deliveryDate || proj.delivery_date_display,
+                                        proj.artist || proj.artist_name
+                                      ]
+                                        .filter(Boolean)
+                                        .join(' • ')}
+                                    </p>
+                                  )}
+                                </div>
+                                {isSelected && <Check className="w-3.5 h-3.5 text-violet-600 shrink-0" />}
+                              </button>
+                            );
+                          })}
+                          {filteredProjectOptions.length === 0 && (
+                            <div className="px-4 py-4 text-center text-xs text-slate-400">
+                              ไม่พบโปรเจกต์ที่ค้นหา
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Editable Job / Checklist Code (doc_number) */}
+                  <div className="sm:col-span-3">
+                    <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                      รหัสงาน / เช็กลิสต์
+                    </label>
+                    <input
+                      type="text"
+                      value={docNumber}
+                      onChange={(e) => setDocNumber(e.target.value)}
+                      placeholder="CHK-261130-A1B2"
+                      className="w-full h-9 sm:h-10 px-3 rounded-xl border border-slate-200 focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 font-mono text-xs sm:text-sm font-bold text-slate-800 placeholder:font-normal placeholder:text-slate-400 focus:outline-none"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
           {isLoading ? (
             <div className="py-16 flex flex-col items-center justify-center gap-3 text-slate-400">
               <Loader2 className="w-7 h-7 animate-spin text-violet-600" />
@@ -2693,15 +2773,15 @@ export default function ProjectChecklistModal({
                         }`}
                       >
                         {/* Parent Row */}
-                        <div className="p-3.5 sm:p-4 flex items-start gap-3.5">
+                        <div className="p-2.5 sm:p-4 flex items-start gap-2.5 sm:gap-3.5">
                           {/* Large 1:1 Square Thumbnail or Banknote Icon Badge (Left) */}
                           {isBanknote ? (
                             <div
-                              className={`w-24 h-24 sm:w-28 sm:h-28 aspect-square rounded-2xl border transition-colors flex flex-col items-center justify-center shrink-0 ${banknoteTheme.badgeCls}`}
+                              className={`w-16 h-16 sm:w-24 sm:h-24 aspect-square rounded-xl sm:rounded-2xl border transition-colors flex flex-col items-center justify-center shrink-0 ${banknoteTheme.badgeCls}`}
                             >
-                              <Banknote className="w-7 h-7 sm:w-8 sm:h-8" />
+                              <Banknote className="w-5 h-5 sm:w-7 sm:h-7" />
                               {denom > 0 && (
-                                <span className="text-sm font-extrabold leading-none mt-1.5 tabular-nums">
+                                <span className="text-xs sm:text-sm font-extrabold leading-none mt-1 sm:mt-1.5 tabular-nums">
                                   {denom}
                                 </span>
                               )}
@@ -2720,7 +2800,7 @@ export default function ProjectChecklistModal({
                                   });
                                 }
                               }}
-                              className="relative w-24 h-24 sm:w-28 sm:h-28 aspect-square rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 shrink-0 cursor-pointer group"
+                              className="relative w-16 h-16 sm:w-24 sm:h-24 aspect-square rounded-xl sm:rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 shrink-0 cursor-pointer group"
                               title={isEditing ? 'เปลี่ยนหรือเพิ่มรูปภาพ' : 'แตะเพื่อขยายรูปภาพ'}
                             >
                               <img
@@ -2730,7 +2810,7 @@ export default function ProjectChecklistModal({
                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                               />
                               {imgs.length > 1 && (
-                                <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-slate-900/75 text-white text-[10px] font-bold tabular-nums">
+                                <span className="absolute bottom-1 right-1 sm:bottom-1.5 sm:right-1.5 px-1.5 py-0.5 rounded-md bg-slate-900/75 text-white text-[10px] font-bold tabular-nums">
                                   +{imgs.length - 1}
                                 </span>
                               )}
@@ -2739,13 +2819,20 @@ export default function ProjectChecklistModal({
                             <button
                               type="button"
                               onClick={() => setPhotoPickerTargetId(item.id)}
-                              className="w-24 h-24 sm:w-28 sm:h-28 aspect-square rounded-2xl border border-dashed border-slate-300 hover:border-violet-400 hover:bg-violet-50/40 text-slate-400 hover:text-violet-600 flex flex-col items-center justify-center gap-1.5 shrink-0 transition-colors cursor-pointer"
+                              className="w-16 h-16 sm:w-24 sm:h-24 aspect-square rounded-xl sm:rounded-2xl border border-dashed border-slate-300 hover:border-violet-400 hover:bg-violet-50/40 text-slate-400 hover:text-violet-600 flex flex-col items-center justify-center gap-1 shrink-0 transition-colors cursor-pointer"
                               title="แนบรูปภาพอ้างอิง"
                             >
-                              <ImageIcon className="w-6 h-6" />
-                              <span className="text-xs font-bold">+ รูป</span>
+                              <ImageIcon className="w-5 h-5 sm:w-6 sm:h-6" />
+                              <span className="text-[11px] sm:text-xs font-bold">+ รูป</span>
                             </button>
-                          ) : null}
+                          ) : (
+                            <div
+                              className="w-16 h-16 sm:w-24 sm:h-24 aspect-square rounded-xl sm:rounded-2xl border border-slate-200/80 bg-slate-50 text-slate-300 flex items-center justify-center shrink-0"
+                              aria-hidden="true"
+                            >
+                              <ImageIcon className="w-5 h-5 sm:w-7 sm:h-7" />
+                            </div>
+                          )}
 
                           {/* Center Content */}
                           <div className="min-w-0 flex-1 space-y-1.5">
@@ -2778,21 +2865,32 @@ export default function ProjectChecklistModal({
                                         else itemInputRefs.current.delete(item.id);
                                       }}
                                       type="number"
+                                      inputMode="numeric"
                                       min="1"
-                                      value={reqQty || ''}
+                                      value={item.required_qty === '' ? '' : (reqQty || '')}
                                       onChange={(e) => {
-                                        const val = Math.max(1, parseInt(e.target.value, 10) || 1);
-                                        updateDraftItem(item.id, {
-                                          required_qty: val,
-                                          quantity: val
-                                        });
+                                        const raw = e.target.value;
+                                        if (raw === '') {
+                                          updateDraftItem(item.id, { required_qty: '', quantity: '' });
+                                          return;
+                                        }
+                                        const val = parseInt(raw, 10);
+                                        if (Number.isFinite(val) && val >= 0) {
+                                          updateDraftItem(item.id, { required_qty: val, quantity: val });
+                                        }
                                       }}
-                                      className={`w-20 h-9 px-2.5 rounded-xl border border-slate-200 text-sm font-extrabold text-slate-900 text-center tabular-nums focus:outline-none ${banknoteTheme.inputFocus}`}
+                                      onBlur={() => {
+                                        const safe = Math.max(1, parseInt(item.required_qty, 10) || 1);
+                                        if (item.required_qty !== safe) {
+                                          updateDraftItem(item.id, { required_qty: safe, quantity: safe });
+                                        }
+                                      }}
+                                      className={`w-16 sm:w-20 h-9 px-2 rounded-xl border border-slate-200 text-sm font-extrabold text-slate-900 text-center tabular-nums focus:outline-none ${banknoteTheme.inputFocus}`}
                                     />
                                     <span className="text-sm font-bold text-slate-700">ใบ</span>
                                   </div>
                                 ) : (
-                                  <div className="flex flex-col sm:flex-row gap-2">
+                                  <div className="flex items-center gap-1.5 sm:gap-2">
                                     <input
                                       ref={(el) => {
                                         if (el) itemInputRefs.current.set(item.id, el);
@@ -2814,32 +2912,41 @@ export default function ProjectChecklistModal({
                                         }
                                       }}
                                       placeholder="พิมพ์ชื่อรายการชิ้นงาน..."
-                                      className="flex-1 h-9 px-3 rounded-xl border border-slate-200 focus:border-violet-500 text-sm font-bold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:outline-none"
+                                      className="flex-1 min-w-0 h-9 px-2.5 sm:px-3 rounded-xl border border-slate-200 focus:border-violet-500 text-sm font-bold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:outline-none"
                                     />
-                                    <div className="flex items-center gap-1.5 shrink-0">
-                                      <input
-                                        type="number"
-                                        min="1"
-                                        value={reqQty || ''}
-                                        onChange={(e) => {
-                                          const val = Math.max(1, Number(e.target.value) || 1);
-                                          updateDraftItem(item.id, {
-                                            required_qty: val,
-                                            quantity: val
-                                          });
-                                        }}
-                                        className="w-16 h-9 px-2 rounded-xl border border-slate-200 text-sm font-bold text-center tabular-nums focus:outline-none focus:border-violet-500"
-                                      />
-                                      <input
-                                        type="text"
-                                        value={item.unit || ''}
-                                        onChange={(e) =>
-                                          updateDraftItem(item.id, { unit: e.target.value })
+                                    <input
+                                      type="number"
+                                      inputMode="numeric"
+                                      min="1"
+                                      value={item.required_qty === '' ? '' : (reqQty || '')}
+                                      onChange={(e) => {
+                                        const raw = e.target.value;
+                                        if (raw === '') {
+                                          updateDraftItem(item.id, { required_qty: '', quantity: '' });
+                                          return;
                                         }
-                                        placeholder="หน่วย"
-                                        className="w-16 h-9 px-2 rounded-xl border border-slate-200 text-xs font-bold text-center text-slate-700 focus:outline-none focus:border-violet-500"
-                                      />
-                                    </div>
+                                        const val = Number(raw);
+                                        if (Number.isFinite(val) && val >= 0) {
+                                          updateDraftItem(item.id, { required_qty: val, quantity: val });
+                                        }
+                                      }}
+                                      onBlur={() => {
+                                        const safe = Math.max(1, Number(item.required_qty) || 1);
+                                        if (item.required_qty !== safe) {
+                                          updateDraftItem(item.id, { required_qty: safe, quantity: safe });
+                                        }
+                                      }}
+                                      className="w-12 sm:w-16 h-9 px-1.5 sm:px-2 rounded-xl border border-slate-200 text-sm font-bold text-center tabular-nums shrink-0 focus:outline-none focus:border-violet-500"
+                                    />
+                                    <input
+                                      type="text"
+                                      value={item.unit || ''}
+                                      onChange={(e) =>
+                                        updateDraftItem(item.id, { unit: e.target.value })
+                                      }
+                                      placeholder="หน่วย"
+                                      className="w-12 sm:w-16 h-9 px-1.5 sm:px-2 rounded-xl border border-slate-200 text-xs font-bold text-center text-slate-700 shrink-0 focus:outline-none focus:border-violet-500"
+                                    />
                                   </div>
                                 )}
 
@@ -2913,21 +3020,21 @@ export default function ProjectChecklistModal({
 
                             {/* Edit Mode Row Actions: + แยกรายการย่อย (when no subs yet) + inline Workpiece <-> Banknote switch */}
                             {isEditing && (
-                              <div className="flex flex-wrap items-center gap-2 pt-1">
+                              <div className="flex items-center justify-between sm:justify-start gap-1.5 pt-1">
                                 {subItems.length === 0 && (
                                   <button
                                     type="button"
                                     onClick={() => handleInstantAddSubItem(item)}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-violet-50 hover:text-violet-700 text-slate-600 text-[11px] font-bold transition-colors cursor-pointer"
+                                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-2 sm:px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-violet-50 hover:text-violet-700 text-slate-600 text-[10.5px] sm:text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer"
                                   >
-                                    <Plus className="w-3 h-3" />
+                                    <Plus className="w-3 h-3 shrink-0" />
                                     <span>แยกรายการย่อย</span>
                                   </button>
                                 )}
                                 <button
                                   type="button"
                                   onClick={() => handleToggleItemKind(item)}
-                                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                                  className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-2 sm:px-2.5 py-1 rounded-lg text-[10.5px] sm:text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
                                     isBanknote
                                       ? 'bg-slate-100 hover:bg-violet-50 hover:text-violet-700 text-slate-600'
                                       : 'bg-emerald-50/80 hover:bg-emerald-100 text-emerald-700'
@@ -2935,12 +3042,12 @@ export default function ProjectChecklistModal({
                                 >
                                   {isBanknote ? (
                                     <>
-                                      <Package className="w-3 h-3" />
+                                      <Package className="w-3 h-3 shrink-0" />
                                       <span>เปลี่ยนเป็นชิ้นงาน</span>
                                     </>
                                   ) : (
                                     <>
-                                      <Banknote className="w-3 h-3" />
+                                      <Banknote className="w-3 h-3 shrink-0" />
                                       <span>เปลี่ยนเป็นธนบัตร</span>
                                     </>
                                   )}
@@ -2982,7 +3089,7 @@ export default function ProjectChecklistModal({
                                     roundedClass="rounded-xl"
                                   >
                                   <div
-                                    className={`p-2.5 sm:p-3 rounded-xl border flex items-center gap-3 transition-colors ${
+                                    className={`p-2 sm:p-3 rounded-xl border flex items-center gap-2 sm:gap-3 transition-colors ${
                                       subReady
                                         ? 'bg-emerald-50/40 border-emerald-200/70'
                                         : 'bg-slate-50/80 border-slate-200/70'
@@ -3002,7 +3109,7 @@ export default function ProjectChecklistModal({
                                             });
                                           }
                                         }}
-                                        className="w-16 h-16 sm:w-20 sm:h-20 aspect-square rounded-xl overflow-hidden border border-slate-200 bg-white shrink-0 cursor-pointer group"
+                                        className="w-12 h-12 sm:w-16 sm:h-16 aspect-square rounded-xl overflow-hidden border border-slate-200 bg-white shrink-0 cursor-pointer group"
                                         title={isEditing ? 'เปลี่ยนหรือเพิ่มรูปภาพ' : 'แตะเพื่อขยายรูปภาพ'}
                                       >
                                         <img
@@ -3016,16 +3123,23 @@ export default function ProjectChecklistModal({
                                       <button
                                         type="button"
                                         onClick={() => setPhotoPickerTargetId(sub.id)}
-                                        className="w-16 h-16 sm:w-20 sm:h-20 aspect-square rounded-xl border border-dashed border-slate-300 hover:border-violet-400 hover:bg-violet-50/40 text-slate-400 hover:text-violet-600 flex flex-col items-center justify-center gap-1 shrink-0 transition-colors cursor-pointer"
+                                        className="w-12 h-12 sm:w-16 sm:h-16 aspect-square rounded-xl border border-dashed border-slate-300 hover:border-violet-400 hover:bg-violet-50/40 text-slate-400 hover:text-violet-600 flex flex-col items-center justify-center gap-0.5 shrink-0 transition-colors cursor-pointer"
                                         title="แนบรูปภาพรายการย่อย"
                                       >
-                                        <ImageIcon className="w-5 h-5" />
-                                        <span className="text-[11px] font-bold">+ รูป</span>
+                                        <ImageIcon className="w-4 h-4 sm:w-5 sm:h-5" />
+                                        <span className="text-[10px] sm:text-[11px] font-bold">+ รูป</span>
                                       </button>
-                                    ) : null}
+                                    ) : (
+                                      <div
+                                        className="w-12 h-12 sm:w-16 sm:h-16 aspect-square rounded-xl border border-slate-200/80 bg-white text-slate-300 flex items-center justify-center shrink-0"
+                                        aria-hidden="true"
+                                      >
+                                        <ImageIcon className="w-5 h-5 sm:w-6 sm:h-6" />
+                                      </div>
+                                    )}
 
                                     {isEditing ? (
-                                      <div className="flex-1 min-w-0 flex flex-wrap sm:flex-nowrap items-center gap-1.5">
+                                      <div className="flex-1 min-w-0 flex items-center gap-1.5">
                                         <input
                                           ref={(el) => {
                                             if (el) itemInputRefs.current.set(sub.id, el);
@@ -3053,20 +3167,31 @@ export default function ProjectChecklistModal({
                                               ? 'รูปแบบ เช่น พับผีเสื้อ, พับดอกกุหลาบ...'
                                               : 'ชื่อรายการย่อย เช่น แผงซ้าย, แผงกลาง...'
                                           }
-                                          className="flex-1 min-w-[120px] h-9 px-2.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-800 placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:border-violet-500"
+                                          className="flex-1 min-w-0 h-9 px-2 sm:px-2.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-800 placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:border-violet-500"
                                         />
                                         <input
                                           type="number"
+                                          inputMode="numeric"
                                           min="1"
-                                          value={subQtyVal || ''}
+                                          value={sub.required_qty === '' ? '' : (subQtyVal || '')}
                                           onChange={(e) => {
-                                            const val = Math.max(1, Number(e.target.value) || 1);
-                                            updateDraftItem(sub.id, {
-                                              required_qty: val,
-                                              quantity: val
-                                            });
+                                            const raw = e.target.value;
+                                            if (raw === '') {
+                                              updateDraftItem(sub.id, { required_qty: '', quantity: '' });
+                                              return;
+                                            }
+                                            const val = Number(raw);
+                                            if (Number.isFinite(val) && val >= 0) {
+                                              updateDraftItem(sub.id, { required_qty: val, quantity: val });
+                                            }
                                           }}
-                                          className="w-16 h-9 px-2 rounded-lg bg-white border border-slate-200 text-xs font-bold text-center tabular-nums focus:outline-none focus:border-violet-500"
+                                          onBlur={() => {
+                                            const safe = Math.max(1, Number(sub.required_qty) || 1);
+                                            if (sub.required_qty !== safe) {
+                                              updateDraftItem(sub.id, { required_qty: safe, quantity: safe });
+                                            }
+                                          }}
+                                          className="w-12 sm:w-16 h-9 px-1.5 sm:px-2 rounded-lg bg-white border border-slate-200 text-xs font-bold text-center tabular-nums shrink-0 focus:outline-none focus:border-violet-500"
                                         />
                                         <span className="text-xs font-bold text-slate-500 shrink-0">
                                           {isBanknote ? 'ใบ' : sub.unit || 'ชิ้น'}
@@ -3469,13 +3594,20 @@ export default function ProjectChecklistModal({
                           ready ? 'border-emerald-200/70 bg-emerald-50/15' : 'border-slate-200/80'
                         }`}
                       >
-                        {tpThumb && (
+                        {tpThumb ? (
                           <img
                             src={tpThumb}
                             alt={tp.description || ''}
                             referrerPolicy="no-referrer"
                             className="w-12 h-12 aspect-square rounded-xl object-cover border border-slate-200 shrink-0"
                           />
+                        ) : (
+                          <div
+                            className="w-12 h-12 aspect-square rounded-xl border border-slate-200/80 bg-slate-50 text-slate-300 flex items-center justify-center shrink-0"
+                            aria-hidden="true"
+                          >
+                            <ImageIcon className="w-5 h-5" />
+                          </div>
                         )}
 
                         {isEditing ? (
@@ -3624,7 +3756,7 @@ export default function ProjectChecklistModal({
             key={activeUndo.id}
             role="status"
             aria-live="polite"
-            className="absolute bottom-[78px] inset-x-0 px-4 flex justify-center z-30 pointer-events-none animate-in fade-in slide-in-from-bottom-2 duration-150"
+            className="absolute bottom-[66px] sm:bottom-[74px] inset-x-0 px-4 flex justify-center z-30 pointer-events-none animate-in fade-in slide-in-from-bottom-2 duration-150"
           >
             <style>{`@keyframes checklistUndoShrink{from{transform:scaleX(1)}to{transform:scaleX(0)}}`}</style>
             <div className="pointer-events-auto relative overflow-hidden w-full max-w-md bg-slate-900/95 text-white shadow-2xl border border-slate-700/80 rounded-2xl backdrop-blur-md">
@@ -3673,24 +3805,25 @@ export default function ProjectChecklistModal({
         )}
 
         {/* ======================== STICKY MODAL FOOTER ======================== */}
-        <div className="px-4 sm:px-6 py-3.5 border-t border-slate-100 bg-white flex items-center justify-between gap-3 shrink-0">
+        <div className="px-3 sm:px-6 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] border-t border-slate-100 bg-white flex items-center justify-between gap-2.5 shrink-0">
           {!isEditing ? (
             <>
               <button
                 type="button"
                 onClick={handlePrintA4}
-                className="h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-colors cursor-pointer"
+                className="h-9 sm:h-10 px-3 sm:px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 sm:gap-2 transition-colors cursor-pointer"
               >
-                <Printer className="w-4 h-4 text-slate-500" />
-                <span>พิมพ์ใบเช็กของ A4</span>
+                <Printer className="w-4 h-4 text-slate-500 shrink-0" />
+                <span className="sm:hidden">พิมพ์ A4</span>
+                <span className="hidden sm:inline">พิมพ์ใบเช็กของ A4</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleEnterEditMode}
-                className="h-10 px-5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 shadow-xs active:scale-[0.98] transition-all cursor-pointer"
+                className="h-9 sm:h-10 px-4 sm:px-5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 sm:gap-2 shadow-xs active:scale-[0.98] transition-all cursor-pointer"
               >
-                <Pencil className="w-4 h-4" />
+                <Pencil className="w-4 h-4 shrink-0" />
                 <span>แก้ไข</span>
               </button>
             </>
@@ -3700,7 +3833,7 @@ export default function ProjectChecklistModal({
                 type="button"
                 onClick={handleCancelEdit}
                 disabled={isSaving}
-                className="h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-bold transition-colors cursor-pointer disabled:opacity-50"
+                className="h-9 sm:h-10 px-3.5 sm:px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-bold transition-colors cursor-pointer disabled:opacity-50"
               >
                 ยกเลิก
               </button>
@@ -3709,7 +3842,7 @@ export default function ProjectChecklistModal({
                 type="button"
                 onClick={handleSaveDocument}
                 disabled={isSaving}
-                className="theme-logo-bg h-10 px-6 rounded-xl text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 shadow-sm hover:opacity-95 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60"
+                className="theme-logo-bg h-9 sm:h-10 px-5 sm:px-6 rounded-xl text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 sm:gap-2 shadow-sm hover:opacity-95 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60"
               >
                 {isSaving ? (
                   <Loader2 className="w-4 h-4 animate-spin" />

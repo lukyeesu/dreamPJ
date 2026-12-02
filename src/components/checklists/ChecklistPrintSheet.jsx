@@ -352,12 +352,12 @@ export function buildChecklistPrintHtml({
     }
     tr { page-break-inside: avoid; }
     .col-num { width: 34px; text-align: center; font-weight: 700; color: #475569; }
-    .col-img { width: 56px; text-align: center; }
+    .col-img { width: calc(1in + 16px); text-align: center; }
     .col-qty { width: 84px; text-align: right; font-weight: 700; white-space: nowrap; }
     .col-ready { width: 64px; text-align: center; vertical-align: middle; }
     .thumb {
-      width: 44px;
-      height: 44px;
+      width: 1in;
+      height: 1in;
       object-fit: cover;
       border-radius: 6px;
       border: 1px solid #cbd5e1;
@@ -365,8 +365,8 @@ export function buildChecklistPrintHtml({
       margin: 0 auto;
     }
     .thumb-placeholder {
-      width: 44px;
-      height: 44px;
+      width: 1in;
+      height: 1in;
       border-radius: 6px;
       border: 1px dashed #cbd5e1;
       color: #94a3b8;
@@ -374,7 +374,7 @@ export function buildChecklistPrintHtml({
       align-items: center;
       justify-content: center;
       margin: 0 auto;
-      font-size: 12px;
+      font-size: 14px;
     }
     .thumb-banknote {
       border-style: solid;
@@ -382,7 +382,7 @@ export function buildChecklistPrintHtml({
       background: #ecfdf5;
       color: #047857;
       font-weight: 800;
-      font-size: 16px;
+      font-size: 22px;
     }
     .item-title { font-weight: 700; color: #0f172a; font-size: 12px; }
     .item-note { font-size: 11px; color: #475569; margin-top: 2px; }
@@ -436,8 +436,8 @@ export function buildChecklistPrintHtml({
       gap: 8px;
     }
     .sub-thumb {
-      width: 36px;
-      height: 36px;
+      width: 1in;
+      height: 1in;
       object-fit: cover;
       border-radius: 6px;
       border: 1px solid #cbd5e1;
@@ -544,7 +544,7 @@ export function buildChecklistPrintHtml({
     <thead>
       <tr>
         <th style="width: 34px; text-align: center;">#</th>
-        <th style="width: 56px; text-align: center;">รูป</th>
+        <th style="width: calc(1in + 16px); text-align: center;">รูป</th>
         <th>รายการชิ้นงาน / รายละเอียดย่อย</th>
         <th style="width: 84px; text-align: right;">จำนวน</th>
         <th style="width: 64px; text-align: center;">พร้อม</th>
