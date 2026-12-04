@@ -633,7 +633,7 @@ function WarehouseToolCombobox({
           </span>
           {boundStatus && (
             <span
-              className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+              className={`px-2 py-0.5 rounded-full text-xs font-bold border ${
                 boundStatus === 'BORROWED'
                   ? 'bg-amber-50 text-amber-800 border-amber-200'
                   : boundStatus === 'AVAILABLE'
@@ -683,7 +683,7 @@ function WarehouseToolCombobox({
                 {/* Serialized Tools (individual unit codes + live in-use status) */}
                 {unitsList.length > 0 && (
                   <div>
-                    <div className="px-3 py-1.5 bg-slate-50 text-[10px] font-extrabold text-slate-500 sticky top-0 z-10 border-b border-slate-100">
+                    <div className="px-3 py-1.5 bg-slate-50 text-xs font-extrabold text-slate-500 sticky top-0 z-10 border-b border-slate-100">
                       เครื่องมือรายชิ้น (ผูกรหัสเครื่องมือ)
                     </div>
                     <div className="divide-y divide-slate-100/80">
@@ -715,6 +715,8 @@ function WarehouseToolCombobox({
                               <img
                                 src={thumb}
                                 alt=""
+                                loading="lazy"
+                                decoding="async"
                                 referrerPolicy="no-referrer"
                                 className="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0"
                               />
@@ -728,13 +730,13 @@ function WarehouseToolCombobox({
                                 <span className="text-xs font-bold text-slate-800 truncate">
                                   {u.item_name || u.name || 'เครื่องมือ'}
                                 </span>
-                                <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[10px] font-bold shrink-0">
+                                <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-xs font-bold shrink-0">
                                   {u.unit_code}
                                 </span>
                               </div>
                               <div className="mt-1">
                                 <span
-                                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${st.cls}`}
+                                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold border ${st.cls}`}
                                 >
                                   {st.label}
                                 </span>
@@ -750,7 +752,7 @@ function WarehouseToolCombobox({
                 {/* Warehouse Stock Items (materials / equipment / tool groups with stock counts) */}
                 {stockList.length > 0 && (
                   <div>
-                    <div className="px-3 py-1.5 bg-slate-50 text-[10px] font-extrabold text-slate-500 sticky top-0 z-10 border-b border-slate-100">
+                    <div className="px-3 py-1.5 bg-slate-50 text-xs font-extrabold text-slate-500 sticky top-0 z-10 border-b border-slate-100">
                       วัสดุ / อุปกรณ์ในคลังสินค้า
                     </div>
                     <div className="divide-y divide-slate-100/80">
@@ -813,6 +815,8 @@ function WarehouseToolCombobox({
                               <img
                                 src={thumb}
                                 alt=""
+                                loading="lazy"
+                                decoding="async"
                                 referrerPolicy="no-referrer"
                                 className="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0"
                               />
@@ -827,19 +831,19 @@ function WarehouseToolCombobox({
                                   {it.name}
                                 </span>
                                 {it.code && (
-                                  <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-[10px] font-bold shrink-0">
+                                  <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-xs font-bold shrink-0">
                                     {it.code}
                                   </span>
                                 )}
                               </div>
                               <div className="mt-1 flex items-center gap-1.5 flex-wrap">
                                 <span
-                                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border tabular-nums ${stockBadgeCls}`}
+                                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold border tabular-nums ${stockBadgeCls}`}
                                 >
                                   {stockBadgeLabel}
                                 </span>
                                 {it.storage_location && (
-                                  <span className="text-[10px] text-slate-400 truncate">
+                                  <span className="text-xs text-slate-500 truncate">
                                     {it.storage_location}
                                   </span>
                                 )}
@@ -2176,7 +2180,7 @@ export default function ProjectChecklistModal({
       className="fixed inset-0 z-[100] flex items-center justify-center sm:p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="รายละเอียดลิสรายการเช็กลิสต์"
+      aria-labelledby="project-checklist-modal-title"
     >
       <div
         className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm backdrop-animate-in"
@@ -2184,7 +2188,7 @@ export default function ProjectChecklistModal({
       />
       <div className="relative z-10 w-full h-[100dvh] sm:h-[86dvh] sm:max-h-[840px] sm:max-w-3xl lg:max-w-4xl bg-white sm:rounded-3xl shadow-2xl border border-slate-200/80 flex flex-col overflow-hidden modal-animate-in">
         {/* ======================== MODAL HEADER (ULTRA-COMPACT <= 94px MOBILE) ======================== */}
-        <div className="relative px-3 sm:px-6 pt-2.5 sm:pt-3.5 pb-2 sm:pb-3 border-b border-slate-100 bg-white shrink-0 space-y-2">
+        <div className="relative px-3 sm:px-6 pt-[calc(0.625rem+env(safe-area-inset-top,0px))] sm:pt-3.5 pb-2 sm:pb-3 border-b border-slate-100 bg-white shrink-0 space-y-2">
           {/* Row 1: Unified Compact 1-Row Top Bar (View & Edit Mode) */}
           <div className="flex items-center justify-between gap-2 min-w-0">
             <div className="min-w-0 flex-1">
@@ -2198,7 +2202,7 @@ export default function ProjectChecklistModal({
                     <Pencil className="w-3 h-3" />
                   </span>
                 )}
-                <h2 className="text-[15px] sm:text-lg font-extrabold text-slate-900 tracking-tight leading-tight truncate">
+                <h2 id="project-checklist-modal-title" className="text-[15px] sm:text-lg font-extrabold text-slate-900 tracking-tight leading-tight truncate">
                   {isEditing ? (draftTitle.trim() || 'ลิสรายการใหม่') : effectiveTitle}
                 </h2>
               </div>
@@ -2284,6 +2288,8 @@ export default function ProjectChecklistModal({
                       <img
                         src={processImageUrl(effectiveCoverImage)}
                         alt=""
+                        loading="lazy"
+                        decoding="async"
                         referrerPolicy="no-referrer"
                         className="w-6 h-6 rounded-md sm:rounded-lg object-cover border border-violet-200 shrink-0"
                       />
@@ -2320,6 +2326,8 @@ export default function ProjectChecklistModal({
                     <img
                       src={processImageUrl(draftCoverImage)}
                       alt=""
+                      loading="lazy"
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       className="w-6 h-6 rounded-md sm:rounded-lg object-cover border border-violet-200 shrink-0"
                     />
@@ -2383,7 +2391,7 @@ export default function ProjectChecklistModal({
                 <Package className="w-3.5 h-3.5 shrink-0" />
                 <span className="sm:hidden">ชิ้นงาน</span>
                 <span className="hidden sm:inline">เตรียมชิ้นงาน &amp; ธนบัตร</span>
-                <span className="px-1.5 py-px rounded-full text-[10px] font-extrabold bg-slate-200/70 text-slate-700 tabular-nums">
+                <span className="px-1.5 py-px rounded-full text-xs font-extrabold bg-slate-200/70 text-slate-700 tabular-nums">
                   {productionReadyCount}/{productionParents.length}
                 </span>
               </button>
@@ -2401,7 +2409,7 @@ export default function ProjectChecklistModal({
                 <span className="sm:hidden">อุปกรณ์</span>
                 <span className="hidden sm:inline">เครื่องมือ / อุปกรณ์</span>
                 <span
-                  className={`px-1.5 py-px rounded-full text-[10px] font-extrabold tabular-nums ${
+                  className={`px-1.5 py-px rounded-full text-xs font-extrabold tabular-nums ${
                     activeBorrowedToolsCount > 0
                       ? 'bg-amber-100 text-amber-800'
                       : 'bg-slate-200/70 text-slate-700'
@@ -2806,11 +2814,13 @@ export default function ProjectChecklistModal({
                               <img
                                 src={thumbUrl}
                                 alt={item.description || 'รูปอ้างอิง'}
+                                loading="lazy"
+                                decoding="async"
                                 referrerPolicy="no-referrer"
                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                               />
                               {imgs.length > 1 && (
-                                <span className="absolute bottom-1 right-1 sm:bottom-1.5 sm:right-1.5 px-1.5 py-0.5 rounded-md bg-slate-900/75 text-white text-[10px] font-bold tabular-nums">
+                                <span className="absolute bottom-1 right-1 sm:bottom-1.5 sm:right-1.5 px-1.5 py-0.5 rounded-md bg-slate-900/75 text-white text-xs font-bold tabular-nums">
                                   +{imgs.length - 1}
                                 </span>
                               )}
@@ -3025,7 +3035,7 @@ export default function ProjectChecklistModal({
                                   <button
                                     type="button"
                                     onClick={() => handleInstantAddSubItem(item)}
-                                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-2 sm:px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-violet-50 hover:text-violet-700 text-slate-600 text-[10.5px] sm:text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer"
+                                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-2 sm:px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-violet-50 hover:text-violet-700 text-slate-600 text-xs font-bold whitespace-nowrap transition-colors cursor-pointer"
                                   >
                                     <Plus className="w-3 h-3 shrink-0" />
                                     <span>แยกรายการย่อย</span>
@@ -3034,7 +3044,7 @@ export default function ProjectChecklistModal({
                                 <button
                                   type="button"
                                   onClick={() => handleToggleItemKind(item)}
-                                  className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-2 sm:px-2.5 py-1 rounded-lg text-[10.5px] sm:text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                                  className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-2 sm:px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
                                     isBanknote
                                       ? 'bg-slate-100 hover:bg-violet-50 hover:text-violet-700 text-slate-600'
                                       : 'bg-emerald-50/80 hover:bg-emerald-100 text-emerald-700'
@@ -3056,18 +3066,22 @@ export default function ProjectChecklistModal({
                             )}
                           </div>
 
-                          {/* Check Circle (Right Edge) */}
+                          {/* Check Circle (Right Edge — 44×44px touch target wrapping crisp 32px visual circle) */}
                           <button
                             type="button"
                             onClick={() => handleToggleReady(item)}
                             aria-label={itemReady ? 'ยกเลิกสถานะพร้อม' : 'ติ๊กว่าพร้อมแล้ว'}
-                            className={`mt-1 w-8 h-8 rounded-full border-2 flex items-center justify-center shrink-0 transition-all cursor-pointer active:scale-90 ${
-                              itemReady
-                                ? 'bg-emerald-500 border-emerald-500 text-white shadow-xs'
-                                : 'bg-white border-slate-300 hover:border-emerald-400 text-transparent'
-                            }`}
+                            className="mt-1 -m-1.5 p-1.5 min-w-11 min-h-11 flex items-center justify-center shrink-0 cursor-pointer group active:scale-90 transition-transform"
                           >
-                            <Check className="w-4 h-4 stroke-[3]" />
+                            <span
+                              className={`w-8 h-8 rounded-full border-2 flex items-center justify-center transition-all ${
+                                itemReady
+                                  ? 'bg-emerald-500 border-emerald-500 text-white shadow-xs'
+                                  : 'bg-white border-slate-300 group-hover:border-emerald-400 text-transparent'
+                              }`}
+                            >
+                              <Check className="w-4 h-4 stroke-[3]" />
+                            </span>
                           </button>
                         </div>
 
@@ -3115,6 +3129,8 @@ export default function ProjectChecklistModal({
                                         <img
                                           src={subThumb}
                                           alt={sub.description || ''}
+                                          loading="lazy"
+                                          decoding="async"
                                           referrerPolicy="no-referrer"
                                           className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                                         />
@@ -3127,7 +3143,7 @@ export default function ProjectChecklistModal({
                                         title="แนบรูปภาพรายการย่อย"
                                       >
                                         <ImageIcon className="w-4 h-4 sm:w-5 sm:h-5" />
-                                        <span className="text-[10px] sm:text-[11px] font-bold">+ รูป</span>
+                                        <span className="text-xs font-bold">+ รูป</span>
                                       </button>
                                     ) : (
                                       <div
@@ -3407,7 +3423,7 @@ export default function ProjectChecklistModal({
                                         </p>
                                       </div>
                                       {isAdded && (
-                                        <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full shrink-0">
+                                        <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full shrink-0">
                                           เพิ่มแล้ว
                                         </span>
                                       )}
@@ -3528,6 +3544,8 @@ export default function ProjectChecklistModal({
                             <img
                               src={thumb}
                               alt={tool.item_name || ''}
+                              loading="lazy"
+                              decoding="async"
                               referrerPolicy="no-referrer"
                               className="w-11 h-11 rounded-xl object-cover border border-slate-200 shrink-0"
                             />
@@ -3598,6 +3616,8 @@ export default function ProjectChecklistModal({
                           <img
                             src={tpThumb}
                             alt={tp.description || ''}
+                            loading="lazy"
+                            decoding="async"
                             referrerPolicy="no-referrer"
                             className="w-12 h-12 aspect-square rounded-xl object-cover border border-slate-200 shrink-0"
                           />
@@ -3769,7 +3789,7 @@ export default function ProjectChecklistModal({
                     {activeUndo.label}
                   </span>
                   {undoStack.length > 1 && (
-                    <span className="px-1.5 py-0.5 rounded-md bg-white/10 text-[10px] font-bold text-slate-300 tabular-nums shrink-0">
+                    <span className="px-1.5 py-0.5 rounded-md bg-white/10 text-xs font-bold text-slate-300 tabular-nums shrink-0">
                       {undoStack.length}
                     </span>
                   )}

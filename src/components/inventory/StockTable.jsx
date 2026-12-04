@@ -363,7 +363,7 @@ export default function StockTable({
               }`}
             >
               <span>{t.label}</span>
-              <span className={`px-1.5 py-0.2 rounded-full text-xs font-semibold ${
+              <span className={`px-1.5 py-0.5 rounded-full text-xs font-semibold ${
                 activeTypeTab === t.id ? 'bg-[var(--theme-light)] text-[var(--theme-ink)]' : 'bg-slate-200/70 text-slate-600'
               }`}>
                 {t.count}
@@ -478,7 +478,7 @@ export default function StockTable({
               <select
                 value={selectedLocation}
                 onChange={(e) => setSelectedLocation(e.target.value)}
-                className="min-h-[44px] px-2.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-700 font-medium outline-hidden"
+                className="min-h-[44px] px-2.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-700 font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--theme-main)]/40 focus-visible:border-[var(--theme-main)]"
               >
                 <option value="all">ทุกจุดเก็บ</option>
                 {availableLocations.map((loc) => (
@@ -493,7 +493,7 @@ export default function StockTable({
               <select
                 value={selectedStatus}
                 onChange={(e) => setSelectedStatus(e.target.value)}
-                className="min-h-[44px] px-2.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-700 font-medium outline-hidden"
+                className="min-h-[44px] px-2.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-700 font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--theme-main)]/40 focus-visible:border-[var(--theme-main)]"
               >
                 <option value="all">ทุกสถานะ</option>
                 <option value="in_service">พร้อมใช้งาน (in_service)</option>
@@ -508,7 +508,7 @@ export default function StockTable({
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-sm border-collapse">
             <thead>
-              <tr className="bg-slate-50 text-slate-600 font-bold text-xs uppercase border-b border-slate-200">
+              <tr className="bg-slate-50 text-slate-600 font-bold text-xs border-b border-slate-200">
                 <th className="py-3 px-4 w-12 text-center">เลือก</th>
                 <th className="py-3 px-4">รายการ / สี / ขนาด</th>
                 <th className="py-3 px-4">พร้อมใช้</th>
@@ -692,8 +692,8 @@ export default function StockTable({
                               onClick={() => onToggleSelectItem(item)}
                               className={`min-h-[44px] px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer flex items-center ${
                                 isSelected
-                                  ? 'bg-[var(--theme-light)] text-[var(--theme-ink)] hover:bg-[var(--theme-light)]'
-                                  : 'bg-[var(--theme-light)] hover:bg-[var(--theme-light)] text-[var(--theme-ink)]'
+                                  ? 'bg-[var(--theme-main)] text-[var(--theme-on-main)] shadow-xs'
+                                  : 'bg-[var(--theme-light)] text-[var(--theme-ink)] border border-[var(--theme-main)]/30 hover:brightness-95'
                               }`}
                             >
                               {isSelected ? 'เลือกแล้ว' : 'เบิกใช้'}

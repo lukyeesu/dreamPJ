@@ -45,18 +45,24 @@ export default defineConfig({
       output: {
         // ฟังก์ชันจัดการแยกไฟล์ (Manual Chunking) โดยไม่ทำให้เกิด Circular Chunk
         manualChunks(id) {
-          if (id.includes('node_modules')) {
-            // แยกชุด Icons ออกมาเพื่อแคชแยก
-            if (id.includes('lucide-react')) {
-              return 'icons'
-            }
-            // แยกชุด Database / Backend API (Supabase & Dexie)
-            if (id.includes('@supabase') || id.includes('dexie')) {
-              return 'vendor-db'
-            }
-            // รวม React Core, React-DOM, Scheduler, Hook-Form และ Vendor อื่นๆ
-            // ให้อยู่ใน Chunk เดียวกันเพื่อป้องกัน Circular Dependency / TDZ error (Cannot access before initialization)
-            return 'vendor'
+          const normalizedId = id.replace(/\\/g, '/')
+          if (!normalizedId.includes('/node_modules/')) return
+
+          if (
+            normalizedId.includes('/node_modules/react-dom/') ||
+            normalizedId.includes('/node_modules/react/') ||
+            normalizedId.includes('/node_modules/scheduler/')
+          ) {
+            return 'vendor-react'
+          }
+          if (
+            normalizedId.includes('/node_modules/@supabase/') ||
+            normalizedId.includes('/node_modules/dexie/')
+          ) {
+            return 'vendor-db'
+          }
+          if (normalizedId.includes('/node_modules/lucide-react/')) {
+            return 'icons'
           }
         },
         // กำหนดรูปแบบชื่อไฟล์ให้ดูสะอาดตา (เลือกใช้ได้)

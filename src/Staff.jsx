@@ -68,6 +68,8 @@ import {
 } from './services/helperPayrollService';
 import { useStickyFilter } from './hooks/useStickyFilter';
 import { useModalCloseGuard } from './hooks/useModalCloseGuard';
+import { useMediaQuery } from './hooks/useMediaQuery';
+import { sanitizeUserError } from './utils/sanitizeUserError';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { staffFormSchema } from './schemas/staffSchema';
@@ -203,6 +205,8 @@ function StaffAvatar({
         <img
           src={resolvedSrc}
           alt={name || username || 'Staff'}
+          loading="lazy"
+          decoding="async"
           referrerPolicy="no-referrer"
           className="w-full h-full object-cover"
           onError={() => setHasError(true)}
@@ -226,6 +230,7 @@ function Staff({
   onRefreshHelperPayroll
 }) {
   const { isFilterStuck, filterSentinelRef } = useStickyFilter();
+  const isDesktop = useMediaQuery('(min-width: 768px)');
   const [activeStaffTab, setActiveStaffTab] = useState('directory');
   const [staffList, setStaffList] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -411,7 +416,7 @@ function Staff({
     } catch (err) {
       setValue('avatar_url', previousAvatarUrl, { shouldDirty: false });
       console.error('Error uploading staff avatar:', err);
-      showToast('เกิดข้อผิดพลาดในการอัปโหลดรูปภาพ: ' + err.message, 'error');
+      showToast('เกิดข้อผิดพลาดในการอัปโหลดรูปภาพ: ' + sanitizeUserError(err, 'กรุณาลองใหม่อีกครั้ง'), 'error');
     } finally {
       setIsUploadingAvatar(false);
       if (avatarFileInputRef.current) avatarFileInputRef.current.value = '';
@@ -434,7 +439,7 @@ function Staff({
       });
       setResetLinkData(tokenResult);
     } catch (err) {
-      showToast('สร้างลิงก์ตั้งรหัสผ่านไม่สำเร็จ: ' + (err?.message || 'เกิดข้อผิดพลาด'), 'error');
+      showToast('สร้างลิงก์ตั้งรหัสผ่านไม่สำเร็จ: ' + sanitizeUserError(err, 'เกิดข้อผิดพลาด'), 'error');
     } finally {
       setIsGeneratingResetLink(false);
     }
@@ -1047,13 +1052,13 @@ function Staff({
           setResetLinkData(tokenData);
           showToast('สร้างบัญชีพนักงานและลิงก์ตั้งรหัสผ่านเรียบร้อย', 'success');
         } catch (tokenErr) {
-          showToast('บันทึกข้อมูลพนักงานแล้ว แต่ไม่สามารถสร้างลิงก์ตั้งรหัสผ่านได้: ' + tokenErr.message, 'error');
+          showToast('บันทึกข้อมูลพนักงานแล้ว แต่ไม่สามารถสร้างลิงก์ตั้งรหัสผ่านได้: ' + sanitizeUserError(tokenErr, 'กรุณาลองใหม่อีกครั้ง'), 'error');
         }
       } else {
         showToast('บันทึกข้อมูลพนักงานเรียบร้อย', 'success');
       }
     } catch (err) {
-      showToast('บันทึกข้อมูลพนักงานไม่สำเร็จ: ' + err.message, 'error');
+      showToast('บันทึกข้อมูลพนักงานไม่สำเร็จ: ' + sanitizeUserError(err, 'กรุณาลองใหม่อีกครั้ง'), 'error');
     } finally {
       setIsSaving(false);
     }
@@ -1086,7 +1091,7 @@ function Staff({
       showToast('ลบพนักงานออกจากระบบเรียบร้อย', 'success');
       if (onRefresh) onRefresh();
     } catch (err) {
-      showToast('ลบไม่สำเร็จ: ' + err.message, 'error');
+      showToast('ลบไม่สำเร็จ: ' + sanitizeUserError(err, 'กรุณาลองใหม่อีกครั้ง'), 'error');
     }
   };
 
@@ -1101,7 +1106,7 @@ function Staff({
       setStaffList(prev => prev.map(s => (s.id === staff.id || s.username === staff.username ? updated : s)));
       showToast(updated.is_active ? `เปิดการใช้งานพนักงาน ${staff.name || staff.username}` : `พักการทำงานพนักงาน ${staff.name || staff.username}`, 'success');
     } catch (err) {
-      showToast('ปรับสถานะไม่สำเร็จ: ' + err.message, 'error');
+      showToast('ปรับสถานะไม่สำเร็จ: ' + sanitizeUserError(err, 'กรุณาลองใหม่อีกครั้ง'), 'error');
     }
   };
 
@@ -1143,7 +1148,7 @@ function Staff({
       setSuspendModal({ isOpen: false, staff: null, isProcessing: false });
       if (onRefresh) onRefresh();
     } catch (err) {
-      showToast('เกิดข้อผิดพลาดในการระงับผู้ใช้: ' + err.message, 'error');
+      showToast('เกิดข้อผิดพลาดในการระงับผู้ใช้: ' + sanitizeUserError(err, 'กรุณาลองใหม่อีกครั้ง'), 'error');
       setSuspendModal(prev => ({ ...prev, isProcessing: false }));
     }
   };
@@ -1177,7 +1182,7 @@ function Staff({
       setSuspendModal({ isOpen: false, staff: null, isProcessing: false });
       if (onRefresh) onRefresh();
     } catch (err) {
-      showToast('เกิดข้อผิดพลาดในการปลดระงับ: ' + err.message, 'error');
+      showToast('เกิดข้อผิดพลาดในการปลดระงับ: ' + sanitizeUserError(err, 'กรุณาลองใหม่อีกครั้ง'), 'error');
       setSuspendModal(prev => ({ ...prev, isProcessing: false }));
     }
   };
@@ -1498,12 +1503,13 @@ function Staff({
         </div>
       </HeaderFilterPortal>
 
-      {/* 3. Staff Table Grid (Desktop) */}
-      <div className="hidden md:block bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
+      {isDesktop ? (
+      /* 3. Staff Table Grid (Desktop) */
+      <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-slate-50/80 border-b border-slate-100 text-xs font-bold text-slate-600 uppercase tracking-wider">
+              <tr className="bg-slate-50/80 border-b border-slate-100 text-xs font-bold text-slate-600 tracking-normal">
                 <th className="py-3.5 px-5">รหัสพนักงาน</th>
                 <th className="py-3.5 px-4">พนักงาน & ชื่อผู้ใช้</th>
                 <th className="py-3.5 px-4">ตำแหน่ง & สิทธิ์</th>
@@ -1678,9 +1684,9 @@ function Staff({
           </table>
         </div>
       </div>
-
-      {/* 4. Mobile Cards Grid */}
-      <div className="md:hidden space-y-3">
+      ) : (
+      /* 4. Mobile Cards Grid */
+      <div className="space-y-3">
         {filteredStaff.length === 0 ? (
           <div className="bg-white p-8 rounded-2xl border border-slate-100 text-center text-slate-400 text-sm">
             ไม่พบข้อมูลพนักงาน
@@ -1806,6 +1812,7 @@ function Staff({
           })
         )}
       </div>
+      )}
         </>
       )}
 
@@ -1819,7 +1826,7 @@ function Staff({
           />
 
           <div
-            className="bg-white w-full max-w-4xl sm:rounded-[2rem] rounded-2xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[92vh] modal-animate-in"
+            className="bg-white w-full max-w-4xl sm:rounded-[2rem] rounded-2xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[92dvh] modal-animate-in"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header (Sticky) */}
@@ -1849,6 +1856,7 @@ function Staff({
               <button
                 type="button"
                 onClick={requestCloseModal}
+                aria-label="ปิดหน้าต่าง"
                 className="p-2 hover:bg-slate-100 text-slate-400 hover:text-slate-600 rounded-xl transition-colors cursor-pointer active:scale-95"
               >
                 <X className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -1901,6 +1909,8 @@ function Staff({
                                 <img
                                   src={resolvedSrc}
                                   alt="Avatar Preview"
+                                  loading="lazy"
+                                  decoding="async"
                                   referrerPolicy="no-referrer"
                                   className="w-full h-full object-cover"
                                   onError={() => setAvatarError(true)}
@@ -2435,7 +2445,7 @@ function Staff({
             <div
               className={`bg-white w-full ${
                 activeDetailTab === 'payroll' ? 'max-w-3xl' : 'max-w-2xl'
-              } sm:rounded-[2.5rem] rounded-2xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[90vh] modal-animate-in transition-[max-width] duration-200`}
+              } sm:rounded-[2.5rem] rounded-2xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[90dvh] modal-animate-in transition-[max-width] duration-200`}
               onClick={(e) => e.stopPropagation()}
             >
               {/* Header (Sticky) */}
@@ -2460,7 +2470,7 @@ function Staff({
                         </span>
                       )}
                       <span
-                        className={`text-[11px] px-2 py-0.5 rounded-full font-bold border ${
+                        className={`text-xs px-2 py-0.5 rounded-full font-bold border ${
                           isSuspended
                             ? 'bg-rose-50 text-rose-700 border-rose-200'
                             : 'bg-emerald-50 text-emerald-700 border-emerald-200'
@@ -2491,6 +2501,7 @@ function Staff({
                 <button
                   type="button"
                   onClick={() => setIsDetailModalOpen(false)}
+                  aria-label="ปิดหน้าต่าง"
                   className="p-2 hover:bg-slate-100 text-slate-400 hover:text-slate-600 rounded-xl transition-colors active:scale-95 cursor-pointer shrink-0"
                 >
                   <X className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -2561,8 +2572,8 @@ function Staff({
 
                     <div className="pt-2.5 border-t border-slate-200/70">
                       <div className="flex items-center justify-between mb-2">
-                        <span className="text-[11px] font-bold text-slate-400">สิทธิ์การทำรายการพิเศษ</span>
-                        <span className="text-[11px] font-bold text-indigo-600">
+                        <span className="text-xs font-bold text-slate-500">สิทธิ์การทำรายการพิเศษ</span>
+                        <span className="text-xs font-bold text-indigo-600">
                           {staffPerms.isAdmin
                             ? 'เข้าถึงได้ทุกหน้า (Admin)'
                             : `เข้าถึงได้ ${staffPerms.allowedPages.length} หน้า`}
@@ -2572,7 +2583,7 @@ function Staff({
                         {actionBadges.map((b) => (
                           <span
                             key={b.label}
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border ${
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border ${
                               b.enabled
                                 ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
                                 : 'bg-white text-slate-400 border-slate-200 line-through decoration-slate-300'
@@ -2599,19 +2610,19 @@ function Staff({
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                      <span className="text-[11px] font-bold text-slate-400 block">ชื่อ-นามสกุลจริง</span>
+                      <span className="text-xs font-bold text-slate-500 block">ชื่อ-นามสกุลจริง</span>
                       <span className="text-sm font-bold text-slate-800 mt-0.5 block">
                         {selectedStaff.name || <span className="text-slate-400 font-normal">ยังไม่ระบุ</span>}
                       </span>
                     </div>
                     <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                      <span className="text-[11px] font-bold text-slate-400 block">ชื่อเล่น</span>
+                      <span className="text-xs font-bold text-slate-500 block">ชื่อเล่น</span>
                       <span className="text-sm font-bold text-slate-800 mt-0.5 block">
                         {selectedStaff.nickname || <span className="text-slate-400 font-normal">ยังไม่ระบุ</span>}
                       </span>
                     </div>
                     <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                      <span className="text-[11px] font-bold text-slate-400 flex items-center gap-1">
+                      <span className="text-xs font-bold text-slate-500 flex items-center gap-1">
                         <Calendar className="w-3.5 h-3.5 text-amber-500" />
                         วันเดือนปีเกิด (พ.ศ.)
                       </span>
@@ -2624,7 +2635,7 @@ function Staff({
                       </span>
                     </div>
                     <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                      <span className="text-[11px] font-bold text-slate-400 block">เลขประจำตัวประชาชน (13 หลัก)</span>
+                      <span className="text-xs font-bold text-slate-500 block">เลขประจำตัวประชาชน (13 หลัก)</span>
                       <span className="text-sm font-mono font-bold text-slate-800 mt-0.5 block">
                         {selectedStaff.citizen_id || (
                           <span className="text-slate-400 font-sans font-normal">ยังไม่ระบุ</span>
@@ -2633,11 +2644,11 @@ function Staff({
                     </div>
                     {viewerPerms.canManageCash && (
                       <div className="p-3 bg-emerald-50/50 rounded-xl border border-emerald-100 sm:col-span-2">
-                        <span className="text-[11px] font-bold text-emerald-700 flex items-center gap-1">
+                        <span className="text-xs font-bold text-emerald-700 flex items-center gap-1">
                           <Wallet className="w-3.5 h-3.5 text-emerald-600" />
                           เรทค่าจ้างรายวัน (มาตรฐาน)
                         </span>
-                        <span className="text-sm font-black text-emerald-900 mt-0.5 block">
+                        <span className="text-sm font-black text-emerald-900 mt-0.5 block tabular-nums">
                           {Number(selectedStaff.default_daily_wage) > 0 ? (
                             `฿${Number(selectedStaff.default_daily_wage).toLocaleString()} / วัน`
                           ) : (
@@ -2657,7 +2668,7 @@ function Staff({
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                      <span className="text-[11px] font-bold text-slate-400 flex items-center gap-1">
+                      <span className="text-xs font-bold text-slate-500 flex items-center gap-1">
                         <Phone className="w-3.5 h-3.5 text-indigo-500" />
                         เบอร์โทรศัพท์ติดต่อ
                       </span>
@@ -2673,7 +2684,7 @@ function Staff({
                     </div>
 
                     <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                      <span className="text-[11px] font-bold text-slate-400 flex items-center gap-1">
+                      <span className="text-xs font-bold text-slate-500 flex items-center gap-1">
                         <Mail className="w-3.5 h-3.5 text-purple-500" />
                         อีเมล
                       </span>
@@ -2689,7 +2700,7 @@ function Staff({
                     </div>
 
                     <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 sm:col-span-2">
-                      <span className="text-[11px] font-bold text-slate-400 block">ผู้ติดต่อฉุกเฉิน (ชื่อ & เบอร์โทร)</span>
+                      <span className="text-xs font-bold text-slate-500 block">ผู้ติดต่อฉุกเฉิน (ชื่อ & เบอร์โทร)</span>
                       <span className="text-sm font-bold text-slate-800 mt-0.5 block">
                         {selectedStaff.emergency_contact || (
                           <span className="text-slate-400 font-normal">ยังไม่ระบุ</span>
@@ -2698,7 +2709,7 @@ function Staff({
                     </div>
 
                     <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 sm:col-span-2">
-                      <span className="text-[11px] font-bold text-slate-400 block">ที่อยู่ปัจจุบัน / ที่อยู่ตามบัตร</span>
+                      <span className="text-xs font-bold text-slate-500 block">ที่อยู่ปัจจุบัน / ที่อยู่ตามบัตร</span>
                       <span className="text-sm font-medium text-slate-700 mt-0.5 block leading-relaxed">
                         {selectedStaff.address || (
                           <span className="text-slate-400 font-normal">ยังไม่ระบุ</span>
@@ -2787,7 +2798,7 @@ function Staff({
                         <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
                         ประวัติงาน &amp; สรุปค่าจ้าง (เรียงตามวันที่)
                       </h4>
-                      <span className="text-[11px] font-bold text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full border border-indigo-100">
+                      <span className="text-xs font-bold text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full border border-indigo-100">
                         {dossierDateRange.periodLabel}
                       </span>
                     </div>
@@ -2823,7 +2834,7 @@ function Staff({
                         {dossierPeriodMode === 'custom' && (
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 bg-white rounded-xl border border-slate-200/80">
                             <div>
-                              <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                              <label className="block text-xs font-bold text-slate-500 mb-1">
                                 ตั้งแต่วันที่
                               </label>
                               <ModernDateTimePicker
@@ -2836,7 +2847,7 @@ function Staff({
                               />
                             </div>
                             <div>
-                              <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                              <label className="block text-xs font-bold text-slate-500 mb-1">
                                 ถึงวันที่
                               </label>
                               <ModernDateTimePicker
@@ -2858,12 +2869,12 @@ function Staff({
                         {/* 1. เหมาทั้งวัน */}
                         <div className="p-3 bg-white rounded-xl border border-slate-200/80 flex flex-col justify-between">
                           <div className="flex items-center justify-between gap-1">
-                            <span className="text-[11px] font-bold text-slate-500">เหมาทั้งวัน</span>
-                            <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700">
+                            <span className="text-xs font-bold text-slate-500">เหมาทั้งวัน</span>
+                            <span className="text-xs font-extrabold px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 tabular-nums">
                               {dossierStatement.dailyCount} วัน
                             </span>
                           </div>
-                          <span className="text-sm sm:text-base font-black text-slate-800 mt-1.5 block">
+                          <span className="text-sm sm:text-base font-black text-slate-800 mt-1.5 block tabular-nums">
                             ฿{dossierStatement.dailyTotal.toLocaleString()}
                           </span>
                         </div>
@@ -2871,12 +2882,12 @@ function Staff({
                         {/* 2. รายโปรเจกต์ */}
                         <div className="p-3 bg-white rounded-xl border border-slate-200/80 flex flex-col justify-between">
                           <div className="flex items-center justify-between gap-1">
-                            <span className="text-[11px] font-bold text-slate-500">รายโปรเจกต์</span>
-                            <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700">
+                            <span className="text-xs font-bold text-slate-500">รายโปรเจกต์</span>
+                            <span className="text-xs font-extrabold px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 tabular-nums">
                               {dossierStatement.projectCount} งาน
                             </span>
                           </div>
-                          <span className="text-sm sm:text-base font-black text-slate-800 mt-1.5 block">
+                          <span className="text-sm sm:text-base font-black text-slate-800 mt-1.5 block tabular-nums">
                             ฿{dossierStatement.projectTotal.toLocaleString()}
                           </span>
                         </div>
@@ -2884,9 +2895,9 @@ function Staff({
                         {/* 3. จ่าย/เบิกแล้ว */}
                         <div className="p-3 bg-white rounded-xl border border-slate-200/80 flex flex-col justify-between">
                           <div className="flex items-center justify-between gap-1">
-                            <span className="text-[11px] font-bold text-slate-500">จ่าย/เบิกแล้ว</span>
+                            <span className="text-xs font-bold text-slate-500">จ่าย/เบิกแล้ว</span>
                           </div>
-                          <span className="text-sm sm:text-base font-black text-slate-700 mt-1.5 block">
+                          <span className="text-sm sm:text-base font-black text-slate-700 mt-1.5 block tabular-nums">
                             -฿
                             {(
                               dossierStatement.paidDirectlyTotal +
@@ -2896,7 +2907,7 @@ function Staff({
                           </span>
                           {dossierStatement.priorCarryOver !== 0 && (
                             <span
-                              className={`mt-1 inline-block w-fit text-[10px] font-extrabold px-1.5 py-0.5 rounded-md border ${
+                              className={`mt-1 inline-block w-fit text-xs font-extrabold px-1.5 py-0.5 rounded-md border tabular-nums ${
                                 dossierStatement.priorCarryOver > 0
                                   ? 'bg-amber-50 text-amber-700 border-amber-200'
                                   : 'bg-violet-50 text-violet-700 border-violet-200'
@@ -2921,7 +2932,7 @@ function Staff({
                           }`}
                         >
                           <span
-                            className={`text-[11px] font-bold ${
+                            className={`text-xs font-bold ${
                               dossierStatement.closingBalance < 0
                                 ? 'text-violet-700'
                                 : dossierStatement.closingBalance > 0
@@ -3023,7 +3034,7 @@ function Staff({
 
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             <div>
-                              <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                              <label className="block text-xs font-bold text-slate-600 mb-1">
                                 วันที่ทำงาน *
                               </label>
                               <ModernDateTimePicker
@@ -3042,7 +3053,7 @@ function Staff({
                             </div>
 
                             <div>
-                              <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                              <label className="block text-xs font-bold text-slate-600 mb-1">
                                 จำนวนเงินค่าจ้าง (บาท) *
                               </label>
                               <input
@@ -3061,7 +3072,7 @@ function Staff({
 
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end">
                             <div>
-                              <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                              <label className="block text-xs font-bold text-slate-600 mb-1">
                                 หมายเหตุ / รายละเอียดงาน
                               </label>
                               <input
@@ -3145,7 +3156,7 @@ function Staff({
 
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                             <div>
-                              <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                              <label className="block text-xs font-bold text-slate-600 mb-1">
                                 วันที่เบิก *
                               </label>
                               <ModernDateTimePicker
@@ -3164,7 +3175,7 @@ function Staff({
                             </div>
 
                             <div>
-                              <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                              <label className="block text-xs font-bold text-slate-600 mb-1">
                                 จำนวนเงินเบิก (บาท) *
                               </label>
                               <input
@@ -3181,7 +3192,7 @@ function Staff({
                             </div>
 
                             <div>
-                              <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                              <label className="block text-xs font-bold text-slate-600 mb-1">
                                 หมายเหตุ
                               </label>
                               <input
@@ -3228,7 +3239,7 @@ function Staff({
                                 ✅ ยืนยันโอนเคลียร์ยอดคงเหลือสุทธิ ฿
                                 {dossierStatement.closingBalance.toLocaleString()}
                               </span>
-                              <span className="text-[11px] font-medium text-emerald-700">
+                              <span className="text-xs font-medium text-emerald-700">
                                 ระบบจะบันทึกยอดโอนเคลียร์และปรับสถานะงานค้างจ่าย{' '}
                                 {dossierStatement.settleableWorkItems.length} รายการเป็นเคลียร์แล้วอัตโนมัติ
                               </span>
@@ -3244,7 +3255,7 @@ function Staff({
 
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             <div>
-                              <label className="block text-[11px] font-bold text-emerald-800 mb-1">
+                              <label className="block text-xs font-bold text-emerald-800 mb-1">
                                 วันที่โอนเคลียร์ยอด *
                               </label>
                               <ModernDateTimePicker
@@ -3263,7 +3274,7 @@ function Staff({
                             </div>
 
                             <div>
-                              <label className="block text-[11px] font-bold text-emerald-800 mb-1">
+                              <label className="block text-xs font-bold text-emerald-800 mb-1">
                                 หมายเหตุการโอน
                               </label>
                               <input
@@ -3363,16 +3374,16 @@ function Staff({
                               >
                                 <div className="min-w-0 space-y-1">
                                   <div className="flex flex-wrap items-center gap-1.5">
-                                    <span className="text-[11px] font-mono font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
+                                    <span className="text-xs font-mono font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md tabular-nums">
                                       {formatDateOnlyTH(ev.date)}
                                     </span>
                                     <span
-                                      className={`text-[11px] font-extrabold px-2 py-0.5 rounded-md border ${badgeClass}`}
+                                      className={`text-xs font-extrabold px-2 py-0.5 rounded-md border ${badgeClass}`}
                                     >
                                       {badgeLabel}
                                     </span>
                                     {ev.hasSameDayMix && (
-                                      <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
+                                      <span className="text-xs font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
                                         ⚡ วันเดียว 2 รูปแบบ
                                       </span>
                                     )}
@@ -3384,7 +3395,7 @@ function Staff({
 
                                 <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0 pt-1 sm:pt-0 border-t sm:border-t-0 border-slate-100">
                                   <span
-                                    className={`text-sm font-black ${
+                                    className={`text-sm font-black tabular-nums ${
                                       ev.kind === 'ADVANCE'
                                         ? 'text-violet-700'
                                         : ev.kind === 'SETTLEMENT'
@@ -3401,7 +3412,7 @@ function Staff({
                                       disabled={Boolean(togglingWageId)}
                                       onClick={() => handleToggleWageItemPaid(ev)}
                                       title="คลิกเพื่อสลับสถานะ รอจ่าย / จ่ายแล้ว"
-                                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer inline-flex items-center gap-1 shrink-0 disabled:opacity-50 ${
+                                      className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition cursor-pointer inline-flex items-center gap-1 shrink-0 disabled:opacity-50 ${
                                         ev.payoutStatus === 'paid'
                                           ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
                                           : 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'
@@ -3417,7 +3428,7 @@ function Staff({
                                   )}
 
                                   {isSettledWorkItem && (
-                                    <span className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
+                                    <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
                                       ✅ เคลียร์ยอดแล้ว
                                     </span>
                                   )}

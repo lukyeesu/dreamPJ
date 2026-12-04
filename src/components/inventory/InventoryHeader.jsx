@@ -63,21 +63,23 @@ export default function InventoryHeader({
   return (
     <header className="relative z-40 flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
       <div>
-        <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-          <span>{title}</span>
+        <div className="flex items-center gap-2">
+          <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+            {title}
+          </h2>
           {onRefresh && (
             <button
               type="button"
               onClick={onRefresh}
               disabled={isRefreshing}
               title="รีเฟรชข้อมูลคลัง"
-              className="min-h-11 min-w-11 p-1.5 text-slate-500 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition cursor-pointer disabled:opacity-50"
+              className="min-h-11 min-w-11 p-1.5 text-slate-500 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition cursor-pointer disabled:opacity-50 inline-flex items-center justify-center"
               aria-label="รีเฟรชข้อมูลคลัง"
             >
               <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             </button>
           )}
-        </h1>
+        </div>
         <p className="text-sm text-slate-600 mt-0.5 font-medium leading-relaxed">
           {subtitle}
         </p>

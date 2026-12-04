@@ -38,6 +38,7 @@ import StatusDropdown from '../common/StatusDropdown';
 import ConfirmDialog from '../common/ConfirmDialog';
 import Toast from '../common/Toast';
 import { formatDate, processImageUrl } from '../../utils/formatters';
+import { sanitizeUserError } from '../../utils/sanitizeUserError';
 
 const ATTENDANCE_STATUS_OPTIONS = [
   { value: 'present', label: 'มาทำงาน', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
@@ -132,6 +133,8 @@ function MiniAvatar({ staff }) {
         <img
           src={src}
           alt={getStaffDisplayName(staff)}
+          loading="lazy"
+          decoding="async"
           referrerPolicy="no-referrer"
           className="w-full h-full object-cover"
           onError={() => setErr(true)}
@@ -423,7 +426,7 @@ export default function StaffAttendanceTab({
       });
       showToast(`บันทึกเข้างาน ${staff.nickname || getStaffDisplayName(staff)} เวลา ${nowTime} น.`, 'success');
     } catch (err) {
-      showToast(err?.message || 'บันทึกเวลาเข้างานไม่สำเร็จ', 'error');
+      showToast(sanitizeUserError(err, 'บันทึกเวลาเข้างานไม่สำเร็จ'), 'error');
     } finally {
       setBusyStaffId(null);
     }
@@ -450,7 +453,7 @@ export default function StaffAttendanceTab({
       const hrs = formatHoursLabel(saved?.work_hours ?? computeWorkHours(existing.clock_in, nowTime));
       showToast(`บันทึกออกงาน ${staff.nickname || getStaffDisplayName(staff)} เวลา ${nowTime} น. (${hrs})`, 'success');
     } catch (err) {
-      showToast(err?.message || 'บันทึกเวลาออกงานไม่สำเร็จ', 'error');
+      showToast(sanitizeUserError(err, 'บันทึกเวลาออกงานไม่สำเร็จ'), 'error');
     } finally {
       setBusyStaffId(null);
     }
@@ -505,7 +508,7 @@ export default function StaffAttendanceTab({
       showToast('บันทึกข้อมูลเวลาเข้า-ออกงานเรียบร้อย', 'success');
     } catch (err) {
       setEditModalMeta((prev) => ({ ...prev, isSaving: false }));
-      showToast(err?.message || 'บันทึกข้อมูลไม่สำเร็จ', 'error');
+      showToast(sanitizeUserError(err, 'บันทึกข้อมูลไม่สำเร็จ'), 'error');
     }
   };
 
@@ -585,7 +588,7 @@ export default function StaffAttendanceTab({
       showToast(`ส่งลงค่าจ้างรายวัน ฿${amt.toLocaleString()} เรียบร้อย`, 'success');
     } catch (err) {
       setPayrollModalMeta((prev) => ({ ...prev, isSaving: false }));
-      showToast(err?.message || 'ส่งลงค่าจ้างรายวันไม่สำเร็จ', 'error');
+      showToast(sanitizeUserError(err, 'ส่งลงค่าจ้างรายวันไม่สำเร็จ'), 'error');
     }
   };
 
@@ -599,7 +602,7 @@ export default function StaffAttendanceTab({
       showToast('ลบบันทึกเวลาทำงานเรียบร้อย', 'success');
     } catch (err) {
       setDeleteConfirm((prev) => ({ ...prev, isDeleting: false }));
-      showToast(err?.message || 'ลบบันทึกไม่สำเร็จ', 'error');
+      showToast(sanitizeUserError(err, 'ลบบันทึกไม่สำเร็จ'), 'error');
     }
   };
 
@@ -662,7 +665,7 @@ export default function StaffAttendanceTab({
         </div>
 
         {activeStaffList.length === 0 ? (
-          <div className="py-10 text-center text-sm text-slate-400 font-medium">
+          <div className="py-10 text-center text-sm text-slate-500 font-medium">
             ยังไม่มีรายชื่อพนักงานที่พร้อมทำงานในระบบ
           </div>
         ) : (
@@ -696,17 +699,17 @@ export default function StaffAttendanceTab({
                           {getStaffDisplayName(staff)}
                         </span>
                         {staff.nickname && (
-                          <span className="text-[11px] px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 font-bold shrink-0">
+                          <span className="text-xs px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 font-bold shrink-0">
                             {staff.nickname}
                           </span>
                         )}
                       </div>
                       <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-100">
+                        <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-100">
                           {staff.role_label || staff.role || 'พนักงาน'}
                         </span>
                         {Number(staff.default_daily_wage) > 0 && canManagePayroll && (
-                          <span className="text-[11px] font-bold text-slate-500">
+                          <span className="text-xs font-bold text-slate-500 tabular-nums">
                             ฿{Number(staff.default_daily_wage).toLocaleString()}/วัน
                           </span>
                         )}
@@ -717,7 +720,7 @@ export default function StaffAttendanceTab({
                   {/* Today status pill */}
                   <div className="px-3 py-2 rounded-xl bg-white/90 border border-slate-100 text-xs flex items-center justify-between gap-2">
                     {!todayRec ? (
-                      <span className="text-slate-400 font-semibold flex items-center gap-1.5">
+                      <span className="text-slate-500 font-semibold flex items-center gap-1.5">
                         <span className="w-2 h-2 rounded-full bg-slate-300" />
                         ยังไม่ลงเวลา
                       </span>
@@ -726,14 +729,14 @@ export default function StaffAttendanceTab({
                         {statusInfo.label}
                       </span>
                     ) : isClockedOut ? (
-                      <span className="text-indigo-700 font-bold flex items-center gap-1.5 truncate">
+                      <span className="text-indigo-700 font-bold flex items-center gap-1.5 truncate tabular-nums">
                         <CheckCircle2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
                         <span className="truncate">
                           ออกงาน {todayRec.clock_out} · {formatHoursLabel(todayRec.work_hours)}
                         </span>
                       </span>
                     ) : isClockedIn ? (
-                      <span className="text-emerald-700 font-bold flex items-center gap-1.5">
+                      <span className="text-emerald-700 font-bold flex items-center gap-1.5 tabular-nums">
                         <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                         เข้างาน {todayRec.clock_in} น.
                       </span>
@@ -744,7 +747,7 @@ export default function StaffAttendanceTab({
                     )}
 
                     {todayRec?.clock_in && isClockedOut && (
-                      <span className="text-[11px] text-slate-400 font-mono shrink-0">
+                      <span className="text-xs text-slate-500 font-mono tabular-nums shrink-0">
                         {todayRec.clock_in}
                       </span>
                     )}
@@ -889,37 +892,37 @@ export default function StaffAttendanceTab({
         {/* Summary KPI Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           <div className="p-3.5 rounded-2xl bg-emerald-50/60 border border-emerald-100">
-            <span className="text-[11px] font-bold text-emerald-700 block">มาทำงาน</span>
+            <span className="text-xs font-bold text-emerald-700 block">มาทำงาน</span>
             <div className="mt-1 flex items-baseline gap-1">
-              <span className="text-xl font-black text-emerald-900">{summaryKpi.present}</span>
+              <span className="text-xl font-black text-emerald-900 tabular-nums">{summaryKpi.present}</span>
               <span className="text-xs font-bold text-emerald-600">วัน</span>
             </div>
           </div>
           <div className="p-3.5 rounded-2xl bg-amber-50/60 border border-amber-100">
-            <span className="text-[11px] font-bold text-amber-700 block">มาสาย</span>
+            <span className="text-xs font-bold text-amber-700 block">มาสาย</span>
             <div className="mt-1 flex items-baseline gap-1">
-              <span className="text-xl font-black text-amber-900">{summaryKpi.late}</span>
+              <span className="text-xl font-black text-amber-900 tabular-nums">{summaryKpi.late}</span>
               <span className="text-xs font-bold text-amber-600">วัน</span>
             </div>
           </div>
           <div className="p-3.5 rounded-2xl bg-sky-50/60 border border-sky-100">
-            <span className="text-[11px] font-bold text-sky-700 block">ครึ่งวัน</span>
+            <span className="text-xs font-bold text-sky-700 block">ครึ่งวัน</span>
             <div className="mt-1 flex items-baseline gap-1">
-              <span className="text-xl font-black text-sky-900">{summaryKpi.halfDay}</span>
+              <span className="text-xl font-black text-sky-900 tabular-nums">{summaryKpi.halfDay}</span>
               <span className="text-xs font-bold text-sky-600">วัน</span>
             </div>
           </div>
           <div className="p-3.5 rounded-2xl bg-rose-50/60 border border-rose-100">
-            <span className="text-[11px] font-bold text-rose-700 block">ลา / ขาด</span>
+            <span className="text-xs font-bold text-rose-700 block">ลา / ขาด</span>
             <div className="mt-1 flex items-baseline gap-1">
-              <span className="text-xl font-black text-rose-900">{summaryKpi.leaveOrAbsent}</span>
+              <span className="text-xl font-black text-rose-900 tabular-nums">{summaryKpi.leaveOrAbsent}</span>
               <span className="text-xs font-bold text-rose-600">วัน</span>
             </div>
           </div>
           <div className="p-3.5 rounded-2xl bg-indigo-50/60 border border-indigo-100 col-span-2 sm:col-span-1">
-            <span className="text-[11px] font-bold text-indigo-700 block">รวมชั่วโมงทำงาน</span>
+            <span className="text-xs font-bold text-indigo-700 block">รวมชั่วโมงทำงาน</span>
             <div className="mt-1 flex items-baseline gap-1">
-              <span className="text-xl font-black text-indigo-900">{summaryKpi.totalHours}</span>
+              <span className="text-xl font-black text-indigo-900 tabular-nums">{summaryKpi.totalHours}</span>
               <span className="text-xs font-bold text-indigo-600">ชม.</span>
             </div>
           </div>
@@ -927,22 +930,22 @@ export default function StaffAttendanceTab({
 
         {/* History Table (Desktop) */}
         {isLoading ? (
-          <div className="py-12 flex items-center justify-center gap-2 text-sm text-slate-400 font-bold">
+          <div className="py-12 flex items-center justify-center gap-2 text-sm text-slate-500 font-bold">
             <Loader2 className="w-4 h-4 animate-spin" />
             <span>กำลังโหลดข้อมูลเวลาเข้า-ออกงาน...</span>
           </div>
         ) : filteredRecords.length === 0 ? (
           <div className="py-12 text-center rounded-2xl bg-slate-50/70 border border-dashed border-slate-200">
             <Clock className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-            <p className="text-sm font-bold text-slate-500">ยังไม่มีประวัติการลงเวลาในช่วงที่เลือก</p>
-            <p className="text-xs text-slate-400 mt-0.5">กดปุ่มเข้างานด้านบน หรือเพิ่มรายการย้อนหลังได้ทันที</p>
+            <p className="text-sm font-bold text-slate-600">ยังไม่มีประวัติการลงเวลาในช่วงที่เลือก</p>
+            <p className="text-xs text-slate-500 mt-0.5">กดปุ่มเข้างานด้านบน หรือเพิ่มรายการย้อนหลังได้ทันที</p>
           </div>
         ) : (
           <>
             <div className="hidden md:block overflow-x-auto rounded-2xl border border-slate-100">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-slate-50/80 border-b border-slate-100 text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">
+                  <tr className="bg-slate-50/80 border-b border-slate-100 text-xs font-bold text-slate-600 tracking-normal">
                     <th className="py-3 px-4">วันที่</th>
                     <th className="py-3 px-4">พนักงาน</th>
                     <th className="py-3 px-3 text-center">เข้างาน</th>
@@ -965,7 +968,7 @@ export default function StaffAttendanceTab({
 
                     return (
                       <tr key={rec.id} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="py-3 px-4 font-bold text-slate-800 whitespace-nowrap">
+                        <td className="py-3 px-4 font-bold text-slate-800 whitespace-nowrap tabular-nums">
                           {formatDateTH(rec.work_date)}
                         </td>
                         <td className="py-3 px-4">
@@ -978,13 +981,13 @@ export default function StaffAttendanceTab({
                             )}
                           </div>
                         </td>
-                        <td className="py-3 px-3 text-center font-mono font-bold text-emerald-700">
-                          {rec.clock_in || <span className="text-slate-300">-</span>}
+                        <td className="py-3 px-3 text-center font-mono font-bold text-emerald-700 tabular-nums">
+                          {rec.clock_in || <span className="text-slate-400">-</span>}
                         </td>
-                        <td className="py-3 px-3 text-center font-mono font-bold text-sky-700">
-                          {rec.clock_out || <span className="text-slate-300">-</span>}
+                        <td className="py-3 px-3 text-center font-mono font-bold text-sky-700 tabular-nums">
+                          {rec.clock_out || <span className="text-slate-400">-</span>}
                         </td>
-                        <td className="py-3 px-3 text-center font-bold text-slate-700 whitespace-nowrap">
+                        <td className="py-3 px-3 text-center font-bold text-slate-700 whitespace-nowrap tabular-nums">
                           {formatHoursLabel(rec.work_hours)}
                         </td>
                         <td className="py-3 px-3 text-center">
@@ -1066,16 +1069,16 @@ export default function StaffAttendanceTab({
 
                     <div className="grid grid-cols-3 gap-2 text-center bg-white rounded-xl p-2.5 border border-slate-100 text-xs">
                       <div>
-                        <span className="text-[10px] text-slate-400 font-bold block">เข้างาน</span>
-                        <span className="font-mono font-bold text-emerald-700">{rec.clock_in || '-'}</span>
+                        <span className="text-xs text-slate-500 font-bold block">เข้างาน</span>
+                        <span className="font-mono font-bold text-emerald-700 tabular-nums">{rec.clock_in || '-'}</span>
                       </div>
                       <div>
-                        <span className="text-[10px] text-slate-400 font-bold block">ออกงาน</span>
-                        <span className="font-mono font-bold text-sky-700">{rec.clock_out || '-'}</span>
+                        <span className="text-xs text-slate-500 font-bold block">ออกงาน</span>
+                        <span className="font-mono font-bold text-sky-700 tabular-nums">{rec.clock_out || '-'}</span>
                       </div>
                       <div>
-                        <span className="text-[10px] text-slate-400 font-bold block">ชั่วโมง</span>
-                        <span className="font-bold text-slate-800">{formatHoursLabel(rec.work_hours)}</span>
+                        <span className="text-xs text-slate-500 font-bold block">ชั่วโมง</span>
+                        <span className="font-bold text-slate-800 tabular-nums">{formatHoursLabel(rec.work_hours)}</span>
                       </div>
                     </div>
 
@@ -1158,6 +1161,7 @@ export default function StaffAttendanceTab({
                 type="button"
                 disabled={editModalMeta.isSaving}
                 onClick={() => setEditModalMeta((prev) => ({ ...prev, isOpen: false }))}
+                aria-label="ปิดหน้าต่าง"
                 className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -1265,7 +1269,7 @@ export default function StaffAttendanceTab({
                         key={t}
                         type="button"
                         onClick={() => setAttValue('clockIn', t, { shouldValidate: true })}
-                        className="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-[11px] font-mono font-bold text-slate-600 transition cursor-pointer"
+                        className="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-xs font-mono font-bold text-slate-600 tabular-nums transition cursor-pointer"
                       >
                         {t}
                       </button>
@@ -1273,7 +1277,7 @@ export default function StaffAttendanceTab({
                     <button
                       type="button"
                       onClick={() => setAttValue('clockIn', getCurrentTimeHHMM(), { shouldValidate: true })}
-                      className="px-2 py-0.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-[11px] font-bold text-emerald-700 transition cursor-pointer"
+                      className="px-2 py-0.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-xs font-bold text-emerald-700 transition cursor-pointer"
                     >
                       ตอนนี้
                     </button>
@@ -1314,7 +1318,7 @@ export default function StaffAttendanceTab({
                         key={t}
                         type="button"
                         onClick={() => setAttValue('clockOut', t, { shouldValidate: true })}
-                        className="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-[11px] font-mono font-bold text-slate-600 transition cursor-pointer"
+                        className="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-xs font-mono font-bold text-slate-600 tabular-nums transition cursor-pointer"
                       >
                         {t}
                       </button>
@@ -1322,7 +1326,7 @@ export default function StaffAttendanceTab({
                     <button
                       type="button"
                       onClick={() => setAttValue('clockOut', getCurrentTimeHHMM(), { shouldValidate: true })}
-                      className="px-2 py-0.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-[11px] font-bold text-sky-700 transition cursor-pointer"
+                      className="px-2 py-0.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-xs font-bold text-sky-700 transition cursor-pointer"
                     >
                       ตอนนี้
                     </button>
@@ -1336,7 +1340,7 @@ export default function StaffAttendanceTab({
                   <Timer className="w-4 h-4 text-indigo-500" />
                   ชั่วโมงทำงานที่คำนวณได้
                 </span>
-                <span className="font-black text-indigo-700 text-sm">
+                <span className="font-black text-indigo-700 text-sm tabular-nums">
                   {previewModalHours > 0 ? formatHoursLabel(previewModalHours) : 'ยังไม่ครบเข้า-ออก'}
                 </span>
               </div>
@@ -1411,6 +1415,7 @@ export default function StaffAttendanceTab({
                 type="button"
                 disabled={payrollModalMeta.isSaving}
                 onClick={() => setPayrollModalMeta((prev) => ({ ...prev, isOpen: false }))}
+                aria-label="ปิดหน้าต่าง"
                 className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -1429,11 +1434,11 @@ export default function StaffAttendanceTab({
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500 font-bold">วันที่ทำงาน</span>
-                  <span className="font-bold text-indigo-700">{formatDateTH(payrollModalMeta.record.work_date)}</span>
+                  <span className="font-bold text-indigo-700 tabular-nums">{formatDateTH(payrollModalMeta.record.work_date)}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500 font-bold">สถานะ / เวลา</span>
-                  <span className="font-bold text-slate-800">
+                  <span className="font-bold text-slate-800 tabular-nums">
                     {(STATUS_MAP[payrollModalMeta.record.status] || STATUS_MAP.present).label}
                     {payrollModalMeta.record.clock_in ? ` · ${payrollModalMeta.record.clock_in}` : ''}
                     {payrollModalMeta.record.clock_out ? `-${payrollModalMeta.record.clock_out}` : ''}
@@ -1451,7 +1456,7 @@ export default function StaffAttendanceTab({
                   step="1"
                   {...wageRegister('amountPerDay')}
                   placeholder="เช่น 500"
-                  className={`w-full h-[46px] px-4 bg-white border rounded-xl text-base font-black text-slate-900 focus:outline-none focus:ring-2 transition ${
+                  className={`w-full h-[46px] px-4 bg-white border rounded-xl text-base font-black text-slate-900 tabular-nums focus:outline-none focus:ring-2 transition ${
                     wageErrors.amountPerDay
                       ? 'border-rose-300 focus:ring-rose-500/20 focus:border-rose-500'
                       : 'border-slate-200 focus:ring-emerald-500/20 focus:border-emerald-500'
@@ -1461,7 +1466,7 @@ export default function StaffAttendanceTab({
                   <p className="text-xs text-rose-600 font-bold mt-1">{wageErrors.amountPerDay.message}</p>
                 )}
                 {Number(payrollModalMeta.staff?.default_daily_wage) > 0 && (
-                  <p className="text-[11px] text-emerald-700 font-semibold mt-1">
+                  <p className="text-xs text-emerald-700 font-semibold mt-1 tabular-nums">
                     {payrollModalMeta.record.status === 'half_day'
                       ? `คำนวณครึ่งวันจากเรทมาตรฐาน ฿${Number(payrollModalMeta.staff.default_daily_wage).toLocaleString()}/วัน`
                       : `ดึงจากเรทค่าจ้างมาตรฐาน ฿${Number(payrollModalMeta.staff.default_daily_wage).toLocaleString()}/วัน`}

@@ -1020,7 +1020,7 @@ function Quotations({
               <Calculator className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
           </div>
-          <p className="text-2xl sm:text-3xl font-black text-slate-900">{stats.total} รายการ</p>
+          <p className="text-2xl sm:text-3xl font-black text-slate-900 tabular-nums">{stats.total} รายการ</p>
           <div className="mt-1 pt-1 border-t border-slate-50 text-xs text-slate-500 font-medium">คลังประวัติคำนวณต้นทุน</div>
         </div>
 
@@ -1031,7 +1031,7 @@ function Quotations({
               <Clock className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
           </div>
-          <p className="text-2xl sm:text-3xl font-black text-amber-700">{stats.unlinked} รายการ</p>
+          <p className="text-2xl sm:text-3xl font-black text-amber-700 tabular-nums">{stats.unlinked} รายการ</p>
           <div className="mt-1 pt-1 border-t border-slate-50 text-xs text-amber-700 font-semibold">ประเมินราคาล่วงหน้า</div>
         </div>
 
@@ -1042,7 +1042,7 @@ function Quotations({
               <CheckCircle className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
           </div>
-          <p className="text-2xl sm:text-3xl font-black text-emerald-700">{stats.linked} รายการ</p>
+          <p className="text-2xl sm:text-3xl font-black text-emerald-700 tabular-nums">{stats.linked} รายการ</p>
           <div className="mt-1 pt-1 border-t border-slate-50 text-xs text-emerald-700 font-semibold">เชื่อมโยงรหัสโปรเจกต์ P-XXXX</div>
         </div>
 
@@ -1053,7 +1053,7 @@ function Quotations({
               <TrendingUp className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
           </div>
-          <p className="text-2xl sm:text-3xl font-black text-indigo-700">฿{stats.totalQuotedValue.toLocaleString()}</p>
+          <p className="text-2xl sm:text-3xl font-black text-indigo-700 tabular-nums">฿{stats.totalQuotedValue.toLocaleString()}</p>
           <div className="mt-1 pt-1 border-t border-slate-50 text-xs text-indigo-700 font-semibold">รวมราคาเสนอขายลูกค้า</div>
         </div>
       </div>
@@ -1089,9 +1089,9 @@ function Quotations({
       {/* 2.2 ส่วนตารางข้อมูล (Quotation Data Table - Desktop View) */}
       <div className="hidden md:block bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+          <table className="w-full min-w-[920px] text-left border-collapse">
             <thead>
-              <tr className="bg-slate-50/80 border-b border-slate-100 text-xs sm:text-sm font-bold text-slate-700 uppercase tracking-wider">
+              <tr className="bg-slate-50/80 border-b border-slate-100 text-xs font-bold text-slate-600 tracking-normal">
                 <th className="py-3.5 px-5">เลขที่คำนวณราคา</th>
                 <th className="py-3.5 px-4">ชื่องาน / ศิลปิน</th>
                 <th className="py-3.5 px-4">เลขโปรเจกต์ที่ผูก</th>
@@ -1174,14 +1174,14 @@ function Quotations({
                       </td>
 
                       {/* ต้นทุนรวม */}
-                      <td className="py-3.5 px-4 text-right font-bold text-slate-700 text-sm sm:text-base">
+                      <td className="py-3.5 px-4 text-right font-bold text-slate-700 text-sm sm:text-base tabular-nums">
                         ฿{Number(doc.total_cost || 0).toLocaleString()}
                       </td>
 
                       {/* ราคาเสนอ (Quote) */}
-                      <td className="py-3.5 px-4 text-right font-black text-indigo-700 text-base sm:text-lg">
+                      <td className="py-3.5 px-4 text-right font-black text-indigo-700 text-base sm:text-lg tabular-nums">
                         ฿{Number(doc.final_price || 0).toLocaleString()}
-                        <div className="text-xs text-emerald-700 font-bold mt-0.5">
+                        <div className="text-xs text-emerald-700 font-bold mt-0.5 tabular-nums">
                           +{doc.markup_percent || 30}% Markup
                         </div>
                       </td>
@@ -1287,11 +1287,11 @@ function Quotations({
               <div className="bg-slate-50 p-2.5 rounded-xl flex items-center justify-between text-xs">
                 <div>
                   <span className="text-slate-500 text-xs font-medium block">ต้นทุนรวม</span>
-                  <span className="font-bold text-slate-700 text-sm">฿{Number(doc.total_cost || 0).toLocaleString()}</span>
+                  <span className="font-bold text-slate-700 text-sm tabular-nums">฿{Number(doc.total_cost || 0).toLocaleString()}</span>
                 </div>
                 <div className="text-right">
                   <span className="text-slate-500 text-xs font-medium block">ราคาเสนอขาย</span>
-                  <span className="font-black text-indigo-700 text-base">฿{Number(doc.final_price || 0).toLocaleString()}</span>
+                  <span className="font-black text-indigo-700 text-base tabular-nums">฿{Number(doc.final_price || 0).toLocaleString()}</span>
                 </div>
               </div>
             </div>
@@ -1309,7 +1309,7 @@ function Quotations({
           />
 
           <div
-            className="bg-white w-full max-w-5xl sm:rounded-[2.5rem] rounded-2xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[92vh] modal-animate-in"
+            className="bg-white w-full max-w-5xl sm:rounded-[2.5rem] rounded-2xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[92dvh] modal-animate-in"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
@@ -1339,6 +1339,7 @@ function Quotations({
               <button
                 type="button"
                 onClick={requestCloseQuoteModal}
+                aria-label="ปิดหน้าต่าง"
                 className="p-2 hover:bg-slate-100 text-slate-400 hover:text-slate-600 rounded-xl transition-colors active:scale-95 cursor-pointer"
               >
                 <X className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -1358,7 +1359,7 @@ function Quotations({
                   <div className="flex items-center justify-between pb-3 border-b border-slate-200/60">
                     <div className="flex items-center gap-2">
                       <div className="w-6 h-6 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs font-black">1</div>
-                      <h4 className="text-xs sm:text-sm font-black text-slate-800 uppercase tracking-wide">
+                      <h4 className="text-xs font-bold text-slate-600 tracking-normal">
                         ข้อมูลงาน & การผูกโปรเจกต์
                       </h4>
                     </div>
@@ -1448,7 +1449,7 @@ function Quotations({
                       {/* Dropdown Customer Candidates */}
                       {!effectiveIsViewOnly && isCustomerDropdownOpen && filteredCustomerCandidates.length > 0 && (
                         <div className="absolute left-0 right-0 top-full mt-1.5 bg-white rounded-2xl shadow-2xl border border-slate-200 z-50 max-h-56 overflow-y-auto divide-y divide-slate-100">
-                          <div className="px-3 py-1.5 bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider flex items-center justify-between sticky top-0 backdrop-blur-sm z-10">
+                          <div className="px-3 py-1.5 bg-slate-50 text-xs font-bold text-slate-600 tracking-normal flex items-center justify-between sticky top-0 backdrop-blur-sm z-10">
                             <span>รายชื่อลูกค้าในฐานข้อมูล</span>
                             <span>{filteredCustomerCandidates.length} รายการ</span>
                           </div>
@@ -2245,7 +2246,7 @@ function Quotations({
                   <div className="lg:col-span-5 space-y-2">
                     <div className="flex items-center gap-2">
                       <div className="w-6 h-6 rounded-lg bg-slate-200 text-slate-700 flex items-center justify-center text-xs font-black">4</div>
-                      <label className="text-xs sm:text-sm font-black text-slate-800 uppercase tracking-wide">
+                      <label className="text-xs font-bold text-slate-600 tracking-normal">
                         หมายเหตุการผลิต / ข้อกำหนดหน้างาน
                       </label>
                     </div>
@@ -2367,7 +2368,7 @@ function Quotations({
                                 setQuoteValue('markup_percent', val, { shouldDirty: true, shouldValidate: true });
                                 setFinalPriceInput(null);
                               }}
-                              className="w-full text-center text-xs sm:text-sm font-black font-mono text-slate-900 focus:outline-none"
+                              className="w-full text-center text-xs sm:text-sm font-black font-mono text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/40 rounded"
                               placeholder="0"
                             />
                             <span className="text-xs sm:text-sm font-bold text-slate-600">%</span>
@@ -2517,7 +2518,7 @@ function Quotations({
           />
 
           <div
-            className="bg-white w-full max-w-xl sm:rounded-[2.5rem] rounded-2xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[90vh] modal-animate-in"
+            className="bg-white w-full max-w-xl sm:rounded-[2.5rem] rounded-2xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[90dvh] modal-animate-in"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Sticky Header */}
@@ -2540,6 +2541,7 @@ function Quotations({
               <button
                 type="button"
                 onClick={requestCloseRatesModal}
+                aria-label="ปิดหน้าต่าง"
                 className="p-2 hover:bg-slate-100 text-slate-400 hover:text-slate-600 rounded-xl transition-colors active:scale-95 cursor-pointer"
               >
                 <X className="w-5 h-5 sm:w-6 sm:h-6" />

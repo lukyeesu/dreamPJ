@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { Image as ImageIcon, ZoomIn, ZoomOut, X, ChevronLeft, ChevronRight, Receipt } from 'lucide-react';
+import { Image as ImageIcon, ZoomIn, ZoomOut, RotateCcw, X, ChevronLeft, ChevronRight, Receipt } from 'lucide-react';
 import { processImageUrl } from '../../utils/formatters';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 
 const ImageViewer = ({ src, images, initialIndex = 0, title, onClose }) => {
   // Support both array of images and single src, plus object src if passed
@@ -59,6 +60,18 @@ const ImageViewer = ({ src, images, initialIndex = 0, title, onClose }) => {
   const isMouseDownRef = useRef(false);
   const lastTapRef = useRef(0);
   const containerRef = useRef(null);
+  const viewerRef = useRef(null);
+
+  const handleEscapeClose = useCallback((e) => {
+    e?.preventDefault?.();
+    onClose?.();
+  }, [onClose]);
+
+  const canUseFocusTrap =
+    typeof window !== 'undefined' &&
+    typeof window.requestAnimationFrame === 'function';
+
+  useFocusTrap(viewerRef, canUseFocusTrap, handleEscapeClose);
 
   // Sync initialIndex if prop changes
   useEffect(() => {
@@ -118,11 +131,12 @@ const ImageViewer = ({ src, images, initialIndex = 0, title, onClose }) => {
     };
   }, []);
 
-  // Keyboard navigation (Arrow keys + Escape)
+  // Keyboard navigation (Arrow keys + Escape fallback on window)
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        onClose();
+      if (e.key === 'Escape' && !e.defaultPrevented) {
+        e.preventDefault();
+        onClose?.();
       } else if (e.key === 'ArrowLeft') {
         handlePrev();
       } else if (e.key === 'ArrowRight') {
@@ -291,48 +305,72 @@ const ImageViewer = ({ src, images, initialIndex = 0, title, onClose }) => {
   const currentImageSrc = resolvedImages[currentIndex] || '';
   const isSlip = resolvedTitle.toLowerCase().includes('สลิป') || resolvedTitle.toLowerCase().includes('หลักฐาน');
 
+  if (typeof document === 'undefined' || !document.body) return null;
+
   return createPortal(
-    <div className="fixed inset-0 z-[9999] bg-black/95 select-none flex flex-col animate-in fade-in duration-200">
+    <div
+      ref={viewerRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label={title || 'ดูรูปภาพขยาย'}
+      tabIndex={-1}
+      className="fixed inset-0 z-[9999] bg-black/95 select-none flex flex-col animate-in fade-in duration-200 outline-none"
+    >
       {/* Top Navigation Bar */}
       <div className="absolute top-0 left-0 right-0 p-3 sm:p-4 flex justify-between items-center z-50 bg-gradient-to-b from-black/80 via-black/40 to-transparent">
-        <div className="text-white text-sm font-bold flex items-center gap-2.5">
-          <div className={`p-1.5 rounded-lg ${isSlip ? 'bg-amber-500/20 text-amber-400' : 'bg-indigo-500/20 text-indigo-400'}`}>
-            {isSlip ? <Receipt className="w-4 h-4" /> : <ImageIcon className="w-4 h-4" />}
+        <div className="text-white text-sm font-bold flex items-center gap-2.5 min-w-0">
+          <div className={`p-1.5 rounded-lg shrink-0 ${isSlip ? 'bg-amber-500/20 text-amber-400' : 'bg-indigo-500/20 text-indigo-400'}`}>
+            {isSlip ? <Receipt aria-hidden="true" className="w-4 h-4" /> : <ImageIcon aria-hidden="true" className="w-4 h-4" />}
           </div>
-          <span className="truncate max-w-[140px] sm:max-w-xs md:max-w-md">{resolvedTitle}</span>
+          <span className="truncate max-w-[120px] sm:max-w-xs md:max-w-md">{resolvedTitle}</span>
           {total > 1 && (
-            <span className="px-2.5 py-0.5 rounded-full bg-white/15 text-white text-xs font-mono font-bold tracking-wider border border-white/20 backdrop-blur-xs">
+            <span className="px-2.5 py-0.5 rounded-full bg-white/15 text-white text-xs font-mono font-bold tracking-wider border border-white/20 backdrop-blur-xs shrink-0">
               {currentIndex + 1}/{total}
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-4">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <div className="flex gap-1 bg-white/10 rounded-full p-1 backdrop-blur-md border border-white/10">
             <button 
               type="button"
               onClick={() => setScale(Math.max(1, scale - 0.5))}
-              className="p-1.5 sm:p-2 text-white hover:bg-white/20 rounded-full transition cursor-pointer"
-              title="ย่อขนาด"
+              className="min-w-11 min-h-11 flex items-center justify-center text-white hover:bg-white/20 rounded-full transition cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
+              title="ซูมออก"
+              aria-label="ซูมออก"
             >
-              <ZoomOut className="w-4 h-4 sm:w-5 sm:h-5" />
+              <ZoomOut aria-hidden="true" className="w-4 h-4 sm:w-5 sm:h-5" />
+            </button>
+            <button 
+              type="button"
+              onClick={() => {
+                setScale(1);
+                setPosition({ x: 0, y: 0 });
+              }}
+              className="min-w-11 min-h-11 flex items-center justify-center text-white hover:bg-white/20 rounded-full transition cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
+              title="ขนาดเดิม"
+              aria-label="ขนาดเดิม"
+            >
+              <RotateCcw aria-hidden="true" className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
             <button 
               type="button"
               onClick={() => setScale(Math.min(5, scale + 0.5))}
-              className="p-1.5 sm:p-2 text-white hover:bg-white/20 rounded-full transition cursor-pointer"
-              title="ขยายขนาด"
+              className="min-w-11 min-h-11 flex items-center justify-center text-white hover:bg-white/20 rounded-full transition cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
+              title="ซูมเข้า"
+              aria-label="ซูมเข้า"
             >
-              <ZoomIn className="w-4 h-4 sm:w-5 sm:h-5" />
+              <ZoomIn aria-hidden="true" className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
           </div>
           <button 
             type="button"
             onClick={onClose} 
-            className="p-2 bg-white/10 hover:bg-white/20 text-white rounded-full backdrop-blur-md transition border border-white/10 cursor-pointer"
-            title="ปิดหน้าต่าง (Esc)"
+            className="min-w-11 min-h-11 flex items-center justify-center bg-white/10 hover:bg-white/20 text-white rounded-full backdrop-blur-md transition border border-white/10 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
+            title="ปิดหน้าต่างดูรูป (Esc)"
+            aria-label="ปิดหน้าต่างดูรูป"
           >
-            <X className="w-5 h-5 sm:w-6 sm:h-6" />
+            <X aria-hidden="true" className="w-5 h-5 sm:w-6 sm:h-6" />
           </button>
         </div>
       </div>

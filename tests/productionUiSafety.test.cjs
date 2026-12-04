@@ -964,8 +964,6 @@ test('Plan C — Production UI Safety & Contract Verification Suite', async (sui
       }
     });
 
-    global.__PROMPT_RETURN_VALUE__ = 'ยกเลิกเนื่องจากลูกค้าเปลี่ยนแบบชิ้นงาน';
-
     const { container, unmount } = render(
       React.createElement(ProductionHubView, { initialProjectId: 'P-0001' })
     );
@@ -974,12 +972,28 @@ test('Plan C — Production UI Safety & Contract Verification Suite', async (sui
       await flushPromises();
     });
 
-    // Click cancel button (XCircle button)
+    // Click cancel button (XCircle button) -> opens custom reason modal (zero window.prompt)
     const cancelBtn = document.body.querySelector('button[title="ยกเลิกชุดงานนี้"]');
     assert.ok(cancelBtn, 'Cancel assignment button must exist');
 
     await act(async () => {
       fireEvent.click(cancelBtn);
+      await flushPromises();
+    });
+
+    const reasonDialog = document.body.querySelector('[role="dialog"]');
+    assert.ok(reasonDialog, 'Custom reason modal must open instead of window.prompt');
+    const reasonInput = reasonDialog.querySelector('textarea, input');
+    assert.ok(reasonInput, 'Custom reason input must exist in modal');
+    const reasonForm = reasonDialog.querySelector('form');
+    assert.ok(reasonForm, 'Custom reason form must exist in modal');
+
+    await act(async () => {
+      fireEvent.change(reasonInput, { target: { value: 'ยกเลิกเนื่องจากลูกค้าเปลี่ยนแบบชิ้นงาน' } });
+    });
+
+    await act(async () => {
+      fireEvent.submit(reasonForm);
       await flushPromises();
     });
 

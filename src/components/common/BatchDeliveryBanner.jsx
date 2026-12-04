@@ -163,21 +163,21 @@ export default function BatchDeliveryBanner({
 
   return (
     <div className="mx-4 sm:mx-8 lg:mx-10 mb-4 animate-fadeIn">
-      <div className="bg-gradient-to-r from-amber-500 via-amber-600 to-orange-600 text-white rounded-2xl p-4 shadow-lg shadow-amber-500/20 flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="bg-gradient-to-r from-amber-700 via-amber-800 to-orange-800 text-white rounded-2xl p-4 shadow-lg shadow-amber-900/20 flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="flex items-start gap-3">
           <div className="p-2.5 bg-white/20 rounded-xl backdrop-blur-md shrink-0 mt-0.5">
-            <Truck className="w-5 h-5 text-white" />
+            <Truck aria-hidden="true" className="w-5 h-5 text-white" />
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-xs font-black uppercase tracking-wider bg-white/25 px-2 py-0.5 rounded-full flex items-center gap-1">
+              <span className="text-xs font-black uppercase tracking-wider bg-white/20 px-2 py-0.5 rounded-full flex items-center gap-1">
                 <span>⚡ Smart Batch Delivery Alert</span>
-                <span className="bg-amber-900/40 text-amber-100 px-1.5 py-0.2 rounded-full text-xs">
+                <span className="bg-amber-950/40 text-amber-50 px-1.5 py-0.5 rounded-full text-xs">
                   เฉพาะงานที่ยังไม่เสร็จ
                 </span>
               </span>
-              <span className="text-xs font-semibold text-amber-100 flex items-center gap-1">
-                <Clock className="w-3.5 h-3.5" />
+              <span className="text-xs font-semibold text-amber-50 flex items-center gap-1">
+                <Clock aria-hidden="true" className="w-3.5 h-3.5" />
                 <span>{currentCluster.displayDate}</span>
               </span>
               {batchClusters.length > 1 && (
@@ -190,7 +190,7 @@ export default function BatchDeliveryBanner({
               <span>ตรวจพบ {currentCluster.items.length} งานค้างส่ง สถานที่เดียวกัน:</span>
               <span className="underline decoration-white/40 underline-offset-2">{currentCluster.location}</span>
             </h4>
-            <p className="text-xs text-amber-100 mt-0.5">
+            <p className="text-xs text-amber-50 mt-0.5">
               รวมเที่ยวรถวิ่งส่งพ่วงเดียวได้ ประหยัดค่าเดินทางและเตรียมของได้พร้อมกัน
             </p>
           </div>
@@ -198,25 +198,27 @@ export default function BatchDeliveryBanner({
 
         <div className="flex items-center gap-2 self-end md:self-auto shrink-0">
           {batchClusters.length > 1 && (
-            <div className="flex items-center bg-black/15 rounded-xl p-0.5 border border-white/20 mr-1">
+            <div className="flex items-center bg-black/20 rounded-xl p-0.5 border border-white/20 mr-1">
               <button
                 type="button"
                 onClick={() => setActiveClusterIndex(prev => (prev > 0 ? prev - 1 : batchClusters.length - 1))}
-                className="p-1.5 text-white/80 hover:text-white hover:bg-white/10 rounded-lg transition"
+                className="p-1.5 text-white/90 hover:text-white hover:bg-white/15 rounded-lg transition cursor-pointer"
                 title="กลุ่มก่อนหน้า"
+                aria-label="กลุ่มก่อนหน้า"
               >
-                <ChevronLeft className="w-4 h-4" />
+                <ChevronLeft aria-hidden="true" className="w-4 h-4" />
               </button>
-              <span className="text-xs font-bold px-2 text-amber-100">
+              <span className="text-xs font-bold px-2 text-amber-50">
                 {currentIndex + 1}/{batchClusters.length}
               </span>
               <button
                 type="button"
                 onClick={() => setActiveClusterIndex(prev => (prev < batchClusters.length - 1 ? prev + 1 : 0))}
-                className="p-1.5 text-white/80 hover:text-white hover:bg-white/10 rounded-lg transition"
+                className="p-1.5 text-white/90 hover:text-white hover:bg-white/15 rounded-lg transition cursor-pointer"
                 title="กลุ่มถัดไป"
+                aria-label="กลุ่มถัดไป"
               >
-                <ChevronRight className="w-4 h-4" />
+                <ChevronRight aria-hidden="true" className="w-4 h-4" />
               </button>
             </div>
           )}
@@ -224,18 +226,20 @@ export default function BatchDeliveryBanner({
           <button
             type="button"
             onClick={() => setIsExpanded(!isExpanded)}
-            className="px-3.5 py-1.5 bg-white text-amber-800 rounded-xl font-bold text-xs hover:bg-amber-50 transition active:scale-95 flex items-center gap-1.5 shadow-sm"
+            aria-expanded={isExpanded}
+            className="px-3.5 py-1.5 bg-white text-amber-900 rounded-xl font-bold text-xs hover:bg-amber-50 transition active:scale-95 flex items-center gap-1.5 shadow-sm cursor-pointer"
           >
             <span>{isExpanded ? 'ซ่อนรายละเอียด' : 'ดูคิวส่งพ่วง'}</span>
-            {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            {isExpanded ? <ChevronUp aria-hidden="true" className="w-3.5 h-3.5" /> : <ChevronDown aria-hidden="true" className="w-3.5 h-3.5" />}
           </button>
           <button
             type="button"
             onClick={() => setIsDismissed(true)}
-            className="p-1.5 text-white/70 hover:text-white rounded-lg hover:bg-white/10 transition"
+            className="p-1.5 text-white/80 hover:text-white rounded-lg hover:bg-white/15 transition cursor-pointer"
             title="ปิดการแจ้งเตือน"
+            aria-label="ปิดการแจ้งเตือน"
           >
-            <X className="w-4 h-4" />
+            <X aria-hidden="true" className="w-4 h-4" />
           </button>
         </div>
       </div>
@@ -245,10 +249,10 @@ export default function BatchDeliveryBanner({
         <div className="bg-amber-50/90 border border-amber-200/80 rounded-2xl p-4 mt-2 space-y-2.5 animate-fadeIn shadow-sm">
           <div className="flex items-center justify-between text-xs font-bold text-amber-900 border-b border-amber-200/50 pb-2">
             <span className="flex items-center gap-1.5">
-              <Truck className="w-4 h-4 text-amber-600" />
+              <Truck aria-hidden="true" className="w-4 h-4 text-amber-700" />
               <span>ลำดับคิวงานที่ยังไม่เสร็จ สำหรับจัดรถเที่ยวนี้:</span>
             </span>
-            <span className="text-xs text-amber-700 bg-amber-200/60 px-2 py-0.5 rounded-full font-bold">
+            <span className="text-xs text-amber-800 bg-amber-200/60 px-2 py-0.5 rounded-full font-bold">
               ยังไม่เสร็จ {currentCluster.items.length} งาน
             </span>
           </div>
@@ -257,44 +261,45 @@ export default function BatchDeliveryBanner({
             {currentCluster.items.map((proj, idx) => {
               const badge = getTransportBadge(proj);
               return (
-                <div 
+                <button
+                  type="button"
                   key={proj.id || idx}
                   onClick={() => onSelectProject && onSelectProject(proj)}
-                  className="bg-white p-3.5 rounded-xl border border-amber-100 hover:border-amber-300 hover:shadow-md cursor-pointer transition flex items-center justify-between gap-2.5 group"
+                  className="w-full text-left bg-white p-3.5 rounded-xl border border-amber-100 hover:border-amber-300 hover:shadow-md cursor-pointer transition flex items-center justify-between gap-2.5 group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700"
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-bold px-1.5 py-0.5 bg-amber-100 text-amber-800 rounded font-mono">
+                  <span className="block min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5">
+                      <span className="text-xs font-bold px-1.5 py-0.5 bg-amber-100 text-amber-900 rounded font-mono">
                         #{idx + 1}
                       </span>
                       <span className="text-xs font-black text-slate-800 truncate">
                         {proj.id} - {proj.name}
                       </span>
-                    </div>
+                    </span>
 
-                    <div className="text-xs text-slate-500 mt-1 flex items-center gap-2 flex-wrap">
-                      <span className="truncate">ศิลปิน: <strong className="text-slate-700">{proj.artist || '-'}</strong></span>
+                    <span className="text-xs text-slate-600 mt-1 flex items-center gap-2 flex-wrap">
+                      <span className="truncate">ศิลปิน: <strong className="text-slate-800">{proj.artist || '-'}</strong></span>
                       {proj.deliveryDate && (
                         <span className="text-amber-800 font-medium">({proj.deliveryDate})</span>
                       )}
-                    </div>
+                    </span>
 
-                    <div className="mt-1.5 flex items-center gap-1.5">
+                    <span className="mt-1.5 flex items-center gap-1.5">
                       <span className={`text-xs font-bold px-2 py-0.5 rounded-md border ${badge.color}`}>
                         {badge.label}
                       </span>
                       {proj.recipient && (
-                        <span className="text-xs text-slate-400 truncate">
+                        <span className="text-xs text-slate-500 truncate">
                           ผู้รับ: {proj.recipient}
                         </span>
                       )}
-                    </div>
-                  </div>
+                    </span>
+                  </span>
 
-                  <div className="w-7 h-7 rounded-lg bg-amber-50 group-hover:bg-amber-100 flex items-center justify-center transition shrink-0">
-                    <ArrowRight className="w-4 h-4 text-amber-600 group-hover:translate-x-0.5 transition" />
-                  </div>
-                </div>
+                  <span aria-hidden="true" className="w-7 h-7 rounded-lg bg-amber-50 group-hover:bg-amber-100 flex items-center justify-center transition shrink-0">
+                    <ArrowRight aria-hidden="true" className="w-4 h-4 text-amber-700 group-hover:translate-x-0.5 transition" />
+                  </span>
+                </button>
               );
             })}
           </div>

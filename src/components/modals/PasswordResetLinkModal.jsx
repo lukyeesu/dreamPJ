@@ -9,13 +9,16 @@ import {
   X,
   Loader2
 } from 'lucide-react';
-import { generateQrDataUrl } from '../../utils/qrLabels.js';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 
 export default function PasswordResetLinkModal({ isOpen, onClose, resetData }) {
+  const dialogRef = useRef(null);
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [isQrLoading, setIsQrLoading] = useState(false);
   const [copied, setCopied] = useState(false);
   const copyTimeoutRef = useRef(null);
+
+  useFocusTrap(dialogRef, Boolean(isOpen && resetData?.token));
 
   const basePath =
     typeof window !== 'undefined' && window.location.pathname.startsWith('/dreamPJ')
@@ -58,7 +61,20 @@ export default function PasswordResetLinkModal({ isOpen, onClose, resetData }) {
     setIsQrLoading(true);
     setQrDataUrl('');
 
-    generateQrDataUrl(resetUrl, { width: 220, margin: 1 })
+    import('qrcode')
+      .then((mod) => {
+        const QRCode = mod.default || mod;
+        return QRCode.toDataURL(resetUrl, {
+          width: 220,
+          margin: 1,
+          scale: 8,
+          errorCorrectionLevel: 'M',
+          color: {
+            dark: '#000000',
+            light: '#ffffff'
+          }
+        });
+      })
       .then((dataUrl) => {
         if (!cancelled) {
           setQrDataUrl(dataUrl || '');
@@ -136,13 +152,13 @@ export default function PasswordResetLinkModal({ isOpen, onClose, resetData }) {
   const ttlMinutes = resetData.ttlMinutes || 15;
 
   return createPortal(
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="password-reset-link-title"
-      className="fixed inset-0 z-[280] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto backdrop-animate-in"
-    >
+    <div className="fixed inset-0 z-[280] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto backdrop-animate-in">
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="password-reset-link-title"
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         className="bg-white rounded-[2rem] shadow-2xl border border-slate-100 max-w-md w-full p-6 sm:p-7 relative text-center modal-animate-in my-auto"
       >
@@ -150,9 +166,9 @@ export default function PasswordResetLinkModal({ isOpen, onClose, resetData }) {
           type="button"
           onClick={() => onClose?.()}
           aria-label="ปิดหน้าต่าง"
-          className="absolute top-5 right-5 w-8 h-8 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition cursor-pointer"
+          className="absolute top-4 right-4 min-w-10 min-h-10 rounded-full text-slate-500 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition cursor-pointer"
         >
-          <X className="w-5 h-5" />
+          <X className="w-5 h-5" aria-hidden="true" />
         </button>
 
         <div className="w-14 h-14 rounded-2xl theme-logo-bg text-white flex items-center justify-center shadow-lg mx-auto mb-4">
@@ -216,7 +232,7 @@ export default function PasswordResetLinkModal({ isOpen, onClose, resetData }) {
               onClick={handleCopyLink}
               className={`h-11 px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shrink-0 transition active:scale-95 cursor-pointer ${
                 copied
-                  ? 'bg-emerald-500 hover:bg-emerald-600 text-white shadow-md shadow-emerald-500/20'
+                  ? 'bg-emerald-700 hover:bg-emerald-800 text-white shadow-md shadow-emerald-700/20'
                   : 'theme-logo-bg hover:brightness-95 text-white'
               }`}
             >

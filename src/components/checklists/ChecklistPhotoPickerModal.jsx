@@ -391,7 +391,7 @@ export default function ChecklistPhotoPickerModal({
                   {isUploading ? (
                     <Loader2 className="w-6 h-6 animate-spin" />
                   ) : isDragOver ? (
-                    <Upload className="w-6 h-6 animate-bounce" />
+                    <Upload className="w-6 h-6" />
                   ) : (
                     <Camera className="w-6 h-6" />
                   )}

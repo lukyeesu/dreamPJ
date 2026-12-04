@@ -3,6 +3,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import * as warehouseService from '../services/warehouseService.js';
 import { db } from '../services/db.js';
 import { resolveRolePermissions } from '../utils/rolePermissions.js';
+import sanitizeUserError from '../utils/sanitizeUserError.js';
 
 /**
  * Pure RBAC helper for Cash / Banknote Vault access.
@@ -240,12 +241,12 @@ export function useWarehouseData({
 
       if (isMissingRpc) {
         setIsMigrationRequired(true);
-        setSummaryError('ต้องติดตั้ง inventory_compact.sql รุ่นใหม่ก่อนใช้งาน ข้อมูลแคชเปิดอ่านได้เท่านั้น');
+        setSummaryError('ระบบคลังสินค้าอยู่ระหว่างปรับปรุง สามารถดูข้อมูลล่าสุดได้ชั่วคราว');
         setCapabilities({});
         await loadFallbackData();
       } else if (isAuthOrPermissionError) {
         setIsMigrationRequired(false);
-        setSummaryError('เซสชันการเชื่อมต่อ Supabase ยังไม่ยืนยันตัวตน กรุณาเข้าสู่ระบบด้วยบัญชีพนักงานจริงเพื่อโหลดคลังสินค้าจากเซิร์ฟเวอร์');
+        setSummaryError('เซสชันการใช้งานยังไม่ยืนยันตัวตน กรุณาเข้าสู่ระบบด้วยบัญชีพนักงานเพื่อโหลดข้อมูลคลังสินค้า');
         setCapabilities({});
         setItems([]);
         setCategories([]);
@@ -253,7 +254,7 @@ export function useWarehouseData({
         setRounds([]);
         setAssetUnits([]);
       } else {
-        setSummaryError(errMessage || 'ไม่สามารถโหลดข้อมูลคลังสินค้าจากเซิร์ฟเวอร์ได้');
+        setSummaryError(sanitizeUserError(err, 'ไม่สามารถโหลดข้อมูลคลังสินค้าจากเซิร์ฟเวอร์ได้'));
         setCapabilities({});
         await loadFallbackData();
       }
@@ -331,10 +332,10 @@ export function useWarehouseData({
         setCashError('เซิร์ฟเวอร์ปฏิเสธการเข้าถึง: คุณไม่มีสิทธิ์จัดการเงินสดตามนโยบายความปลอดภัย');
         setCashErrorType('permission');
       } else if (errMessage.includes('warehouse_get_cash_summary') || errMessage.includes('42883')) {
-        setCashError('ระบบเงินสดยังไม่ได้ติดตั้งบนฐานข้อมูล Supabase');
+        setCashError('ระบบคลังธนบัตรยังไม่พร้อมใช้งานในขณะนี้ กรุณาติดต่อผู้ดูแลระบบ');
         setCashErrorType('migration');
       } else {
-        setCashError(errMessage || 'เกิดข้อผิดพลาดในการโหลดข้อมูลเงินสด');
+        setCashError(sanitizeUserError(err, 'เกิดข้อผิดพลาดในการโหลดข้อมูลเงินสด'));
         setCashErrorType('network');
       }
       setCashSummary(null);

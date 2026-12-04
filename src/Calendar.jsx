@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import HeaderFilterPortal from './components/common/HeaderFilterPortal';
+import { useMediaQuery } from './hooks/useMediaQuery';
 import { systemStatusTypes } from './constants/appConstants';
 import {
   ChevronLeft,
@@ -29,6 +30,7 @@ const colorPresets = [
 ];
 
 const Calendar = ({ activities = [], onEventClick, onDayClick, dealStatuses = [], transportStatuses = [], onMonthChange }) => {
+  const isSmUp = useMediaQuery('(min-width: 640px)');
   const [viewDate, setViewDate] = useState(new Date());
   const [viewMode, setViewMode] = useState('month'); // 'month', 'week', 'day', 'list'
   const [searchQuery, setSearchQuery] = useState('');
@@ -163,13 +165,13 @@ const Calendar = ({ activities = [], onEventClick, onDayClick, dealStatuses = []
      return (
        <button 
           key={idx} 
+          type="button"
           onClick={(e) => { e.stopPropagation(); onEventClick(ev); }}
-          // [MODIFIED] Ultra compact for mobile (8px font, tighter tracking, hidden dot)
-          className={`text-xs text-left px-0.5 py-0.5 sm:px-2 sm:py-1 rounded-[3px] sm:rounded-md border truncate transition-all w-full mb-0.5 sm:mb-1 flex items-center gap-0.5 sm:gap-1 shrink-0 h-auto min-h-[16px] sm:min-h-[26px] ${itemColor} leading-none`}
+          className={`text-xs text-left px-1 py-0.5 sm:px-2 sm:py-1 rounded-[3px] sm:rounded-md border truncate transition-colors w-full mb-0.5 sm:mb-1 flex items-center gap-0.5 sm:gap-1 shrink-0 h-auto min-h-[22px] sm:min-h-[26px] ${itemColor} leading-snug tracking-normal`}
           title={`${timeStr} ${ev.name} (${ev.artist})`}
        >
           <div className={`w-1 h-1 sm:w-1.5 sm:h-1.5 rounded-full shrink-0 ${dotColor} hidden sm:block`}></div>
-          <span className="truncate font-medium tracking-tighter">{displayText}</span>
+          <span className="truncate font-medium tracking-normal">{displayText}</span>
        </button>
      );
   };
@@ -207,13 +209,18 @@ const Calendar = ({ activities = [], onEventClick, onDayClick, dealStatuses = []
                                     className={`border-b border-r border-slate-100 p-0.5 sm:p-2 flex flex-col gap-0.5 sm:gap-1 transition-colors hover:bg-indigo-50/30 group min-h-[50px] sm:min-h-[140px] relative cursor-pointer ${isCurrent ? 'bg-indigo-50/20' : 'bg-white'}`}
                                 >
                                     <div className="flex justify-between items-start p-0.5 sm:p-1">
-                                        <span className={`text-xs sm:text-sm font-bold w-4 h-4 sm:w-7 sm:h-7 flex items-center justify-center rounded-full ${isCurrent ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-700'}`}>
+                                        <span className={`text-xs sm:text-sm font-bold w-4 h-4 sm:w-7 sm:h-7 flex items-center justify-center rounded-full tabular-nums ${isCurrent ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-700'}`}>
                                             {day}
                                         </span>
-                                        {events.length > 0 && <span className="text-xs font-bold text-slate-400 bg-slate-100 px-1 sm:px-1.5 rounded-full border border-slate-200">+{events.length}</span>}
+                                        {events.length > 0 && <span className="text-xs font-bold text-slate-500 bg-slate-100 px-1 sm:px-1.5 rounded-full border border-slate-200 tabular-nums">+{events.length}</span>}
                                     </div>
-                                    <div className="flex-1 flex flex-col gap-0.5 overflow-y-auto custom-scrollbar mt-0.5 sm:mt-1 px-0 max-h-[80px] sm:max-h-[140px]">
-                                        {events.map((ev, idx) => renderEventItem(ev, idx))}
+                                    <div className={`flex-1 flex flex-col gap-0.5 mt-0.5 sm:mt-1 px-0 ${isSmUp ? 'overflow-y-auto custom-scrollbar sm:max-h-[140px]' : 'overflow-hidden'}`}>
+                                        {(isSmUp ? events : events.slice(0, 2)).map((ev, idx) => renderEventItem(ev, idx))}
+                                        {!isSmUp && events.length > 2 && (
+                                            <span className="text-xs font-bold text-indigo-600 bg-indigo-50/80 border border-indigo-100 rounded px-1 py-0.5 text-center leading-snug tabular-nums">
+                                                +{events.length - 2}
+                                            </span>
+                                        )}
                                     </div>
                                 </div>
                             );
@@ -290,8 +297,8 @@ const Calendar = ({ activities = [], onEventClick, onDayClick, dealStatuses = []
           <div className="flex-1 bg-white rounded-[2rem] border border-slate-200 shadow-sm overflow-hidden flex flex-col p-6">
               <div className="flex items-center gap-3 mb-6">
                   <div className={`w-12 h-12 rounded-2xl flex flex-col items-center justify-center border shadow-sm ${isCurrentDay ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-indigo-100 text-indigo-600 border-indigo-200'}`}>
-                      <span className="text-xs font-bold uppercase">{daysShortTH[viewDate.getDay()]}</span>
-                      <span className="text-xl font-black leading-none">{viewDate.getDate()}</span>
+                      <span className="text-xs font-bold tracking-normal">{daysShortTH[viewDate.getDay()]}</span>
+                      <span className="text-xl font-black leading-none tabular-nums">{viewDate.getDate()}</span>
                   </div>
                   <div>
                       <h3 className="text-xl font-bold text-slate-900">{daysTH[viewDate.getDay()]}ที่ {viewDate.getDate()} {monthsTH[viewDate.getMonth()]} {viewDate.getFullYear()+543}</h3>
@@ -361,9 +368,9 @@ const Calendar = ({ activities = [], onEventClick, onDayClick, dealStatuses = []
                       
                       return (
                           <div key={dayIdx} className="space-y-2">
-                              <div className={`sticky top-[calc(72px+env(safe-area-inset-top,0px))] md:top-0 z-10 px-3 py-2 rounded-lg flex items-center gap-2 border-l-4 ${isCurrent ? 'bg-indigo-50 border-indigo-500 text-indigo-700' : 'bg-slate-50 border-slate-300 text-slate-600'}`}>
-                                  <span className="font-black w-6 text-right">{d.getDate()}</span>
-                                  <span className="font-bold text-sm uppercase">{daysTH[d.getDay()]}</span>
+                              <div className={`sticky top-0 z-10 px-3 py-2 rounded-lg flex items-center gap-2 border-l-4 ${isCurrent ? 'bg-indigo-50 border-indigo-500 text-indigo-700' : 'bg-slate-50 border-slate-300 text-slate-600'}`}>
+                                  <span className="font-black w-6 text-right tabular-nums">{d.getDate()}</span>
+                                  <span className="font-bold text-sm tracking-normal">{daysTH[d.getDay()]}</span>
                                   <div className="h-px bg-current opacity-10 flex-1 ml-2"></div>
                               </div>
                               <div className="pl-4 space-y-2">
@@ -386,7 +393,7 @@ const Calendar = ({ activities = [], onEventClick, onDayClick, dealStatuses = []
                                               </div>
                                           </div>
                                       </div>
-                                  )) : <div className="text-xs text-slate-300 pl-2 italic">ไม่มีรายการ</div>}
+                                  )) : <div className="text-xs text-slate-500 pl-2 italic">ไม่มีรายการ</div>}
                               </div>
                           </div>
                       );
@@ -415,19 +422,19 @@ const Calendar = ({ activities = [], onEventClick, onDayClick, dealStatuses = []
                 className={`fixed inset-0 bg-slate-900/60 backdrop-blur-sm ${isDayModalClosing ? 'backdrop-animate-out' : 'animate-in fade-in duration-300'}`} 
                 onClick={closeDayDetailsModal} 
             />
-            <div className={`bg-white w-full max-w-5xl rounded-[2rem] shadow-2xl relative z-10 overflow-hidden flex flex-col max-h-[90vh] ${isDayModalClosing ? 'modal-animate-out' : 'modal-animate-in'}`}>
+            <div className={`bg-white w-full max-w-5xl rounded-[2rem] shadow-2xl relative z-10 overflow-hidden flex flex-col max-h-[90dvh] ${isDayModalClosing ? 'modal-animate-out' : 'modal-animate-in'}`}>
                 <div className="px-6 py-5 border-b border-slate-100 flex justify-between items-center bg-white">
                     <div className="flex items-center gap-3">
                         <div className="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-2xl flex flex-col items-center justify-center border border-indigo-100">
-                            <span className="text-xs font-bold uppercase">{daysShortTH[date.getDay()]}</span>
-                            <span className="text-xl font-black leading-none">{date.getDate()}</span>
+                            <span className="text-xs font-bold tracking-normal">{daysShortTH[date.getDay()]}</span>
+                            <span className="text-xl font-black leading-none tabular-nums">{date.getDate()}</span>
                         </div>
                         <div>
                             <h3 className="text-lg font-black text-slate-900">รายการประจำวัน</h3>
                             <p className="text-slate-500 text-sm font-medium">{daysTH[date.getDay()]}ที่ {date.getDate()} {monthsTH[date.getMonth()]} {date.getFullYear()+543}</p>
                         </div>
                     </div>
-                    <button onClick={closeDayDetailsModal} className="p-2 hover:bg-slate-100 rounded-full text-slate-400 hover:text-slate-600 transition">
+                    <button type="button" onClick={closeDayDetailsModal} aria-label="ปิดหน้าต่าง" className="p-2 hover:bg-slate-100 rounded-full text-slate-400 hover:text-slate-600 transition">
                         <X className="w-6 h-6" />
                     </button>
                 </div>
@@ -440,7 +447,7 @@ const Calendar = ({ activities = [], onEventClick, onDayClick, dealStatuses = []
                                 <div className="overflow-x-auto">
                                     <table className="w-full text-left border-collapse">
                                         <thead>
-                                            <tr className="bg-slate-50 border-b border-slate-100 text-slate-500 text-xs uppercase tracking-wide">
+                                            <tr className="bg-slate-50 border-b border-slate-100 text-slate-600 text-xs font-bold tracking-normal">
                                                 <th className="p-4 font-bold w-[10%]">เวลา</th>
                                                 <th className="p-4 font-bold w-[20%]">โปรเจค</th>
                                                 <th className="p-4 font-bold w-[20%]">ศิลปิน/ลูกค้า</th>
@@ -497,7 +504,7 @@ const Calendar = ({ activities = [], onEventClick, onDayClick, dealStatuses = []
                                                                 </span>
                                                             </div>
                                                         </td>
-                                                        <td className="p-4 align-top text-right font-bold text-slate-800">
+                                                        <td className="p-4 align-top text-right font-bold text-slate-800 tabular-nums">
                                                             {parseFloat(item.wage || 0).toLocaleString()}
                                                         </td>
                                                     </tr>
@@ -565,8 +572,8 @@ const Calendar = ({ activities = [], onEventClick, onDayClick, dealStatuses = []
                                             </div>
 
                                             <div className="pt-2 border-t border-slate-100 flex justify-between items-center">
-                                                <span className="text-xs font-bold text-slate-400">ยอดเงิน</span>
-                                                <span className="text-sm font-black text-slate-800">฿{parseFloat(item.wage || 0).toLocaleString()}</span>
+                                                <span className="text-xs font-bold text-slate-500">ยอดเงิน</span>
+                                                <span className="text-sm font-black text-slate-800 tabular-nums">฿{parseFloat(item.wage || 0).toLocaleString()}</span>
                                             </div>
                                         </div>
                                     );
@@ -574,7 +581,7 @@ const Calendar = ({ activities = [], onEventClick, onDayClick, dealStatuses = []
                             </div>
                         </>
                     ) : (
-                        <div className="flex flex-col items-center justify-center h-64 text-slate-400">
+                        <div className="flex flex-col items-center justify-center h-64 text-slate-500">
                             <div className="p-4 bg-white rounded-full shadow-sm mb-3">
                                 <CalendarIcon className="w-8 h-8 text-slate-300" />
                             </div>
@@ -582,8 +589,8 @@ const Calendar = ({ activities = [], onEventClick, onDayClick, dealStatuses = []
                         </div>
                     )}
                 </div>
-                <div className="p-4 border-t border-slate-100 bg-white flex justify-end">
-                    <button onClick={closeDayDetailsModal} className="px-6 py-2 bg-slate-100 text-slate-600 font-bold rounded-xl hover:bg-slate-200 transition">
+                <div className="p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] border-t border-slate-100 bg-white flex justify-end">
+                    <button type="button" onClick={closeDayDetailsModal} className="px-6 py-2 bg-slate-100 text-slate-600 font-bold rounded-xl hover:bg-slate-200 transition">
                         ปิด
                     </button>
                 </div>
@@ -641,8 +648,11 @@ const Calendar = ({ activities = [], onEventClick, onDayClick, dealStatuses = []
                  ].map(mode => (
                      <button
                         key={mode.id}
+                        type="button"
+                        aria-label={mode.label}
+                        aria-pressed={viewMode === mode.id}
                         onClick={() => setViewMode(mode.id)}
-                        className={`px-2 py-2 sm:px-3 sm:py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                        className={`min-h-10 sm:min-h-0 px-2 py-2 sm:px-3 sm:py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
                             viewMode === mode.id 
                             ? 'bg-white text-indigo-600 shadow-sm ring-1 ring-black/5' 
                             : 'text-slate-500 hover:text-slate-700 hover:bg-white/50'

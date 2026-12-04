@@ -1,37 +1,34 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useId } from 'react';
 import StatusDropdown from '../common/StatusDropdown';
-import { 
-  X, 
-  Search, 
-  MapPin, 
-  Navigation, 
-  Truck, 
-  Plus, 
-  Phone, 
-  Building2, 
-  ShieldAlert, 
-  ExternalLink 
+import {
+  X,
+  Search,
+  MapPin,
+  Navigation,
+  Truck,
+  Plus,
+  Phone,
+  Building2,
+  ShieldAlert,
+  ExternalLink
 } from 'lucide-react';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 
-export default function VenueDirectoryModal({ 
-  isOpen, 
-  onClose, 
-  venues = [], 
-  onSelectVenue 
+export default function VenueDirectoryModal({
+  isOpen,
+  onClose,
+  venues = [],
+  onSelectVenue
 }) {
+  const titleId = useId();
+  const dialogRef = useRef(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedZone, setSelectedZone] = useState('all');
 
-  // Keyboard shortcut: close modal on Escape
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e) => {
-      if (e.defaultPrevented) return;
-      if (e.key === 'Escape') onClose?.();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  // Trap focus inside dialog & close on Escape (unless handled by child dropdown)
+  useFocusTrap(dialogRef, isOpen, (e) => {
+    if (!e.defaultPrevented) onClose?.();
+  });
 
   // Extract unique zones
   const zones = useMemo(() => {
@@ -72,8 +69,13 @@ export default function VenueDirectoryModal({
         onClick={onClose}
       />
 
-      <div 
-        className="bg-white w-full max-w-4xl sm:rounded-[2.5rem] rounded-2xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[90vh] modal-animate-in"
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="bg-white w-full max-w-4xl sm:rounded-[2.5rem] rounded-2xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[92dvh] modal-animate-in"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -81,13 +83,13 @@ export default function VenueDirectoryModal({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="p-2.5 sm:p-3 bg-indigo-50 text-indigo-600 rounded-xl sm:rounded-2xl shrink-0">
-                <Truck className="w-5 h-5 sm:w-6 sm:h-6" />
+                <Truck className="w-5 h-5 sm:w-6 sm:h-6" aria-hidden="true" />
               </div>
               <div>
                 <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
-                  <h3 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
+                  <h2 id={titleId} className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
                     คลังลายแทงสถานที่จัดส่ง
-                  </h3>
+                  </h2>
                   <span className="bg-indigo-50 text-indigo-600 text-xs sm:text-xs px-2.5 py-0.5 sm:py-1 rounded-lg font-bold border border-indigo-100 w-fit">
                     Delivery Locations
                   </span>
@@ -100,9 +102,10 @@ export default function VenueDirectoryModal({
             <button
               type="button"
               onClick={onClose}
-              className="p-2 hover:bg-slate-100 text-slate-400 hover:text-slate-600 rounded-xl transition-colors active:scale-95 cursor-pointer"
+              aria-label="ปิดหน้าต่าง"
+              className="p-2 hover:bg-slate-100 text-slate-500 hover:text-slate-700 rounded-xl transition-colors active:scale-95 cursor-pointer"
             >
-              <X className="w-5 h-5 sm:w-6 sm:h-6" />
+              <X className="w-5 h-5 sm:w-6 sm:h-6" aria-hidden="true" />
             </button>
           </div>
 
@@ -151,19 +154,20 @@ export default function VenueDirectoryModal({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {filteredVenues.map((venue) => (
-              <div
+              <button
                 key={venue.id || venue.name}
+                type="button"
                 onClick={() => onSelectVenue && onSelectVenue(venue)}
-                className="p-5 rounded-3xl bg-slate-50 hover:bg-white border border-slate-100 hover:border-indigo-200 hover:shadow-lg hover:-translate-y-0.5 transition-all cursor-pointer group flex flex-col justify-between"
+                className="w-full text-left p-5 rounded-3xl bg-slate-50 hover:bg-white border border-slate-100 hover:border-indigo-200 hover:shadow-lg hover:-translate-y-0.5 active:scale-[0.99] transition-all cursor-pointer group flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
               >
-                <div className="space-y-2.5">
+                <div className="space-y-2.5 w-full">
                   <div className="flex items-start justify-between gap-2">
                     <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">
                       {venue.zone || 'ทั่วไป'}
                     </span>
                     {venue.dock_contact_phone && (
-                      <span className="text-xs font-semibold text-emerald-600 flex items-center gap-1">
-                        <Phone className="w-3 h-3" />
+                      <span className="text-xs font-semibold text-emerald-700 flex items-center gap-1 tabular-nums">
+                        <Phone className="w-3 h-3" aria-hidden="true" />
                         {venue.dock_contact_phone}
                       </span>
                     )}
@@ -188,25 +192,37 @@ export default function VenueDirectoryModal({
                   )}
                 </div>
 
-                <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between">
+                <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between w-full">
                   <span className="text-xs font-bold text-indigo-600 group-hover:underline flex items-center gap-1">
                     <span>เปิดลายแทงนำทาง</span>
-                    <ExternalLink className="w-3 h-3" />
+                    <ExternalLink className="w-3 h-3" aria-hidden="true" />
                   </span>
 
                   {venue.loading_dock_map_link && (
-                    <span className="text-xs font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
+                    <span className="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
                       มีพิกัดจุดโหลดจริง
                     </span>
                   )}
                 </div>
-              </div>
+              </button>
             ))}
 
             {filteredVenues.length === 0 && (
-              <div className="col-span-2 text-center py-12 text-slate-400">
-                <Building2 className="w-12 h-12 mx-auto text-slate-300 mb-2" />
-                <p className="text-sm font-bold">ไม่พบสถานที่ที่ตรงกับคำค้นหา</p>
+              <div className="col-span-1 md:col-span-2 text-center py-12 text-slate-500">
+                <Building2 className="w-12 h-12 mx-auto text-slate-300 mb-2" aria-hidden="true" />
+                <p className="text-sm font-bold text-slate-700">ไม่พบสถานที่ที่ตรงกับคำค้นหา</p>
+                {(searchQuery || selectedZone !== 'all') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setSelectedZone('all');
+                    }}
+                    className="mt-3 inline-flex items-center justify-center px-4 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold border border-indigo-200 transition active:scale-[0.98] cursor-pointer"
+                  >
+                    ล้างคำค้นหา
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -218,6 +234,7 @@ export default function VenueDirectoryModal({
             คลิกที่สถานที่ใดก็ได้เพื่อดูพิกัดจุดโหลดของจริงและแก้ไขลายแทง
           </p>
           <button
+            type="button"
             onClick={onClose}
             className="py-3 px-7 sm:px-8 bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-2xl font-bold text-sm shadow-xl shadow-indigo-200 hover:shadow-indigo-300 hover:-translate-y-0.5 hover:scale-[1.01] transition-all duration-300 active:scale-95 cursor-pointer ml-auto"
           >

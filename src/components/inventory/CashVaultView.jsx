@@ -302,7 +302,7 @@ export default function CashVaultView({
   if (!isPrivileged) {
     return (
       <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center max-w-lg mx-auto my-8 shadow-xs">
-        <div className="w-14 h-14 bg-rose-50 text-[var(--theme-main,#8b5cf6)] rounded-2xl flex items-center justify-center mx-auto mb-3">
+        <div className="w-14 h-14 bg-[var(--theme-light)] text-[var(--theme-main,#8b5cf6)] rounded-2xl flex items-center justify-center mx-auto mb-3">
           <Lock className="w-7 h-7" />
         </div>
         <h3 className="text-lg font-bold text-slate-900">พื้นที่จำกัดสิทธิ์ (Restricted Cash Area)</h3>

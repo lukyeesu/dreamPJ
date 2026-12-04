@@ -38,6 +38,7 @@ import StatusDropdown from './components/common/StatusDropdown';
 import ConfirmDialog from './components/common/ConfirmDialog';
 import { useStickyFilter } from './hooks/useStickyFilter';
 import { useModalCloseGuard } from './hooks/useModalCloseGuard';
+import { useMediaQuery } from './hooks/useMediaQuery';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { artistFormSchema } from './schemas/artistSchema';
@@ -88,6 +89,7 @@ function Artists({
   onRefresh
 }) {
   const { isFilterStuck, filterSentinelRef } = useStickyFilter();
+  const isDesktop = useMediaQuery('(min-width: 768px)');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedAgency, setSelectedAgency] = useState('all');
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -496,8 +498,8 @@ function Artists({
         <div className="bg-white p-4 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-100 shadow-sm flex items-center justify-between">
           <div>
             <span className="text-xs font-bold text-slate-500">ศิลปินในระบบทั้งหมด</span>
-            <p className="text-2xl sm:text-3xl font-black text-slate-900 mt-1">{totalArtists} ท่าน</p>
-            <div className="text-xs text-slate-400 mt-0.5">ครอบคลุมทุกค่ายและแฟนด้อม</div>
+            <p className="text-2xl sm:text-3xl font-black text-slate-900 mt-1 tabular-nums">{totalArtists} ท่าน</p>
+            <div className="text-xs text-slate-500 mt-0.5">ครอบคลุมทุกค่ายและแฟนด้อม</div>
           </div>
           <div className="p-3 rounded-2xl bg-indigo-50 text-indigo-600">
             <Users className="w-6 h-6" />
@@ -507,7 +509,7 @@ function Artists({
         <div className="bg-white p-4 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-100 shadow-sm flex items-center justify-between">
           <div>
             <span className="text-xs font-bold text-purple-700">ยอดเงินซัพพอร์ตศิลปินสะสม</span>
-            <p className="text-2xl sm:text-3xl font-black text-purple-700 mt-1">฿{totalSupportAll.toLocaleString()}</p>
+            <p className="text-2xl sm:text-3xl font-black text-purple-700 mt-1 tabular-nums">฿{totalSupportAll.toLocaleString()}</p>
             <div className="text-xs text-purple-600 mt-0.5">ส่งต่อศิลปิน 100% เต็ม</div>
           </div>
           <div className="p-3 rounded-2xl bg-purple-50 text-purple-600">
@@ -518,7 +520,7 @@ function Artists({
         <div className="bg-white p-4 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-100 shadow-sm flex items-center justify-between">
           <div>
             <span className="text-xs font-bold text-emerald-700">จำนวนงาน</span>
-            <p className="text-2xl sm:text-3xl font-black text-emerald-700 mt-1">{totalJobsAll} งาน</p>
+            <p className="text-2xl sm:text-3xl font-black text-emerald-700 mt-1 tabular-nums">{totalJobsAll} งาน</p>
             <div className="text-xs text-emerald-600 mt-0.5">Backdrop, ช่อถือ, ช่อขาตั้ง</div>
           </div>
           <div className="p-3 rounded-2xl bg-emerald-50 text-emerald-600">
@@ -555,12 +557,13 @@ function Artists({
         </div>
       </HeaderFilterPortal>
 
-      {/* Desktop Table View */}
-      <div className="hidden md:block bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
+      {isDesktop ? (
+      /* Desktop Table View */
+      <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-slate-50/80 border-b border-slate-100 text-xs font-bold text-slate-600 uppercase tracking-wider">
+              <tr className="bg-slate-50/80 border-b border-slate-100 text-xs font-bold text-slate-600 tracking-normal">
                 <th className="py-3.5 px-5">อันดับ / ศิลปิน</th>
                 <th className="py-3.5 px-4">สังกัด / ค่าย</th>
                 <th className="py-3.5 px-4">แฟนด้อม & สีประจำตัว</th>
@@ -574,8 +577,21 @@ function Artists({
             <tbody className="divide-y divide-slate-100 text-sm">
               {filteredArtists.length === 0 ? (
                 <tr>
-                  <td colSpan="8" className="py-12 text-center text-slate-400">
-                    ไม่พบข้อมูลศิลปินที่ตรงกับการค้นหา
+                  <td colSpan="8" className="py-12 text-center text-slate-500">
+                    <p className="font-medium">ไม่พบข้อมูลศิลปินที่ตรงกับการค้นหา</p>
+                    {(searchQuery.trim() || selectedAgency !== 'all') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearchQuery('');
+                          setSelectedAgency('all');
+                        }}
+                        className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 text-xs font-bold border border-purple-200 transition cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>ล้างตัวกรอง</span>
+                      </button>
+                    )}
                   </td>
                 </tr>
               ) : (
@@ -603,6 +619,8 @@ function Artists({
                             <img
                               src={artist.avatar_url}
                               alt={artist.name}
+                              loading="lazy"
+                              decoding="async"
                               className="w-9 h-9 rounded-full object-cover border border-slate-200"
                             />
                           ) : (
@@ -669,7 +687,7 @@ function Artists({
                         </span>
                       </td>
 
-                      <td className="py-3.5 px-4 text-right font-black text-purple-700">
+                      <td className="py-3.5 px-4 text-right font-black text-purple-700 tabular-nums">
                         ฿{artist.totalSupport.toLocaleString()}
                       </td>
 
@@ -719,12 +737,25 @@ function Artists({
           </table>
         </div>
       </div>
-
-      {/* Mobile Cards View */}
-      <div className="md:hidden space-y-3">
+      ) : (
+      /* Mobile Cards View */
+      <div className="space-y-3">
         {filteredArtists.length === 0 ? (
-          <div className="bg-white p-8 rounded-2xl border border-slate-100 text-center text-slate-400">
-            ไม่พบข้อมูลศิลปิน
+          <div className="bg-white p-8 rounded-2xl border border-slate-100 text-center text-slate-500">
+            <p className="font-medium">ไม่พบข้อมูลศิลปิน</p>
+            {(searchQuery.trim() || selectedAgency !== 'all') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setSelectedAgency('all');
+                }}
+                className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 text-xs font-bold border border-purple-200 transition cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>ล้างตัวกรอง</span>
+              </button>
+            )}
           </div>
         ) : (
           filteredArtists.map((artist, idx) => (
@@ -740,7 +771,7 @@ function Artists({
                     style={{ backgroundColor: artist.fandom_color || '#ec4899' }}
                   >
                     {artist.avatar_url ? (
-                      <img src={artist.avatar_url} alt="" className="w-full h-full rounded-full object-cover" />
+                      <img src={artist.avatar_url} alt="" loading="lazy" decoding="async" className="w-full h-full rounded-full object-cover" />
                     ) : (
                       artist.name.slice(0, 2).toUpperCase()
                     )}
@@ -790,17 +821,18 @@ function Artists({
               <div className="bg-slate-50 p-2.5 rounded-xl flex items-center justify-between text-xs">
                 <div>
                   <span className="text-slate-600 text-xs font-bold block">เงินซัพพอร์ตสะสม</span>
-                  <span className="font-black text-purple-700">฿{artist.totalSupport.toLocaleString()}</span>
+                  <span className="font-black text-purple-700 tabular-nums">฿{artist.totalSupport.toLocaleString()}</span>
                 </div>
                 <div className="text-right">
                   <span className="text-slate-600 text-xs font-bold block">จำนวนงาน</span>
-                  <span className="font-black text-slate-900">{artist.projectCount} งาน</span>
+                  <span className="font-black text-slate-900 tabular-nums">{artist.projectCount} งาน</span>
                 </div>
               </div>
             </div>
           ))
         )}
       </div>
+      )}
 
       {/* CREATE / EDIT ARTIST MODAL */}
       {modalCloseConfirmDialog}
@@ -812,7 +844,7 @@ function Artists({
           />
 
           <div
-            className="bg-white w-full max-w-2xl sm:rounded-[2.5rem] rounded-2xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[90vh] modal-animate-in"
+            className="bg-white w-full max-w-2xl sm:rounded-[2.5rem] rounded-2xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[90dvh] modal-animate-in"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header (Sticky) */}
@@ -840,6 +872,7 @@ function Artists({
               <button
                 type="button"
                 onClick={requestCloseModal}
+                aria-label="ปิดหน้าต่าง"
                 className="p-2 hover:bg-slate-100 text-slate-400 hover:text-slate-600 rounded-xl transition-colors active:scale-95 cursor-pointer"
               >
                 <X className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -960,6 +993,8 @@ function Artists({
                           <img
                             src={watchedAvatarUrl}
                             alt="Avatar"
+                            loading="lazy"
+                            decoding="async"
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                           />
                         ) : (
@@ -1107,7 +1142,7 @@ function Artists({
           />
 
           <div
-            className="bg-white w-full max-w-2xl sm:rounded-[2.5rem] rounded-2xl shadow-2xl relative z-10 border border-slate-100 overflow-hidden flex flex-col max-h-[90vh] modal-animate-in"
+            className="bg-white w-full max-w-2xl sm:rounded-[2.5rem] rounded-2xl shadow-2xl relative z-10 border border-slate-100 overflow-hidden flex flex-col max-h-[90dvh] modal-animate-in"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header (Sticky) */}
@@ -1123,6 +1158,8 @@ function Artists({
                     <img
                       src={selectedArtistForDetail.avatar_url}
                       alt={selectedArtistForDetail.name}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover"
                       onError={(e) => {
                         e.target.style.display = 'none';
@@ -1158,6 +1195,7 @@ function Artists({
               <button
                 type="button"
                 onClick={() => setIsDetailModalOpen(false)}
+                aria-label="ปิดหน้าต่าง"
                 className="p-2 hover:bg-slate-100 text-slate-400 hover:text-slate-600 rounded-xl transition-colors active:scale-95 cursor-pointer"
               >
                 <X className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -1169,14 +1207,14 @@ function Artists({
               {/* Financial & Job Highlights */}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <div className="bg-slate-50 p-3.5 sm:p-4 rounded-2xl border border-slate-100">
-                  <span className="text-slate-600 text-xs font-bold block font-bold">ยอดเงินซัพพอร์ตสะสม</span>
-                  <p className="text-lg sm:text-xl font-black text-purple-700 mt-1">
+                  <span className="text-slate-600 text-xs font-bold block">ยอดเงินซัพพอร์ตสะสม</span>
+                  <p className="text-lg sm:text-xl font-black text-purple-700 mt-1 tabular-nums">
                     ฿{selectedArtistForDetail.totalSupport.toLocaleString()}
                   </p>
                 </div>
                 <div className="bg-slate-50 p-3.5 sm:p-4 rounded-2xl border border-slate-100">
-                  <span className="text-slate-600 text-xs font-bold block font-bold">จำนวนงานที่จัดดอกไม้</span>
-                  <p className="text-lg sm:text-xl font-black text-emerald-700 mt-1">
+                  <span className="text-slate-600 text-xs font-bold block">จำนวนงานที่จัดดอกไม้</span>
+                  <p className="text-lg sm:text-xl font-black text-emerald-700 mt-1 tabular-nums">
                     {selectedArtistForDetail.projectCount} งาน
                   </p>
                 </div>

@@ -60,15 +60,15 @@ const DonutChart = ({ data = [], isAnimated }) => {
                 strokeDasharray={isLoaded ? strokeDasharray : `0 ${circumference}`}
                 strokeDashoffset={strokeDashoffset}
                 strokeLinecap="butt"
-                className="transition-all duration-1000 ease-out"
+                className="transition-[stroke-dashoffset,opacity] duration-1000 ease-out"
                 style={{ transitionDelay: `${i * 50}ms` }}
               />
             );
           })}
         </svg>
         <div className={`flex flex-col items-center justify-center transition-all duration-700 delay-300 ${isLoaded ? 'scale-100 opacity-100' : 'scale-50 opacity-0'}`}>
-          <span className="text-3xl sm:text-4xl font-black text-slate-800 leading-none">{total}</span>
-          <span className="text-xs sm:text-sm font-bold text-slate-400 mt-1">งาน</span>
+          <span className="text-3xl sm:text-4xl font-black text-slate-800 leading-none tabular-nums">{total}</span>
+          <span className="text-xs sm:text-sm font-bold text-slate-500 mt-1">งาน</span>
         </div>
       </div>
       <div className="space-y-2.5 w-full sm:flex-1 sm:max-h-[260px] sm:overflow-y-auto sm:custom-scrollbar pr-0 sm:pr-1">
@@ -78,11 +78,11 @@ const DonutChart = ({ data = [], isAnimated }) => {
               <div className="w-3 h-3 rounded-full shrink-0 transition-transform group-hover:scale-125 shadow-sm" style={{ backgroundColor: colors[i % colors.length] }}></div>
               <span className="text-xs sm:text-sm font-bold text-slate-600 truncate">{item.name}</span>
             </div>
-            <span className="text-xs font-black text-slate-800 bg-slate-50 border border-slate-200/60 px-2 py-0.5 rounded-lg shadow-2xs shrink-0">{item.count} งาน</span>
+            <span className="text-xs font-black text-slate-800 bg-slate-50 border border-slate-200/60 px-2 py-0.5 rounded-lg shadow-2xs shrink-0 tabular-nums">{item.count} งาน</span>
           </div>
         ))}
         {sortedData.length === 0 && (
-          <div className="text-center text-slate-400 text-xs py-4 italic">ไม่มีข้อมูลงาน</div>
+          <div className="text-center text-slate-500 text-xs py-4 italic">ไม่มีข้อมูลงาน</div>
         )}
       </div>
     </div>
@@ -224,7 +224,7 @@ const Analytics = ({
             </div>
           ) : (
             <>
-              <p className="text-3xl font-black text-slate-800">฿{currentSupport.toLocaleString()}</p>
+              <p className="text-3xl font-black text-slate-800 tabular-nums">฿{currentSupport.toLocaleString()}</p>
               <p className="text-sm text-slate-600 mt-1 font-medium">ส่งต่อศิลปิน ไม่หักกำไร</p>
             </>
           )}
@@ -245,14 +245,14 @@ const Analytics = ({
             </div>
           ) : (
             <>
-              <p className="text-3xl font-black text-emerald-800">฿{currentRevenue.toLocaleString()}</p>
+              <p className="text-3xl font-black text-emerald-800 tabular-nums">฿{currentRevenue.toLocaleString()}</p>
               <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                <span className="text-xs font-bold text-emerald-700 bg-emerald-100/90 px-2.5 py-0.5 rounded-lg">
+                <span className="text-xs font-bold text-emerald-700 bg-emerald-100/90 px-2.5 py-0.5 rounded-lg tabular-nums">
                   AOV: ฿{avgOrderValue.toLocaleString()} / งาน
                 </span>
-                <span className="text-xs text-emerald-600 font-medium">จาก {totalProjects} งาน</span>
+                <span className="text-xs text-emerald-600 font-medium tabular-nums">จาก {totalProjects} งาน</span>
               </div>
-              <p className="text-xs text-emerald-700 font-bold mt-1.5 italic leading-none">
+              <p className="text-xs text-emerald-700 font-bold mt-1.5 italic leading-relaxed">
                 {dateFilterMode !== 'all' ? '* คำนวณจากวันที่รับชำระเงินในรอบที่เลือก' : '* คำนวณจากวันที่รับชำระเงิน'}
               </p>
             </>
@@ -274,8 +274,8 @@ const Analytics = ({
             </div>
           ) : (
             <>
-              <p className="text-3xl font-black text-rose-800">฿{currentCost.toLocaleString()}</p>
-              <p className="text-sm text-rose-600 mt-1 font-medium">
+              <p className="text-3xl font-black text-rose-800 tabular-nums">฿{currentCost.toLocaleString()}</p>
+              <p className="text-sm text-rose-600 mt-1 font-medium tabular-nums">
                 Cost: {currentRevenue > 0 ? ((currentCost / currentRevenue) * 100).toFixed(1) : 0}%
               </p>
             </>
@@ -297,9 +297,9 @@ const Analytics = ({
             </div>
           ) : (
             <>
-              <p className="text-3xl font-black text-indigo-800">฿{currentProfit.toLocaleString()}</p>
+              <p className="text-3xl font-black text-indigo-800 tabular-nums">฿{currentProfit.toLocaleString()}</p>
               <div className="flex items-center gap-2 mt-1.5">
-                <span className={`text-xs font-black px-2.5 py-0.5 rounded-lg ${
+                <span className={`text-xs font-black px-2.5 py-0.5 rounded-lg tabular-nums ${
                   Number(netMarginPercent) >= 50
                     ? 'bg-indigo-200/80 text-indigo-800'
                     : Number(netMarginPercent) >= 30
@@ -324,7 +324,7 @@ const Analytics = ({
           {isLoading ? (
             <div className="h-8 w-12 bg-slate-200 animate-pulse rounded-lg mx-auto" />
           ) : (
-            <div className="text-2xl font-black text-slate-800">{totalProjects}</div>
+            <div className="text-2xl font-black text-slate-800 tabular-nums">{totalProjects}</div>
           )}
           <div className="text-xs font-bold text-slate-500 mt-1">งานทั้งหมด</div>
         </div>
@@ -337,7 +337,7 @@ const Analytics = ({
           {isLoading ? (
             <div className="h-8 w-12 bg-emerald-200/60 animate-pulse rounded-lg mx-auto" />
           ) : (
-            <div className="text-2xl font-black text-emerald-600">{completedProjects}</div>
+            <div className="text-2xl font-black text-emerald-600 tabular-nums">{completedProjects}</div>
           )}
           <div className="text-xs font-bold text-emerald-500 mt-1">งานเสร็จสิ้น</div>
         </div>
@@ -350,7 +350,7 @@ const Analytics = ({
           {isLoading ? (
             <div className="h-8 w-12 bg-blue-200/60 animate-pulse rounded-lg mx-auto" />
           ) : (
-            <div className="text-2xl font-black text-blue-600">{activeProjects}</div>
+            <div className="text-2xl font-black text-blue-600 tabular-nums">{activeProjects}</div>
           )}
           <div className="text-xs font-bold text-blue-500 mt-1">กำลังดำเนินการ</div>
         </div>
@@ -363,7 +363,7 @@ const Analytics = ({
           {isLoading ? (
             <div className="h-8 w-12 bg-amber-200/60 animate-pulse rounded-lg mx-auto" />
           ) : (
-            <div className="text-2xl font-black text-amber-600">{pendingProjects}</div>
+            <div className="text-2xl font-black text-amber-600 tabular-nums">{pendingProjects}</div>
           )}
           <div className="text-xs font-bold text-amber-500 mt-1">รอดำเนินการ</div>
         </div>
@@ -376,7 +376,7 @@ const Analytics = ({
           {isLoading ? (
             <div className="h-8 w-12 bg-rose-200/60 animate-pulse rounded-lg mx-auto" />
           ) : (
-            <div className="text-2xl font-black text-rose-600">{issueProjects}</div>
+            <div className="text-2xl font-black text-rose-600 tabular-nums">{issueProjects}</div>
           )}
           <div className="text-xs font-bold text-rose-500 mt-1">ยกเลิก/มีปัญหา</div>
         </div>
@@ -385,19 +385,19 @@ const Analytics = ({
           onClick={() => { setFilterStatus('declined'); setFilterTransport('all'); }}
           className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex flex-col items-center justify-center text-center hover:border-gray-200 hover:shadow-md hover:-translate-y-1 transition-all duration-300 cursor-pointer active:scale-95"
         >
-          <div className="mb-2 p-2 bg-gray-50 text-gray-400 rounded-full"><ThumbsDown className="w-5 h-5" /></div>
+          <div className="mb-2 p-2 bg-gray-50 text-slate-500 rounded-full"><ThumbsDown className="w-5 h-5" /></div>
           {isLoading ? (
             <div className="h-8 w-12 bg-slate-200 animate-pulse rounded-lg mx-auto" />
           ) : (
-            <div className="text-2xl font-black text-gray-500">{declinedProjects}</div>
+            <div className="text-2xl font-black text-slate-600 tabular-nums">{declinedProjects}</div>
           )}
-          <div className="text-xs font-bold text-gray-400 mt-1">ลูกค้าไม่อนุมัติ</div>
+          <div className="text-xs font-bold text-slate-500 mt-1">ลูกค้าไม่อนุมัติ</div>
         </div>
       </div>
 
       {/* Expense Breakdown (Standalone Full-Width Card) */}
       <div className="px-4 sm:px-8 lg:px-10">
-        <div ref={expenseRef} data-anim-key="expense" className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 flex flex-col min-h-[400px]">
+        <div ref={expenseRef} data-anim-key="expense" className="bg-white p-5 sm:p-8 rounded-3xl sm:rounded-[2.5rem] shadow-sm border border-slate-100 flex flex-col min-h-[400px]">
           <div className="flex items-center justify-between mb-6 flex-shrink-0">
             <h3 className="text-xl font-bold text-slate-900">สัดส่วนค่าใช้จ่ายสูงสุด</h3>
           </div>
@@ -421,7 +421,7 @@ const Analytics = ({
                 <div key={i}>
                   <div className="flex justify-between text-sm font-bold mb-1.5">
                     <span className="text-slate-600">{item.category}</span>
-                    <span className="text-slate-900">฿{item.amount.toLocaleString()}</span>
+                    <span className="text-slate-900 tabular-nums">฿{item.amount.toLocaleString()}</span>
                   </div>
                   <div className="w-full h-3 bg-slate-50 rounded-full overflow-hidden">
                     <div 
@@ -432,7 +432,7 @@ const Analytics = ({
                 </div>
               ))
             ) : (
-              <div className="text-center text-slate-400 py-10">ไม่มีข้อมูลรายจ่าย</div>
+              <div className="text-center text-slate-500 py-10">ไม่มีข้อมูลรายจ่าย</div>
             )}
           </div>
         </div>
@@ -442,7 +442,7 @@ const Analytics = ({
       <div className="px-4 sm:px-8 lg:px-10 w-full">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 w-full">
           {/* Top Artists */}
-          <div ref={artistRef} data-anim-key="artist" className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 flex flex-col max-h-[400px]">
+          <div ref={artistRef} data-anim-key="artist" className="bg-white p-5 sm:p-8 rounded-3xl sm:rounded-[2.5rem] shadow-sm border border-slate-100 flex flex-col max-h-[400px]">
             <div className="flex items-center justify-between mb-6 flex-shrink-0">
               <h3 className="text-xl font-bold text-slate-900">อันดับศิลปินทำเงินสูงสุด (Top Artists Performers)</h3>
             </div>
@@ -475,10 +475,10 @@ const Analytics = ({
                     }`}>
                       {i < 3 ? <Trophy className="w-4 h-4" /> : i + 1}
                     </div>
-                    <div className="flex-1">
+                    <div className="flex-1 min-w-0">
                       <div className="flex justify-between text-sm font-bold mb-1.5">
-                        <span className="text-slate-700 truncate w-32 md:w-56">{item.name}</span>
-                        <span className="text-emerald-600">฿{item.amount.toLocaleString()}</span>
+                        <span className="text-slate-700 flex-1 min-w-0 truncate pr-3">{item.name}</span>
+                        <span className="text-emerald-600 shrink-0 tabular-nums">฿{item.amount.toLocaleString()}</span>
                       </div>
                       <div className="w-full h-2.5 bg-slate-50 rounded-full overflow-hidden">
                         <div 
@@ -490,13 +490,13 @@ const Analytics = ({
                   </div>
                 ))
               ) : (
-                <div className="text-center text-slate-400 py-10">ไม่มีข้อมูลรายได้</div>
+                <div className="text-center text-slate-500 py-10">ไม่มีข้อมูลรายได้</div>
               )}
             </div>
           </div>
 
           {/* Top Customers (Revenue) */}
-          <div ref={fanRef} data-anim-key="fan" className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 flex flex-col max-h-[400px]">
+          <div ref={fanRef} data-anim-key="fan" className="bg-white p-5 sm:p-8 rounded-3xl sm:rounded-[2.5rem] shadow-sm border border-slate-100 flex flex-col max-h-[400px]">
             <div className="flex items-center justify-between mb-6 flex-shrink-0">
               <h3 className="text-xl font-bold text-slate-900">อันดับลูกค้าทำเงินสูงสุด (Top Fan Performers)</h3>
             </div>
@@ -529,10 +529,10 @@ const Analytics = ({
                     }`}>
                       {i < 3 ? <Crown className="w-4 h-4" /> : i + 1}
                     </div>
-                    <div className="flex-1">
+                    <div className="flex-1 min-w-0">
                       <div className="flex justify-between text-sm font-bold mb-1.5">
-                        <span className="text-slate-700 truncate w-32 md:w-56">{item.name}</span>
-                        <span className="text-indigo-600">฿{item.amount.toLocaleString()}</span>
+                        <span className="text-slate-700 flex-1 min-w-0 truncate pr-3">{item.name}</span>
+                        <span className="text-indigo-600 shrink-0 tabular-nums">฿{item.amount.toLocaleString()}</span>
                       </div>
                       <div className="w-full h-2.5 bg-slate-50 rounded-full overflow-hidden">
                         <div 
@@ -544,13 +544,13 @@ const Analytics = ({
                   </div>
                 ))
               ) : (
-                <div className="text-center text-slate-400 py-10">ไม่มีข้อมูลรายได้จากลูกค้า</div>
+                <div className="text-center text-slate-500 py-10">ไม่มีข้อมูลรายได้จากลูกค้า</div>
               )}
             </div>
           </div>
 
           {/* Top Customers (Projects Count) */}
-          <div ref={customerRef} data-anim-key="customer" className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 flex flex-col max-h-[400px]">
+          <div ref={customerRef} data-anim-key="customer" className="bg-white p-5 sm:p-8 rounded-3xl sm:rounded-[2.5rem] shadow-sm border border-slate-100 flex flex-col max-h-[400px]">
             <div className="flex items-center justify-between mb-6 flex-shrink-0">
               <h3 className="text-xl font-bold text-slate-900">อันดับลูกค้าจ้างงานสูงสุด (Top Customer Performers)</h3>
             </div>
@@ -583,10 +583,10 @@ const Analytics = ({
                     }`}>
                       {i < 3 ? <Crown className="w-4 h-4" /> : i + 1}
                     </div>
-                    <div className="flex-1">
+                    <div className="flex-1 min-w-0">
                       <div className="flex justify-between text-sm font-bold mb-1.5">
-                        <span className="text-slate-700 truncate w-32 md:w-56">{item.name}</span>
-                        <span className="text-purple-600">{item.count} งาน</span>
+                        <span className="text-slate-700 flex-1 min-w-0 truncate pr-3">{item.name}</span>
+                        <span className="text-purple-600 shrink-0 tabular-nums">{item.count} งาน</span>
                       </div>
                       <div className="w-full h-2.5 bg-slate-50 rounded-full overflow-hidden">
                         <div 
@@ -598,7 +598,7 @@ const Analytics = ({
                   </div>
                 ))
               ) : (
-                <div className="text-center text-slate-400 py-10">ไม่มีข้อมูลการจ้างงาน</div>
+                <div className="text-center text-slate-500 py-10">ไม่มีข้อมูลการจ้างงาน</div>
               )}
             </div>
           </div>
@@ -640,7 +640,7 @@ const Analytics = ({
       {/* Venue Intelligence & Banknote Float Calculator */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 px-4 sm:px-8 lg:px-10">
         {/* 1. เครื่องคำนวณเบิกธนบัตรเงินซัพพอร์ต */}
-        <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 flex flex-col justify-between">
+        <div className="bg-white p-5 sm:p-8 rounded-3xl sm:rounded-[2.5rem] shadow-sm border border-slate-100 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-3">
@@ -649,7 +649,7 @@ const Analytics = ({
                 </div>
                 <div>
                   <h3 className="text-xl font-bold text-slate-900">แจกแจงธนบัตรเงินซัพพอร์ต</h3>
-                  <p className="text-xs text-slate-400 font-medium">คำนวณจำนวนธนบัตรแต่ละชนิดเพื่อเบิกธนาคาร</p>
+                  <p className="text-xs text-slate-500 font-medium">คำนวณจำนวนธนบัตรแต่ละชนิดเพื่อเบิกธนาคาร</p>
                 </div>
               </div>
               <button
@@ -704,11 +704,11 @@ const Analytics = ({
                         <span className={`px-2.5 py-1 rounded-xl text-xs font-black shadow-sm ${badge}`}>
                           {label}
                         </span>
-                        <span className="text-xs font-bold text-slate-700">
-                          {item.count.toLocaleString()} <span className="font-medium text-slate-400">ใบ</span>
+                        <span className="text-xs font-bold text-slate-700 tabular-nums">
+                          {item.count.toLocaleString()} <span className="font-medium text-slate-500">ใบ</span>
                         </span>
                       </div>
-                      <span className="text-sm font-black text-slate-800">
+                      <span className="text-sm font-black text-slate-800 tabular-nums">
                         ฿{item.amount.toLocaleString()}
                       </span>
                     </div>
@@ -726,10 +726,10 @@ const Analytics = ({
               </>
             ) : (
               <>
-                <span className="text-xs font-bold text-slate-500">
-                  รวมธนบัตรทั้งหมด <span className="text-slate-800 font-black">{totalBanknotesCount.toLocaleString()}</span> ฉบับ
+                <span className="text-xs font-bold text-slate-500 tabular-nums">
+                  รวมธนบัตรทั้งหมด <span className="text-slate-800 font-black tabular-nums">{totalBanknotesCount.toLocaleString()}</span> ฉบับ
                 </span>
-                <span className="text-base font-black text-emerald-600">
+                <span className="text-base font-black text-emerald-600 tabular-nums">
                   ฿{totalBanknotesAmount.toLocaleString()}
                 </span>
               </>
@@ -738,7 +738,7 @@ const Analytics = ({
         </div>
 
         {/* 2. อันดับทำเล & สถานที่จัดส่งยอดนิยม */}
-        <div ref={venueRef} data-anim-key="venue" className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 flex flex-col h-full min-h-[400px]">
+        <div ref={venueRef} data-anim-key="venue" className="bg-white p-5 sm:p-8 rounded-3xl sm:rounded-[2.5rem] shadow-sm border border-slate-100 flex flex-col h-full min-h-[400px]">
           <div className="flex items-center justify-between mb-4 flex-shrink-0">
             <div className="flex items-center gap-3">
               <div className="p-2.5 bg-indigo-50 text-indigo-600 rounded-2xl">
@@ -746,7 +746,7 @@ const Analytics = ({
               </div>
               <div>
                 <h3 className="text-xl font-bold text-slate-900">ทำเล & สถานที่จัดส่งยอดนิยม</h3>
-                <p className="text-xs text-slate-400 font-medium">สถานที่จัดงานที่ไปส่งบ่อยที่สุด (Top Delivery Locations)</p>
+                <p className="text-xs text-slate-500 font-medium">สถานที่จัดงานที่ไปส่งบ่อยที่สุด (Top Delivery Locations)</p>
               </div>
             </div>
           </div>
@@ -786,13 +786,14 @@ const Analytics = ({
                         {v.name}
                       </span>
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className="text-indigo-600 font-black">{v.count} งาน</span>
+                        <span className="text-indigo-600 font-black tabular-nums">{v.count} งาน</span>
                         {onOpenVenueModal && (
                           <button
                             type="button"
                             onClick={() => onOpenVenueModal(v.name)}
-                            className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-indigo-600 rounded-md transition"
+                            className="opacity-100 lg:opacity-0 lg:group-hover:opacity-100 p-2 min-w-9 min-h-9 flex items-center justify-center text-slate-500 hover:text-indigo-600 rounded-md transition"
                             title="ดูลายแทง Loading Dock"
+                            aria-label={`ดูลายแทง ${v.name}`}
                           >
                             <ExternalLink className="w-3.5 h-3.5" />
                           </button>
@@ -809,7 +810,7 @@ const Analytics = ({
                 </div>
               ))
             ) : (
-              <div className="text-center text-slate-400 py-10 text-xs italic">ไม่มีข้อมูลสถานที่จัดส่ง</div>
+              <div className="text-center text-slate-500 py-10 text-xs italic">ไม่มีข้อมูลสถานที่จัดส่ง</div>
             )}
           </div>
         </div>
@@ -844,14 +845,14 @@ const Analytics = ({
                     <span className="text-xs font-bold text-slate-800 line-clamp-1 group-hover:text-indigo-600 transition">
                       {p.name}
                     </span>
-                    <span className="text-xs font-black text-rose-600 bg-rose-50 border border-rose-100 px-2 py-0.5 rounded-full shrink-0">
+                    <span className="text-xs font-black text-rose-600 bg-rose-50 border border-rose-100 px-2 py-0.5 rounded-full shrink-0 tabular-nums">
                       {p.marginPct.toFixed(0)}% margin
                     </span>
                   </div>
                   <div className="text-xs text-slate-500 mt-1 truncate font-medium">
                     ศิลปิน: {p.artist || '-'}
                   </div>
-                  <div className="flex justify-between text-xs font-bold mt-2.5 pt-2 border-t border-slate-50">
+                  <div className="flex justify-between text-xs font-bold mt-2.5 pt-2 border-t border-slate-50 tabular-nums">
                     <span className="text-slate-500">ค่าจ้าง ฿{p.revenue.toLocaleString()}</span>
                     <span className="text-rose-600">ต้นทุน ฿{p.cost.toLocaleString()}</span>
                   </div>

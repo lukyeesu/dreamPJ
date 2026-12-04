@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useId } from 'react';
 import { createPortal } from 'react-dom';
 import { 
   Share2, X, FileText, User, Truck, Clock, MapPin, ExternalLink, 
@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import ImageViewer from '../common/ImageViewer';
 import Toast from '../common/Toast';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { 
   formatDate, 
   generateTrackingToken, 
@@ -15,11 +16,15 @@ import {
 } from '../../utils/formatters';
 
 export const SharePreviewModal = ({ data, onClose, shopInfo }) => {
+  const titleId = useId();
+  const dialogRef = useRef(null);
   const [isCopied, setIsCopied] = useState(false);
   const [isLinkCopied, setIsLinkCopied] = useState(false);
   const [isQuoteLinkCopied, setIsQuoteLinkCopied] = useState(false);
   const [previewImage, setPreviewImage] = useState(null);
   const [toast, setToast] = useState({ show: false, message: '', type: 'success' });
+
+  useFocusTrap(dialogRef, !previewImage);
 
   // Keyboard shortcut: close modal on Escape
   React.useEffect(() => {
@@ -80,7 +85,7 @@ export const SharePreviewModal = ({ data, onClose, shopInfo }) => {
           deliveryText = children;
         }
       }
-    } catch(e) {
+    } catch {
       deliveryText = data.deliveryDate || '-';
     }
 
@@ -290,7 +295,7 @@ ${moneyOrderDetails}${quotationDetails}
       pageData.items.forEach(item => {
         const isSupport = item.type === 'support';
         const desc = isSupport 
-          ? `<span class="font-semibold text-gray-800">เงินสนับสนุน (${item.denomination >= 20 ? 'แบงค์' : 'เหรียญ'} ${item.denomination})</span> <span class="text-xs text-gray-400">* Non-Vat</span>`
+          ? `<span class="font-semibold text-gray-800">เงินสนับสนุน (${item.denomination >= 20 ? 'แบงค์' : 'เหรียญ'} ${item.denomination})</span> <span class="text-xs text-slate-500">* Non-Vat</span>`
           : `<span class="font-semibold text-gray-800">${item.category || '-'}</span> <span class="text-xs text-gray-600 ml-1">${item.detail || ''}</span>`;
 
         rowsHtml += `
@@ -315,7 +320,7 @@ ${moneyOrderDetails}${quotationDetails}
         <div class="flex justify-between items-start mb-2 shrink-0">
           <div class="flex flex-col gap-3 w-[60%] mt-2">
             <div class="flex gap-4">
-              ${sLogo ? `<img src="${sLogo}" class="w-20 h-20 object-contain rounded-md" />` : ''}
+              ${sLogo ? `<img src="${sLogo}" alt="โลโก้ร้านค้า" class="w-20 h-20 object-contain rounded-md" />` : ''}
               <div>
                 <h2 class="text-lg font-bold text-gray-800 leading-tight">${sName}</h2>
                 <p class="text-xs text-gray-500 mt-0.5 leading-tight">${sAddress}</p>
@@ -352,7 +357,7 @@ ${moneyOrderDetails}${quotationDetails}
                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
               </div>
               <div class="flex items-center gap-1.5 mb-1">
-                <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider">ลูกค้า (Customer)</h3>
+                <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider">ลูกค้า (Customer)</h3>
               </div>
               <div class="grid grid-cols-[80px,1fr] gap-y-0.5 text-xs relative z-10">
                 <span class="text-gray-500 font-bold">ชื่อ:</span>
@@ -368,7 +373,7 @@ ${moneyOrderDetails}${quotationDetails}
                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>
               </div>
               <div class="flex items-center gap-1.5 mb-1">
-                <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider">จัดส่ง (Shipping)</h3>
+                <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider">จัดส่ง (Shipping)</h3>
               </div>
               <div class="grid grid-cols-[80px,1fr] gap-y-1 relative z-10">
                 <span class="text-gray-500 font-bold">ผู้รับ:</span>
@@ -382,7 +387,7 @@ ${moneyOrderDetails}${quotationDetails}
             <div class="absolute inset-0 bg-gray-50 border border-gray-100 rounded-lg flex flex-col overflow-hidden">
               <div class="w-full h-full flex items-center justify-center bg-gray-50">
                 ${data.image 
-                  ? `<img src="${processImageUrl(data.image)}" class="w-full h-full object-contain" />` 
+                  ? `<img src="${processImageUrl(data.image)}" alt="รูปภาพอ้างอิง" class="w-full h-full object-contain" />` 
                   : `<div class="flex flex-col items-center gap-1 opacity-20"><svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg><span class="text-xs font-bold">No Image</span></div>`
                 }
               </div>
@@ -392,8 +397,8 @@ ${moneyOrderDetails}${quotationDetails}
         ` : `
         <!-- Minimal Header for Subsequent Pages -->
         <div class="flex justify-between items-center mb-2 pb-2 border-b border-gray-100 shrink-0">
-          <div class="text-xs font-bold text-gray-400">ใบเสร็จรับเงิน (ต่อ)</div>
-          <div class="text-xs text-gray-400">อ้างอิง: ${data.id}</div>
+          <div class="text-xs font-bold text-slate-500">ใบเสร็จรับเงิน (ต่อ)</div>
+          <div class="text-xs text-slate-500">อ้างอิง: ${data.id}</div>
         </div>
         `}
 
@@ -460,7 +465,7 @@ ${moneyOrderDetails}${quotationDetails}
         </div>` : ``}
         
         <!-- Page Number Footer -->
-        <div class="absolute bottom-4 right-8 text-xs text-gray-400">
+        <div class="absolute bottom-4 right-8 text-xs text-slate-500">
           หน้า ${pageIndex + 1} / ${totalPages}
         </div>
       </div>
@@ -623,21 +628,33 @@ ${moneyOrderDetails}${quotationDetails}
   return createPortal(
     <div className="fixed inset-0 z-[200] flex items-center justify-center p-0 sm:p-4 print:p-0">
       <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-sm" onClick={onClose} />
-      <div className="bg-white w-full max-w-lg sm:rounded-3xl rounded-none h-full sm:h-auto shadow-2xl relative z-10 overflow-hidden flex flex-col max-h-[100dvh] sm:max-h-[90vh] animate-in fade-in zoom-in-95 duration-200 print:shadow-none print:w-full print:max-w-none print:h-auto print:rounded-none">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="bg-white w-full max-w-lg sm:rounded-3xl rounded-none h-full sm:h-auto shadow-2xl relative z-10 overflow-hidden flex flex-col max-h-[100dvh] sm:max-h-[92dvh] animate-in fade-in zoom-in-95 duration-200 print:shadow-none print:w-full print:max-w-none print:h-auto print:rounded-none"
+      >
         
         {/* Header */}
         <div className="px-5 py-4 bg-white border-b border-slate-100 flex justify-between items-center print:hidden shrink-0 z-20 sticky top-0">
           <div className="flex items-center gap-3">
             <div className="bg-indigo-50 p-2 rounded-xl text-indigo-600">
-              <Share2 className="w-5 h-5" />
+              <Share2 className="w-5 h-5" aria-hidden="true" />
             </div>
             <div>
-              <h3 className="font-bold text-slate-800 text-base leading-tight">สรุปรายละเอียดงาน</h3>
+              <h2 id={titleId} className="font-bold text-slate-800 text-base leading-tight">สรุปรายละเอียดงาน</h2>
               <p className="text-xs text-slate-500 font-medium">สำหรับลูกค้า (Customer View)</p>
             </div>
           </div>
-          <button onClick={onClose} className="w-8 h-8 flex items-center justify-center bg-slate-50 hover:bg-slate-100 text-slate-400 hover:text-slate-600 rounded-full transition-colors">
-            <X className="w-5 h-5" />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="ปิดหน้าต่าง"
+            className="w-9 h-9 flex items-center justify-center bg-slate-50 hover:bg-slate-100 text-slate-500 hover:text-slate-700 rounded-full transition-colors cursor-pointer"
+          >
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
@@ -648,25 +665,25 @@ ${moneyOrderDetails}${quotationDetails}
             {/* Project Header */}
             <div>
               <div className="flex justify-between items-start gap-3 mb-2">
-                <h2 className="text-xl font-black text-slate-800 leading-tight break-words">{data.name}</h2>
-                {data.id && <span className="shrink-0 bg-indigo-50 text-indigo-600 text-xs px-2 py-1 rounded-md font-bold border border-indigo-100">{data.id}</span>}
+                <h3 className="text-xl font-black text-slate-800 leading-tight break-words">{data.name}</h3>
+                {data.id && <span className="shrink-0 bg-indigo-50 text-indigo-600 text-xs px-2 py-1 rounded-md font-bold tabular-nums border border-indigo-100">{data.id}</span>}
               </div>
               <div className="flex flex-wrap gap-2">
                 <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-600 text-xs px-2 py-1 rounded-md font-bold border border-emerald-100">
-                  <FileText className="w-3 h-3" /> ใบสรุปงาน
+                  <FileText className="w-3 h-3" aria-hidden="true" /> ใบสรุปงาน
                 </span>
               </div>
             </div>
 
             {/* General Info Card */}
             <div className="bg-slate-50 rounded-xl p-4 border border-slate-100">
-              <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 flex items-center gap-2">
-                <User className="w-3.5 h-3.5" /> ข้อมูลทั่วไป
+              <h4 className="text-xs font-bold text-slate-500 mb-3 flex items-center gap-2">
+                <User className="w-3.5 h-3.5" aria-hidden="true" /> ข้อมูลทั่วไป
               </h4>
               <div className="grid grid-cols-2 gap-y-3 gap-x-4">
                 <div>
                   <p className="text-xs text-slate-500 mb-0.5 font-semibold">วันที่</p>
-                  <p className="text-sm font-bold text-slate-700">{formatDate(data.rawDateTime)}</p>
+                  <p className="text-sm font-bold text-slate-700 tabular-nums">{formatDate(data.rawDateTime)}</p>
                 </div>
                 <div>
                   <p className="text-xs text-slate-500 mb-0.5 font-semibold">ศิลปิน</p>
@@ -681,25 +698,25 @@ ${moneyOrderDetails}${quotationDetails}
 
             {/* Delivery Info Card */}
             <div className="bg-slate-50 rounded-xl p-4 border border-slate-100">
-              <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 flex items-center gap-2">
-                <Truck className="w-3.5 h-3.5" /> การจัดส่ง & สถานที่
+              <h4 className="text-xs font-bold text-slate-500 mb-3 flex items-center gap-2">
+                <Truck className="w-3.5 h-3.5" aria-hidden="true" /> การจัดส่ง &amp; สถานที่
               </h4>
               <div className="space-y-3">
                 <div className="flex gap-3">
-                  <div className="shrink-0 mt-0.5 text-indigo-500"><Clock className="w-4 h-4" /></div>
+                  <div className="shrink-0 mt-0.5 text-indigo-500"><Clock className="w-4 h-4" aria-hidden="true" /></div>
                   <div>
-                    <p className="text-xs text-slate-500 mb-0.5 font-semibold font-bold">กำหนดส่ง</p>
-                    <div className="text-sm font-bold text-slate-700">{renderDeliveryTime(data)}</div>
+                    <p className="text-xs text-slate-500 mb-0.5 font-semibold">กำหนดส่ง</p>
+                    <div className="text-sm font-bold text-slate-700 tabular-nums">{renderDeliveryTime(data)}</div>
                   </div>
                 </div>
                 <div className="flex gap-3">
-                  <div className="shrink-0 mt-0.5 text-rose-500"><MapPin className="w-4 h-4" /></div>
+                  <div className="shrink-0 mt-0.5 text-rose-500"><MapPin className="w-4 h-4" aria-hidden="true" /></div>
                   <div className="min-w-0 flex-1">
                     <div className="flex justify-between items-baseline mb-0.5">
-                      <p className="text-xs text-slate-400 font-bold">สถานที่</p>
+                      <p className="text-xs text-slate-500 font-bold">สถานที่</p>
                       {data.mapLink && (
                         <a href={data.mapLink} target="_blank" rel="noreferrer" className="text-xs text-blue-600 font-bold hover:underline flex items-center gap-1">
-                          เปิดแผนที่ <ExternalLink className="w-2.5 h-2.5" />
+                          เปิดแผนที่ <ExternalLink className="w-2.5 h-2.5" aria-hidden="true" />
                         </a>
                       )}
                     </div>
@@ -708,11 +725,11 @@ ${moneyOrderDetails}${quotationDetails}
                 </div>
                 {(data.recipient || data.recipientPhone) && (
                   <div className="flex gap-3 pt-3 mt-1 border-t border-slate-200/60">
-                    <div className="shrink-0 mt-0.5 text-emerald-500"><User className="w-4 h-4" /></div>
+                    <div className="shrink-0 mt-0.5 text-emerald-500"><User className="w-4 h-4" aria-hidden="true" /></div>
                     <div>
-                      <p className="text-xs text-slate-500 mb-0.5 font-semibold font-bold">ผู้รับ</p>
+                      <p className="text-xs text-slate-500 mb-0.5 font-semibold">ผู้รับ</p>
                       <p className="text-sm font-bold text-slate-700">{data.recipient || '-'}</p>
-                      {data.recipientPhone && <p className="text-xs text-slate-500 mt-0.5 font-medium">{data.recipientPhone}</p>}
+                      {data.recipientPhone && <p className="text-xs text-slate-500 mt-0.5 font-medium tabular-nums">{data.recipientPhone}</p>}
                     </div>
                   </div>
                 )}
@@ -723,8 +740,8 @@ ${moneyOrderDetails}${quotationDetails}
             {((Array.isArray(data.images) && data.images.length > 0) || data.image) && (
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-2">
-                    <ImageIcon className="w-3.5 h-3.5" /> รูปภาพอ้างอิง
+                  <h4 className="text-xs font-bold text-slate-500 flex items-center gap-2">
+                    <ImageIcon className="w-3.5 h-3.5" aria-hidden="true" /> รูปภาพอ้างอิง
                   </h4>
                   {Array.isArray(data.images) && data.images.length > 1 && (
                     <span className="text-xs bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-full font-bold">

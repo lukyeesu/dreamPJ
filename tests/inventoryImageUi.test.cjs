@@ -34,5 +34,5 @@ test('photo upload blocks premature save; old schema cannot silently discard a p
   await waitFor(()=>assert.equal(document.querySelector('button[type="submit"]').disabled,false));
   ui.rerender(React.createElement(ItemForm,{...props,supportsItemImages:false}));
   assert.equal(ui.getByLabelText('รูปสินค้า').disabled,true);
-  assert.ok(document.body.textContent.includes('อัปเดต inventory_compact.sql'));
+  assert.ok(document.body.textContent.includes('ฟีเจอร์อัปโหลดรูปสินค้ายังไม่เปิดใช้งาน'));
 });

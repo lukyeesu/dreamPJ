@@ -135,7 +135,7 @@ export const CustomerTrackingView = ({ data, shopInfo, dealStatuses = [], transp
           <PackageCheck className="w-28 h-28 transform rotate-12 md:w-56 md:h-56 md:opacity-15" />
         </div>
         <div className="relative z-10 flex flex-col items-center text-center space-y-2.5 max-w-2xl mx-auto">
-          <h1 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tight leading-none drop-shadow-sm">
+          <h1 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tight leading-[1.2] py-1 drop-shadow-sm">
             {shopInfo?.shopName || 'ติดตามสถานะงาน'}
           </h1>
           <div className="inline-flex items-center gap-2 bg-white/20 px-3.5 py-1.5 rounded-full backdrop-blur-md border border-white/25 shadow-xs">
@@ -158,11 +158,11 @@ export const CustomerTrackingView = ({ data, shopInfo, dealStatuses = [], transp
                 </h2>
                 
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-mono font-black text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-3 py-1 rounded-xl text-xs sm:text-sm tracking-wide shadow-2xs">
+                  <span className="font-mono font-black tabular-nums text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-3 py-1 rounded-xl text-xs sm:text-sm tracking-wide shadow-2xs">
                     {data.id}
                   </span>
                   <span className={`px-3 py-1 rounded-xl text-xs sm:text-sm font-bold border flex items-center gap-1.5 shadow-2xs ${dealState.color}`}>
-                    {dealState.type === 'cancelled' ? <AlertCircle className="w-3.5 h-3.5" /> : <Activity className="w-3.5 h-3.5" />}
+                    {dealState.type === 'cancelled' ? <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" /> : <Activity className="w-3.5 h-3.5" aria-hidden="true" />}
                     {dealState.label}
                   </span>
                 </div>
@@ -170,28 +170,32 @@ export const CustomerTrackingView = ({ data, shopInfo, dealStatuses = [], transp
 
               {/* Right: Small Image Preview */}
               {data.image && (
-                <div 
-                  className="w-16 h-16 sm:w-20 sm:h-20 md:w-24 md:h-24 shrink-0 rounded-2xl overflow-hidden border-2 border-white shadow-md bg-slate-100 relative group cursor-pointer transition-transform hover:scale-105"
+                <button
+                  type="button"
+                  aria-label="ดูรูปตัวอย่างขยาย"
+                  className="w-16 h-16 sm:w-20 sm:h-20 md:w-24 md:h-24 shrink-0 rounded-2xl overflow-hidden border-2 border-white shadow-md bg-slate-100 relative group cursor-pointer transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 p-0"
                   onClick={() => setPreviewImage({
                     images: Array.isArray(data.images) && data.images.length > 0 ? data.images : [data.image],
                     initialIndex: 0,
                     title: 'รูปภาพอ้างอิง'
                   })}
                 >
-                  <img 
-                    src={processImageUrl(data.image)} 
-                    alt="Preview" 
-                    className="w-full h-full object-cover" 
+                  <img
+                    src={processImageUrl(data.image)}
+                    alt={data.name ? `รูปภาพอ้างอิงงาน ${data.name}` : 'รูปภาพอ้างอิงงาน'}
+                    loading="lazy"
+                    decoding="async"
+                    className="w-full h-full object-cover"
                     referrerPolicy="no-referrer"
-                    onError={(e) => { 
-                      e.target.style.display = 'none'; 
+                    onError={(e) => {
+                      e.target.style.display = 'none';
                       if (e.target.parentElement) e.target.parentElement.style.display = 'none';
                     }}
                   />
                   <div className="absolute inset-0 bg-black/20 group-hover:bg-black/35 transition-colors flex items-center justify-center">
-                    <Maximize2 className="w-4 h-4 text-white opacity-80 group-hover:opacity-100 drop-shadow-sm transition-opacity" />
+                    <Maximize2 className="w-4 h-4 text-white opacity-80 group-hover:opacity-100 drop-shadow-sm transition-opacity" aria-hidden="true" />
                   </div>
-                </div>
+                </button>
               )}
             </div>
 
@@ -246,20 +250,20 @@ export const CustomerTrackingView = ({ data, shopInfo, dealStatuses = [], transp
               </div>
               <div className="space-y-3">
                 <div className="flex justify-between items-center py-1 border-b border-slate-50">
-                  <span className="text-xs sm:text-sm font-semibold text-slate-400 flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-slate-400" /> วันที่
+                  <span className="text-xs sm:text-sm font-semibold text-slate-500 flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" /> วันที่
                   </span>
-                  <span className="text-xs sm:text-sm font-bold text-slate-800 text-right">{formatDate(data.rawDateTime)}</span>
+                  <span className="text-xs sm:text-sm font-bold text-slate-800 text-right tabular-nums">{formatDate(data.rawDateTime)}</span>
                 </div>
                 <div className="flex justify-between items-center py-1 border-b border-slate-50">
-                  <span className="text-xs sm:text-sm font-semibold text-slate-400 flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-indigo-500" /> ศิลปิน
+                  <span className="text-xs sm:text-sm font-semibold text-slate-500 flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-indigo-500" aria-hidden="true" /> ศิลปิน
                   </span>
                   <span className="text-xs sm:text-sm font-bold text-slate-800 text-right">{data.artist || '-'}</span>
                 </div>
                 <div className="flex justify-between items-center py-1">
-                  <span className="text-xs sm:text-sm font-semibold text-slate-400 flex items-center gap-1.5">
-                    <User className="w-3.5 h-3.5 text-slate-400" /> ลูกค้า
+                  <span className="text-xs sm:text-sm font-semibold text-slate-500 flex items-center gap-1.5">
+                    <User className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" /> ลูกค้า
                   </span>
                   <span className="text-xs sm:text-sm font-bold text-slate-800 text-right">{data.customer || '-'}</span>
                 </div>
@@ -272,44 +276,44 @@ export const CustomerTrackingView = ({ data, shopInfo, dealStatuses = [], transp
             <div>
               <div className="flex items-center gap-2 text-rose-700 font-bold text-sm sm:text-base border-b border-rose-50 pb-2.5 mb-3.5">
                 <div className="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
-                  <Truck className="w-4 h-4" />
+                  <Truck className="w-4 h-4" aria-hidden="true" />
                 </div>
                 <span>การจัดส่ง</span>
               </div>
               <div className="space-y-3">
                 <div className="flex justify-between items-start py-1 border-b border-slate-50">
-                  <span className="text-xs sm:text-sm font-semibold text-slate-400 flex items-center gap-1.5 shrink-0">
-                    <Clock className="w-3.5 h-3.5 text-rose-500" /> กำหนดส่ง
+                  <span className="text-xs sm:text-sm font-semibold text-slate-500 flex items-center gap-1.5 shrink-0">
+                    <Clock className="w-3.5 h-3.5 text-rose-500" aria-hidden="true" /> กำหนดส่ง
                   </span>
-                  <div className="text-xs sm:text-sm font-bold text-slate-800 text-right">{renderDeliveryTime(data)}</div>
+                  <div className="text-xs sm:text-sm font-bold text-slate-800 text-right tabular-nums">{renderDeliveryTime(data)}</div>
                 </div>
                 <div className="flex justify-between items-start py-1 border-b border-slate-50 gap-2">
-                  <span className="text-xs sm:text-sm font-semibold text-slate-400 flex items-center gap-1.5 shrink-0">
-                    <MapPin className="w-3.5 h-3.5 text-rose-500" /> สถานที่
+                  <span className="text-xs sm:text-sm font-semibold text-slate-500 flex items-center gap-1.5 shrink-0">
+                    <MapPin className="w-3.5 h-3.5 text-rose-500" aria-hidden="true" /> สถานที่
                   </span>
                   <div className="text-right flex-1 flex flex-col items-end">
                     <span className="text-xs sm:text-sm font-bold text-slate-800 leading-snug">{data.location || '-'}</span>
                     {data.mapLink && (
-                      <a 
-                        href={data.mapLink} 
-                        target="_blank" 
-                        rel="noreferrer" 
+                      <a
+                        href={data.mapLink}
+                        target="_blank"
+                        rel="noreferrer"
                         className="inline-flex items-center gap-1 text-xs text-blue-600 hover:text-blue-700 font-bold mt-1 bg-blue-50 px-2.5 py-0.5 rounded-md hover:bg-blue-100 transition-colors cursor-pointer"
                       >
-                        <MapPin className="w-3 h-3 text-blue-600" /> แผนที่ Google Map
+                        <MapPin className="w-3 h-3 text-blue-600" aria-hidden="true" /> แผนที่ Google Map
                       </a>
                     )}
                   </div>
                 </div>
                 {(data.recipient || data.recipientPhone) && (
                   <div className="flex justify-between items-center py-1">
-                    <span className="text-xs sm:text-sm font-semibold text-slate-400 shrink-0">ผู้รับ</span>
+                    <span className="text-xs sm:text-sm font-semibold text-slate-500 shrink-0">ผู้รับ</span>
                     <div className="text-right">
                       <span className="text-xs sm:text-sm font-bold text-slate-800">{data.recipient || '-'}</span>
                       {data.recipientPhone && (
-                        <a 
-                          href={`tel:${data.recipientPhone}`} 
-                          className="text-xs sm:text-sm font-bold text-indigo-600 hover:text-indigo-800 block underline decoration-indigo-200"
+                        <a
+                          href={`tel:${data.recipientPhone}`}
+                          className="text-xs sm:text-sm font-bold tabular-nums text-indigo-600 hover:text-indigo-800 block underline decoration-indigo-200"
                         >
                           {data.recipientPhone}
                         </a>

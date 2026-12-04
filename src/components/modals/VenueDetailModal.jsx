@@ -1,50 +1,67 @@
-import React, { useState } from 'react';
-import { 
-  X, 
-  MapPin, 
-  Navigation, 
-  Truck, 
-  Phone, 
-  ShieldAlert, 
-  Info, 
-  Edit3, 
-  Save, 
+import React, { useState, useEffect, useRef, useId } from 'react';
+import {
+  X,
+  MapPin,
+  Navigation,
+  Truck,
+  Phone,
+  ShieldAlert,
+  Info,
+  Edit3,
+  Save,
   ExternalLink,
   Building2,
   Check
 } from 'lucide-react';
 import { saveLocationSync } from '../../services/syncService';
 import Toast from '../common/Toast';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { sanitizeUserError } from '../../utils/sanitizeUserError';
 
 export default function VenueDetailModal({ isOpen, onClose, venue, onUpdateVenue }) {
-  if (!isOpen || !venue) return null;
+  const titleId = useId();
+  const dialogRef = useRef(null);
 
   const [isEditing, setIsEditing] = useState(false);
   const [toast, setToast] = useState({ show: false, message: '', type: 'success' });
   const [formData, setFormData] = useState({
-    name: venue.name || '',
-    zone: venue.zone || 'ทั่วไป',
-    default_map_link: venue.default_map_link || '',
-    loading_dock_map_link: venue.loading_dock_map_link || '',
-    gate_info: venue.gate_info || '',
-    parking_height_limit: venue.parking_height_limit || '',
-    dock_contact_phone: venue.dock_contact_phone || '',
-    delivery_tips: venue.delivery_tips || ''
+    name: venue?.name || '',
+    zone: venue?.zone || 'ทั่วไป',
+    default_map_link: venue?.default_map_link || '',
+    loading_dock_map_link: venue?.loading_dock_map_link || '',
+    gate_info: venue?.gate_info || '',
+    parking_height_limit: venue?.parking_height_limit || '',
+    dock_contact_phone: venue?.dock_contact_phone || '',
+    delivery_tips: venue?.delivery_tips || ''
   });
   const [isSaving, setIsSaving] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
 
-  // Keyboard shortcut: close modal on Escape
-  React.useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        if (isEditing) setIsEditing(false);
-        else onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isEditing, onClose]);
+  // Sync form state whenever venue or open state changes
+  useEffect(() => {
+    if (!isOpen || !venue) return;
+    setFormData({
+      name: venue.name || '',
+      zone: venue.zone || 'ทั่วไป',
+      default_map_link: venue.default_map_link || '',
+      loading_dock_map_link: venue.loading_dock_map_link || '',
+      gate_info: venue.gate_info || '',
+      parking_height_limit: venue.parking_height_limit || '',
+      dock_contact_phone: venue.dock_contact_phone || '',
+      delivery_tips: venue.delivery_tips || ''
+    });
+    setIsEditing(false);
+    setSavedSuccess(false);
+  }, [isOpen, venue]);
+
+  // Trap keyboard focus & handle Escape dismissal cleanly
+  useFocusTrap(dialogRef, Boolean(isOpen && venue), (e) => {
+    if (e.defaultPrevented) return;
+    if (isEditing) setIsEditing(false);
+    else onClose?.();
+  });
+
+  if (!isOpen || !venue) return null;
 
   const handleSave = async () => {
     setIsSaving(true);
@@ -61,7 +78,11 @@ export default function VenueDetailModal({ isOpen, onClose, venue, onUpdateVenue
       setTimeout(() => setSavedSuccess(false), 2500);
     } catch (err) {
       console.error('Save venue error:', err);
-      setToast({ show: true, message: 'ไม่สามารถบันทึกข้อมูลสถานที่ได้: ' + err.message, type: 'error' });
+      setToast({
+        show: true,
+        message: sanitizeUserError(err, 'ไม่สามารถบันทึกข้อมูลสถานที่ได้ กรุณาลองใหม่อีกครั้ง'),
+        type: 'error'
+      });
     } finally {
       setIsSaving(false);
     }
@@ -75,21 +96,26 @@ export default function VenueDetailModal({ isOpen, onClose, venue, onUpdateVenue
         onClick={onClose}
       />
 
-      <div 
-        className="bg-white w-full max-w-2xl sm:rounded-[2.5rem] rounded-2xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[90vh] modal-animate-in"
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="bg-white w-full max-w-2xl sm:rounded-[2.5rem] rounded-2xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[92dvh] modal-animate-in"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="px-5 py-4 sm:px-8 sm:py-6 border-b border-slate-100 flex justify-between items-center bg-white sticky top-0 z-20 shrink-0">
           <div className="flex items-center gap-3">
             <div className="p-2.5 sm:p-3 bg-indigo-50 text-indigo-600 rounded-xl sm:rounded-2xl shrink-0">
-              <Building2 className="w-5 h-5 sm:w-6 sm:h-6" />
+              <Building2 className="w-5 h-5 sm:w-6 sm:h-6" aria-hidden="true" />
             </div>
             <div>
               <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
-                <h3 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
+                <h2 id={titleId} className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
                   {formData.name || venue.name}
-                </h3>
+                </h2>
                 {formData.zone && (
                   <span className="bg-indigo-50 text-indigo-600 text-xs sm:text-xs px-2.5 py-0.5 sm:py-1 rounded-lg font-bold border border-indigo-100 w-fit">
                     {formData.zone}
@@ -104,9 +130,10 @@ export default function VenueDetailModal({ isOpen, onClose, venue, onUpdateVenue
           <button
             type="button"
             onClick={onClose}
-            className="p-2 hover:bg-slate-100 text-slate-400 hover:text-slate-600 rounded-xl transition-colors active:scale-95 cursor-pointer"
+            aria-label="ปิดหน้าต่าง"
+            className="p-2 hover:bg-slate-100 text-slate-500 hover:text-slate-700 rounded-xl transition-colors active:scale-95 cursor-pointer"
           >
-            <X className="w-5 h-5 sm:w-6 sm:h-6" />
+            <X className="w-5 h-5 sm:w-6 sm:h-6" aria-hidden="true" />
           </button>
         </div>
 
@@ -114,7 +141,7 @@ export default function VenueDetailModal({ isOpen, onClose, venue, onUpdateVenue
         <div className="flex-1 overflow-y-auto p-5 sm:p-8 custom-scrollbar space-y-5 overscroll-contain">
           {savedSuccess && (
             <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl text-xs font-bold flex items-center gap-2">
-              <Check className="w-4 h-4 text-emerald-600" />
+              <Check className="w-4 h-4 text-emerald-600" aria-hidden="true" />
               <span>บันทึกการอัปเดตลายแทงสถานที่เรียบร้อยแล้ว</span>
             </div>
           )}
@@ -128,15 +155,15 @@ export default function VenueDetailModal({ isOpen, onClose, venue, onUpdateVenue
                     href={formData.loading_dock_map_link}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center justify-center gap-2 px-4 py-3 bg-amber-500 hover:bg-amber-600 active:scale-98 text-white rounded-2xl font-bold text-xs shadow-md shadow-amber-200 transition"
+                    className="flex items-center justify-center gap-2 px-4 py-3 bg-amber-500 hover:bg-amber-600 active:scale-[0.98] text-slate-950 rounded-2xl font-bold text-xs shadow-md shadow-amber-200 transition"
                   >
-                    <Truck className="w-4 h-4" />
+                    <Truck className="w-4 h-4" aria-hidden="true" />
                     <span>นำทางจุดโหลดของจริง</span>
-                    <ExternalLink className="w-3 h-3 opacity-80" />
+                    <ExternalLink className="w-3 h-3 opacity-80" aria-hidden="true" />
                   </a>
                 ) : (
-                  <div className="flex items-center justify-center gap-2 px-4 py-3 bg-slate-100 text-slate-400 rounded-2xl text-xs font-medium">
-                    <Truck className="w-4 h-4" />
+                  <div className="flex items-center justify-center gap-2 px-4 py-3 bg-slate-100 text-slate-500 rounded-2xl text-xs font-medium">
+                    <Truck className="w-4 h-4" aria-hidden="true" />
                     <span>ไม่มีพิกัดจุดโหลดของ</span>
                   </div>
                 )}
@@ -301,13 +328,15 @@ export default function VenueDetailModal({ isOpen, onClose, venue, onUpdateVenue
           {!isEditing ? (
             <>
               <button
+                type="button"
                 onClick={() => setIsEditing(true)}
                 className="py-3 px-5 sm:px-6 rounded-2xl text-slate-700 bg-slate-100/80 hover:bg-slate-200 font-bold text-sm transition-all active:scale-95 cursor-pointer flex items-center gap-2"
               >
-                <Edit3 className="w-4 h-4" />
+                <Edit3 className="w-4 h-4" aria-hidden="true" />
                 <span>แก้ไขลายแทงสถานที่</span>
               </button>
               <button
+                type="button"
                 onClick={onClose}
                 className="py-3 px-7 sm:px-8 bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-2xl font-bold text-sm shadow-xl shadow-indigo-200 hover:shadow-indigo-300 hover:-translate-y-0.5 hover:scale-[1.01] transition-all duration-300 active:scale-95 cursor-pointer"
               >
@@ -317,6 +346,7 @@ export default function VenueDetailModal({ isOpen, onClose, venue, onUpdateVenue
           ) : (
             <>
               <button
+                type="button"
                 onClick={() => setIsEditing(false)}
                 className="py-3 px-5 sm:px-6 rounded-2xl text-slate-600 bg-slate-100/80 hover:bg-slate-200 font-bold text-sm transition-all active:scale-95 cursor-pointer"
                 disabled={isSaving}
@@ -324,11 +354,12 @@ export default function VenueDetailModal({ isOpen, onClose, venue, onUpdateVenue
                 ยกเลิก
               </button>
               <button
+                type="button"
                 onClick={handleSave}
                 disabled={isSaving}
                 className="py-3 px-7 sm:px-8 bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-2xl font-bold text-sm shadow-xl shadow-indigo-200 hover:shadow-indigo-300 hover:-translate-y-0.5 hover:scale-[1.01] transition-all duration-300 flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 cursor-pointer"
               >
-                <Save className="w-4 h-4" />
+                <Save className="w-4 h-4" aria-hidden="true" />
                 <span>{isSaving ? 'กำลังบันทึก...' : 'บันทึกลายแทง'}</span>
               </button>
             </>

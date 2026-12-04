@@ -263,7 +263,7 @@ test('Inventory UI Suite — Plan C Component Rendering & State Validation', asy
       })
     );
 
-    assert(htmlNotice.includes('คลังสินค้าต้องอัปเดตฐานข้อมูล'));
+    assert(htmlNotice.includes('ระบบคลังสินค้าอยู่ระหว่างปรับปรุง'));
     assert(htmlNotice.includes('warehouse_dispatch'));
     assert(htmlNotice.includes('ตรวจสอบอีกครั้ง'));
   });

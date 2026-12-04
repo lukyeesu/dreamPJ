@@ -292,6 +292,7 @@ export default function ItemFormModal({
     <div
       role="dialog"
       aria-modal="true"
+      aria-labelledby="item-form-modal-title"
       className="fixed inset-0 z-[110] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto"
     >
       {toastMessage && (
@@ -306,7 +307,7 @@ export default function ItemFormModal({
         {/* Pinned Header */}
         <header className="flex items-start justify-between border-b border-slate-100 p-4 sm:p-5 shrink-0">
           <div>
-            <h3 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+            <h3 id="item-form-modal-title" className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
               <Package className="w-5 h-5 text-[var(--theme-main,#8b5cf6)]" />
               <span>{editingItem ? 'แก้ไขข้อมูลพัสดุ' : 'สร้างรายการพัสดุใหม่'}</span>
             </h3>
@@ -320,6 +321,7 @@ export default function ItemFormModal({
             type="button"
             onClick={requestClose}
             disabled={pending}
+            aria-label="ปิดหน้าต่าง"
             className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer disabled:opacity-40"
           >
             <X className="w-5 h-5" />
@@ -338,7 +340,7 @@ export default function ItemFormModal({
                   <input aria-label="รูปสินค้า" type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={pending || !supportsItemImages || !imageUploadReady} onChange={handlePhotoChange} />
                 </label>
                 {imageUrl && <button type="button" disabled={pending} onClick={() => setImageUrl('')} className="min-h-[44px] px-3 text-sm text-slate-600 underline cursor-pointer">เอารูปออก</button>}
-                <p className="text-xs text-slate-500 break-words">{!supportsItemImages ? 'อัปเดต inventory_compact.sql เพื่อเปิดใช้รูปสินค้า' : !imageUploadReady ? 'กำหนดโฟลเดอร์รูปสินค้าใน ตั้งค่า → Google Drive ก่อน' : 'JPG / PNG / WebP ไม่เกิน 8 MB · ย่อรูปและเก็บที่ Google Drive'}</p>
+                <p className="text-xs text-slate-500 break-words">{!supportsItemImages ? 'ฟีเจอร์อัปโหลดรูปสินค้ายังไม่เปิดใช้งาน กรุณาติดต่อผู้ดูแลระบบ' : !imageUploadReady ? 'กำหนดโฟลเดอร์รูปสินค้าใน ตั้งค่า → Google Drive ก่อน' : 'JPG / PNG / WebP ไม่เกิน 8 MB · ย่อรูปและเก็บที่ Google Drive'}</p>
               </div>
             </div>
             {/* Item Type Segmented */}

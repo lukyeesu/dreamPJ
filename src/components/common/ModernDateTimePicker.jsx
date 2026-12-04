@@ -3,6 +3,9 @@ import { createPortal } from 'react-dom';
 import { CalendarDays, Clock, ArrowUp, ChevronUp } from 'lucide-react';
 import { formatDate } from '../../utils/formatters';
 
+const HOURS_24 = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
+const MINUTES_60 = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
+
 const ModernDateTimePicker = ({ 
   value, 
   onChange, 
@@ -19,6 +22,7 @@ const ModernDateTimePicker = ({
   const [viewMode, setViewMode] = useState(pickerType === 'year' ? 'years' : pickerType === 'month' ? 'months' : 'days'); 
   const [popupPosition, setPopupPosition] = useState({ top: 0, left: 0 });
   const wrapperRef = useRef(null);
+  const triggerRef = useRef(null);
   const popupRef = useRef(null);
 
   const monthsTH = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
@@ -62,6 +66,9 @@ const ModernDateTimePicker = ({
       if (top + popupHeight > screenHeight) {
         top = rect.top - popupHeight - 4;
       }
+      if (top < 8) {
+        top = 8;
+      }
 
       if (left + popupWidth > screenWidth) {
         left = rect.right - popupWidth;
@@ -85,17 +92,29 @@ const ModernDateTimePicker = ({
       }
     };
     
-    const handleScroll = () => {
+    const handleScroll = (event) => {
+      if (popupRef.current && popupRef.current.contains(event.target)) return;
       if (isOpen) setIsOpen(false);
+    };
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        setIsOpen(false);
+        triggerRef.current?.focus?.();
+      }
     };
 
     if (isOpen) {
       document.addEventListener("mousedown", handleClickOutside);
+      document.addEventListener("keydown", handleKeyDown);
       window.addEventListener("scroll", handleScroll, true);
     }
     
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("scroll", handleScroll, true);
     };
   }, [isOpen]);
@@ -138,16 +157,19 @@ const ModernDateTimePicker = ({
   };
 
   const handleTimeChange = (type, val) => {
-    let current = value ? new Date(value) : new Date();
-    if (isNaN(current.getTime())) current = new Date();
+    let current = value ? new Date(value) : null;
+    if (!current || isNaN(current.getTime())) {
+      current = new Date();
+      current.setHours(0, 0, 0, 0);
+    }
 
     if (type === 'timeString') {
       const [h, m] = val.split(':');
-      current.setHours(parseInt(h) || 0);
-      current.setMinutes(parseInt(m) || 0);
+      current.setHours(parseInt(h, 10) || 0);
+      current.setMinutes(parseInt(m, 10) || 0);
     } else {
-      if (type === 'hour') current.setHours(parseInt(val) || 0);
-      if (type === 'minute') current.setMinutes(parseInt(val) || 0);
+      if (type === 'hour') current.setHours(parseInt(val, 10) || 0);
+      if (type === 'minute') current.setMinutes(parseInt(val, 10) || 0);
     }
 
     const offset = current.getTimezoneOffset() * 60000;
@@ -315,11 +337,13 @@ const ModernDateTimePicker = ({
       );
     }
 
+    const today = new Date();
+
     return (
       <>
         <div className="grid grid-cols-7 mb-2 text-center">
           {['อา','จ','อ','พ','พฤ','ศ','ส'].map(d => (
-            <span key={d} className="text-xs font-bold text-slate-400">{d}</span>
+            <span key={d} className="text-xs font-bold text-slate-600">{d}</span>
           ))}
         </div>
         <div className="grid grid-cols-7 gap-1 mb-4">
@@ -327,24 +351,36 @@ const ModernDateTimePicker = ({
           {Array.from({ length: daysInMonth }).map((_, i) => {
             const day = i + 1;
             const active = isSelected(day);
-            const isToday = new Date().getDate() === day && new Date().getMonth() === new Date().getMonth() && new Date().getFullYear() === new Date().getFullYear();
-            
+            const isToday =
+              today.getDate() === day &&
+              today.getMonth() === viewDate.getMonth() &&
+              today.getFullYear() === viewDate.getFullYear();
+
             let weekClass = '';
             if (pickerType === 'week' && active) {
               weekClass = 'bg-indigo-100 text-indigo-700 rounded-none first:rounded-l-lg last:rounded-r-lg';
               if (currentValDate && day === currentValDate.getDate()) weekClass += ' font-bold ring-1 ring-indigo-300';
             }
 
+            let dayStateClass = '';
+            if (pickerType !== 'week' && active) {
+              dayStateClass = 'bg-[var(--theme-main)] text-[var(--theme-on-main)] shadow-sm rounded-full font-bold';
+            } else if (pickerType === 'week' && active) {
+              dayStateClass = weekClass;
+            } else if (isToday) {
+              dayStateClass = 'border border-indigo-200 bg-indigo-50/50 text-indigo-700 hover:bg-indigo-100/70 rounded-full font-bold';
+            } else {
+              dayStateClass = 'text-slate-700 hover:bg-indigo-50 rounded-full';
+            }
+
             return (
               <button
                 type="button"
                 key={day}
+                aria-pressed={active}
+                aria-current={isToday ? 'date' : undefined}
                 onClick={() => handleDateClick(day)}
-                className={`h-8 w-full flex items-center justify-center text-sm font-medium transition-all
-                  ${pickerType !== 'week' && active ? 'bg-indigo-600 text-white shadow-md shadow-indigo-200 rounded-full' : ''}
-                  ${pickerType === 'week' && active ? weekClass : 'hover:bg-indigo-50 text-slate-700 rounded-full'}
-                  ${!active && isToday ? 'border border-indigo-200 bg-indigo-50/50 rounded-full' : ''}
-                `}
+                className={`h-8 w-full flex items-center justify-center text-sm font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--theme-main)] ${dayStateClass}`}
               >
                 {day}
               </button>
@@ -355,27 +391,39 @@ const ModernDateTimePicker = ({
     );
   };
 
-  const baseClasses = "w-full border rounded-xl flex items-center justify-between cursor-pointer transition-all";
+  const parsedTimeDate = value ? new Date(value) : null;
+  const hasValidTime = Boolean(parsedTimeDate && !isNaN(parsedTimeDate.getTime()));
+  const selectedHour = hasValidTime ? String(parsedTimeDate.getHours()).padStart(2, '0') : '00';
+  const selectedMinute = hasValidTime ? String(parsedTimeDate.getMinutes()).padStart(2, '0') : '00';
+
+  const baseClasses = "w-full text-left border rounded-xl flex items-center justify-between transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--theme-main)]/30 focus-visible:border-[var(--theme-main)]";
   const sizeClasses = compact ? "px-2.5 py-1.5" : "px-4 py-3";
   const stateClasses = disabled 
-    ? 'bg-slate-100 border-slate-200 cursor-not-allowed opacity-70 pointer-events-none' 
-    : `bg-white border-slate-200 hover:border-indigo-300 ${isOpen ? 'ring-2 ring-indigo-500/20 border-indigo-500' : ''}`;
+    ? 'bg-slate-100 border-slate-200 cursor-not-allowed opacity-70' 
+    : `bg-white border-slate-200 hover:border-indigo-300 cursor-pointer ${isOpen ? 'ring-2 ring-indigo-500/20 border-indigo-500' : ''}`;
 
   return (
     <div className="relative w-full" ref={wrapperRef}>
-      <div 
+      <button
+        ref={triggerRef}
+        type="button"
+        disabled={disabled}
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
         onClick={toggleOpen}
         className={`${baseClasses} ${sizeClasses} ${stateClasses} ${className || ''}`}
       >
         <span className={`font-medium truncate ${value ? 'text-slate-700' : 'text-slate-400'} ${compact ? 'text-xs' : 'text-sm'}`}>
           {getDisplayText()}
         </span>
-        <CalendarDays className={`text-indigo-500 shrink-0 ${compact ? 'w-3.5 h-3.5' : 'w-4 h-4'} ${disabled ? 'text-slate-400' : ''}`} />
-      </div>
+        <CalendarDays aria-hidden="true" className={`text-indigo-500 shrink-0 ${compact ? 'w-3.5 h-3.5' : 'w-4 h-4'} ${disabled ? 'text-slate-400' : ''}`} />
+      </button>
 
-      {isOpen && createPortal(
+      {isOpen && typeof document !== 'undefined' && document.body && createPortal(
         <div 
           ref={popupRef}
+          role="dialog"
+          aria-label="เลือกวันที่และเวลา"
           style={{ 
             position: 'fixed', 
             top: popupPosition.top, 
@@ -389,8 +437,13 @@ const ModernDateTimePicker = ({
           <div className="flex justify-between items-center mb-4 pl-1 pr-1">
             <div className="flex items-center gap-1">
               {viewMode !== 'days' && pickerType !== 'month' && pickerType !== 'year' && (
-                <button type="button" onClick={() => setViewMode('days')} className="p-1 hover:bg-slate-100 rounded-lg mr-1">
-                  <ArrowUp className="w-4 h-4 text-slate-500" />
+                <button
+                  type="button"
+                  aria-label="กลับไปเลือกวัน"
+                  onClick={() => setViewMode('days')}
+                  className="p-1 hover:bg-slate-100 rounded-lg mr-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--theme-main)]"
+                >
+                  <ArrowUp aria-hidden="true" className="w-4 h-4 text-slate-500" />
                 </button>
               )}
               <button 
@@ -401,7 +454,7 @@ const ModernDateTimePicker = ({
                   setViewMode(viewMode === 'years' ? 'days' : 'years');
                 }}
                 disabled={pickerType === 'year'}
-                className={`font-black text-slate-800 px-2 py-1 rounded-lg transition-colors text-base ${pickerType === 'year' ? 'cursor-default' : 'hover:bg-slate-100'}`}
+                className={`font-black text-slate-800 px-2 py-1 rounded-lg transition-colors text-base focus-visible:outline-2 focus-visible:outline-[var(--theme-main)] ${pickerType === 'year' ? 'cursor-default' : 'hover:bg-slate-100 cursor-pointer'}`}
               >
                 {viewMode === 'days' && `${monthsTH[viewDate.getMonth()]} ${viewDate.getFullYear() + 543}`}
                 {viewMode === 'months' && `${viewDate.getFullYear() + 543}`}
@@ -412,25 +465,27 @@ const ModernDateTimePicker = ({
             <div className="flex gap-1">
               <button 
                 type="button"
+                aria-label={viewMode === 'days' ? 'เดือนก่อนหน้า' : 'ปีก่อนหน้า'}
                 onClick={() => {
                   if (viewMode === 'days') changeMonth(-1);
                   else if (viewMode === 'years') changeYear(-16);
                   else changeYear(-1);
                 }} 
-                className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-500"
+                className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-600 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--theme-main)]"
               >
-                <ChevronUp className="w-5 h-5 -rotate-90"/>
+                <ChevronUp aria-hidden="true" className="w-5 h-5 -rotate-90"/>
               </button>
               <button 
                 type="button"
+                aria-label={viewMode === 'days' ? 'เดือนถัดไป' : 'ปีถัดไป'}
                 onClick={() => {
                   if (viewMode === 'days') changeMonth(1);
                   else if (viewMode === 'years') changeYear(16);
                   else changeYear(1);
                 }} 
-                className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-500"
+                className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-600 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--theme-main)]"
               >
-                <ChevronUp className="w-5 h-5 rotate-90"/>
+                <ChevronUp aria-hidden="true" className="w-5 h-5 rotate-90"/>
               </button>
             </div>
           </div>
@@ -440,15 +495,31 @@ const ModernDateTimePicker = ({
           <div className="border-t border-slate-100 pt-3 mt-2 flex flex-col gap-3">
             {hasTime && viewMode === 'days' && pickerType === 'date' && (
               <div className="flex flex-col gap-1 w-full">
-                <label className="text-xs font-bold text-slate-400 ml-1 uppercase tracking-wide">เวลา (24 ชม.)</label>
-                <div className="flex items-center bg-slate-50 rounded-xl px-3 py-2 border border-slate-200 hover:border-indigo-300 transition-all group focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/20 focus-within:bg-white">
-                  <Clock className="w-4 h-4 text-slate-400 mr-2 group-focus-within:text-indigo-500 transition-colors" />
-                  <input 
-                    type="time" 
-                    className="bg-transparent w-full font-bold text-slate-700 outline-none text-base font-mono placeholder:text-slate-300"
-                    value={value ? new Date(value).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }) : '00:00'}
-                    onChange={(e) => handleTimeChange('timeString', e.target.value)}
-                  />
+                <span className="text-xs font-bold text-slate-500 ml-1 uppercase tracking-wide">เวลา (24 ชม.)</span>
+                <div className="flex items-center gap-1.5 bg-slate-50 rounded-xl px-3 py-2 border border-slate-200 hover:border-indigo-300 transition-colors group focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/20 focus-within:bg-white">
+                  <Clock aria-hidden="true" className="w-4 h-4 text-slate-400 mr-1 shrink-0 group-focus-within:text-indigo-500 transition-colors" />
+                  <select
+                    aria-label="ชั่วโมง"
+                    value={selectedHour}
+                    onChange={(e) => handleTimeChange('hour', e.target.value)}
+                    className="bg-transparent font-bold text-slate-800 outline-none text-base font-mono cursor-pointer px-1 py-0.5 rounded focus-visible:ring-2 focus-visible:ring-[var(--theme-main)]"
+                  >
+                    {HOURS_24.map((h) => (
+                      <option key={h} value={h}>{h}</option>
+                    ))}
+                  </select>
+                  <span aria-hidden="true" className="text-slate-400 font-bold select-none">:</span>
+                  <select
+                    aria-label="นาที"
+                    value={selectedMinute}
+                    onChange={(e) => handleTimeChange('minute', e.target.value)}
+                    className="bg-transparent font-bold text-slate-800 outline-none text-base font-mono cursor-pointer px-1 py-0.5 rounded focus-visible:ring-2 focus-visible:ring-[var(--theme-main)]"
+                  >
+                    {MINUTES_60.map((m) => (
+                      <option key={m} value={m}>{m}</option>
+                    ))}
+                  </select>
+                  <span aria-hidden="true" className="text-xs font-semibold text-slate-500 ml-auto select-none">น.</span>
                 </div>
               </div>
             )}
@@ -457,14 +528,17 @@ const ModernDateTimePicker = ({
               <button 
                 type="button"
                 onClick={handleClear} 
-                className="flex-1 text-xs font-bold text-slate-500 hover:bg-slate-100 hover:text-rose-500 px-3 py-2 rounded-lg transition-colors"
+                className="flex-1 text-xs font-bold text-slate-600 hover:bg-slate-100 hover:text-rose-600 px-3 py-2 rounded-lg transition-colors cursor-pointer"
               >
                 ล้างค่า
               </button>
               <button 
                 type="button"
-                onClick={() => setIsOpen(false)} 
-                className="flex-1 text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 px-3 py-2 rounded-lg transition-colors shadow-sm shadow-indigo-200"
+                onClick={() => {
+                  setIsOpen(false);
+                  triggerRef.current?.focus?.();
+                }} 
+                className="flex-1 text-xs font-bold bg-[var(--theme-main)] text-[var(--theme-on-main)] hover:bg-[var(--theme-hover)] px-3 py-2 rounded-lg transition-colors shadow-sm cursor-pointer"
               >
                 เสร็จสิ้น
               </button>

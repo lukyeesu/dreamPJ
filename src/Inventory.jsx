@@ -73,6 +73,7 @@ import * as productionService from './services/productionService.js';
 import Toast from './components/common/Toast.jsx';
 import PersistentPage from './components/common/PersistentPage.jsx';
 import {uploadInventoryImage} from './services/inventoryImageService.js';
+import sanitizeUserError from './utils/sanitizeUserError.js';
 
 // Lazy-loaded QR components with Suspense so heavy decoder/print modules are not in initial bundle
 const QrScanner = lazy(() => import('./components/inventory/QrScanner.jsx'));
@@ -220,7 +221,7 @@ export default function Inventory({
       setItems(previous => append ? [...new Map([...previous, ...(page.items || [])].map(item => [item.id, item])).values()] : page.items || []);
       setStockPage(page);
     } catch (error) {
-      if (token === stockRequestRef.current) setStockPage(prev => ({...prev, loading: false, error: error.message}));
+      if (token === stockRequestRef.current) setStockPage(prev => ({...prev, loading: false, error: sanitizeUserError(error, 'โหลดรายการคลังสินค้าไม่สำเร็จ')}));
     }
   }, [isMigrationRequired, setItems, setStockPage]);
   const loadMoreStock = useCallback(async () => {
@@ -254,7 +255,7 @@ export default function Inventory({
       if (!page) return;
       setAssetUnits(prev => [...new Map([...prev, ...(page.units || [])].map(unit => [unit.unit_code, unit])).values()]);
       setUnitsPages(prev => ({...prev, [itemId]: page}));
-    } catch (error) { showToast(error.message, 'error'); }
+    } catch (error) { showToast(sanitizeUserError(error, 'โหลดข้อมูลรหัสเครื่องมือไม่สำเร็จ'), 'error'); }
   }, [setAssetUnits, showToast]);
   const openPrint = useCallback(async (item = null) => {
     try {
@@ -270,7 +271,7 @@ export default function Inventory({
       setPrintUnits(rows);
       setPrintUnitCodes(item ? rows.map(unit => unit.unit_code) : []);
       setIsPrintWorkspaceOpen(true);
-    } catch (error) { showToast(error.message, 'error'); }
+    } catch (error) { showToast(sanitizeUserError(error, 'โหลดข้อมูลสำหรับพิมพ์ฉลากไม่สำเร็จ'), 'error'); }
   }, [showToast]);
 
   // Connect AppBar buttons from App.jsx header (Scan, Print, History, Refresh)
@@ -332,7 +333,7 @@ export default function Inventory({
         setIsItemModalOpen(true);
         showToast('เพิ่มรายการเครื่องมือก่อน จากนั้นระบบจะพาไปสร้างรหัสและพิมพ์ฉลาก');
       }
-    } catch (error) { showToast(error.message, 'error'); }
+    } catch (error) { showToast(sanitizeUserError(error, 'โหลดรายการเครื่องมือไม่สำเร็จ'), 'error'); }
   };
 
   // Count active borrowed tools
@@ -440,7 +441,7 @@ export default function Inventory({
             await refreshSummary();
             await refreshOperations();
           } catch (err) {
-            showToast(err.message || `รับคืน ${unitMatch.unit_code} ไม่สำเร็จ`, 'error');
+            showToast(sanitizeUserError(err, `รับคืน ${unitMatch.unit_code} ไม่สำเร็จ`), 'error');
           }
           return;
         }
@@ -503,7 +504,7 @@ export default function Inventory({
         return;
       }
 
-      showToast(`ไม่พบรหัส "${code}" บน Supabase`, 'error');
+      showToast(`ไม่พบรหัส "${code}" ในระบบคลังสินค้า`, 'error');
       return;
     }
 
@@ -527,7 +528,7 @@ export default function Inventory({
         await refreshSummary();
         await refreshOperations();
       } catch (err) {
-        showToast(err.message || `รับคืน ${unitMatch.unit_code} ไม่สำเร็จ`, 'error');
+        showToast(sanitizeUserError(err, `รับคืน ${unitMatch.unit_code} ไม่สำเร็จ`), 'error');
       }
       return;
     }
@@ -669,7 +670,7 @@ export default function Inventory({
     } catch (err) {
       console.error('Issue cart transaction failed:', err);
       // DO NOT clear cart on failed write
-      showToast(err.message || 'บันทึกการเบิกไม่สำเร็จ กรุณาตรวจสอบหรือลองใหม่อีกครั้ง', 'error');
+      showToast(sanitizeUserError(err, 'บันทึกการเบิกไม่สำเร็จ กรุณาตรวจสอบหรือลองใหม่อีกครั้ง'), 'error');
       throw err;
     } finally {
       setIsSubmittingCart(false);
@@ -687,7 +688,7 @@ export default function Inventory({
       await refreshOperations();
     } catch (err) {
       console.error('Return tools failed:', err);
-      showToast(err.message || 'บันทึกรับคืนเครื่องมือไม่สำเร็จ', 'error');
+      showToast(sanitizeUserError(err, 'บันทึกรับคืนเครื่องมือไม่สำเร็จ'), 'error');
       throw err;
     }
   };
@@ -701,7 +702,7 @@ export default function Inventory({
       await refreshOperations();
     } catch (err) {
       console.error('Handover tools failed:', err);
-      showToast(err.message || 'บันทึกส่งต่อเครื่องมือไม่สำเร็จ', 'error');
+      showToast(sanitizeUserError(err, 'บันทึกส่งต่อเครื่องมือไม่สำเร็จ'), 'error');
       throw err;
     }
   };
@@ -713,7 +714,7 @@ export default function Inventory({
       if (onSuccess) onSuccess();
       await refreshSummary();
     } catch (err) {
-      showToast(err.message || 'จัดการเครื่องมือเดิมไม่สำเร็จ', 'error');
+      showToast(sanitizeUserError(err, 'จัดการเครื่องมือเดิมไม่สำเร็จ'), 'error');
       throw err;
     }
   };
@@ -727,7 +728,7 @@ export default function Inventory({
       await refreshSummary();
       await refreshOperations();
     } catch (err) {
-      showToast(err.message || 'รับคืนวัสดุไม่สำเร็จ', 'error');
+      showToast(sanitizeUserError(err, 'รับคืนวัสดุไม่สำเร็จ'), 'error');
       throw err;
     }
   };
@@ -740,7 +741,7 @@ export default function Inventory({
       await refreshSummary();
       await refreshOperations();
     } catch (err) {
-      showToast(err.message || 'กู้คืนวัสดุไม่สำเร็จ', 'error');
+      showToast(sanitizeUserError(err, 'กู้คืนวัสดุไม่สำเร็จ'), 'error');
       throw err;
     }
   };
@@ -753,7 +754,7 @@ export default function Inventory({
       await refreshSummary();
       await refreshOperations();
     } catch (err) {
-      showToast(err.message || 'ตรวจสภาพวัสดุไม่สำเร็จ', 'error');
+      showToast(sanitizeUserError(err, 'ตรวจสภาพวัสดุไม่สำเร็จ'), 'error');
       throw err;
     }
   };
@@ -876,7 +877,7 @@ export default function Inventory({
       }
       await refreshSummary();
     } catch (err) {
-      showToast(err.message || 'บันทึกข้อมูลพัสดุไม่สำเร็จ', 'error');
+      showToast(sanitizeUserError(err, 'บันทึกข้อมูลพัสดุไม่สำเร็จ'), 'error');
       throw err;
     }
   };
@@ -899,7 +900,7 @@ export default function Inventory({
       }
       await refreshSummary();
     } catch (err) {
-      showToast(err.message || 'บันทึกรหัสเครื่องมือไม่สำเร็จ', 'error');
+      showToast(sanitizeUserError(err, 'บันทึกรหัสเครื่องมือไม่สำเร็จ'), 'error');
       throw err;
     }
   };
@@ -941,7 +942,7 @@ export default function Inventory({
       if (onSuccess) onSuccess();
       await refreshSummary();
     } catch (err) {
-      showToast(err.message || 'ปรับปรุงยอดสต็อกไม่สำเร็จ', 'error');
+      showToast(sanitizeUserError(err, 'ปรับปรุงยอดสต็อกไม่สำเร็จ'), 'error');
       throw err;
     }
   };
@@ -970,7 +971,7 @@ export default function Inventory({
       if (onSuccess) onSuccess();
       await refreshSummary();
     } catch (err) {
-      showToast(err.message || 'ลงทะเบียนผู้รับไม่สำเร็จ', 'error');
+      showToast(sanitizeUserError(err, 'ลงทะเบียนผู้รับไม่สำเร็จ'), 'error');
       throw err;
     }
   };
@@ -1218,7 +1219,7 @@ export default function Inventory({
       await refreshCash();
       showToast(`รับช่อเงินแบงค์ ${batch.denomination} (${batch.remainingCount} ใบ) จาก ${batch.recipient_name || 'คนพับ'} เรียบร้อย!`);
     } catch (err) {
-      showToast(err.message || 'รับช่อเงินไม่สำเร็จ', 'error');
+      showToast(sanitizeUserError(err, 'รับช่อเงินไม่สำเร็จ'), 'error');
       throw err;
     }
   }, [refreshCash, showToast]);
@@ -1234,7 +1235,7 @@ export default function Inventory({
       await refreshCash();
       showToast(`รับคืนธนบัตรเปล่า ${batch.denomination} (${batch.remainingCount} ใบ) เข้าคลังเรียบร้อย!`);
     } catch (err) {
-      showToast(err.message || 'รับคืนธนบัตรไม่สำเร็จ', 'error');
+      showToast(sanitizeUserError(err, 'รับคืนธนบัตรไม่สำเร็จ'), 'error');
       throw err;
     }
   }, [refreshCash, showToast]);
@@ -1276,7 +1277,7 @@ export default function Inventory({
         }
         showToast(`เติม +${quantity} ${item?.unit || 'ชิ้น'} เข้ากระเป๋า และลงบิลรายจ่ายหน้าการเงินเรียบร้อย!`);
       } catch (finErr) {
-        showToast(`เติมของเข้าคลังสำเร็จ แต่บันทึกบิลการเงินไม่สำเร็จ: ${finErr.message}`, 'warning');
+        showToast(`เติมของเข้าคลังสำเร็จ แต่บันทึกบิลการเงินไม่สำเร็จ: ${sanitizeUserError(finErr, 'กรุณาลองใหม่อีกครั้ง')}`, 'warning');
       }
     } else {
       showToast(`เติมของ +${quantity} ${item?.unit || 'ชิ้น'} เข้ากระเป๋าคลังเรียบร้อย!`);
@@ -1334,7 +1335,7 @@ export default function Inventory({
   };
 
   return (
-    <div className="w-full max-w-[3840px] mx-auto p-4 pb-28 md:pb-4 space-y-4">
+    <div className="w-full max-w-[3840px] mx-auto px-4 sm:px-6 lg:px-8 py-4 pb-6 md:pb-8 space-y-4">
       {/* Toast Notification */}
       {toast && (
         <Toast
@@ -1378,9 +1379,32 @@ export default function Inventory({
       {/* ===================================================================== */}
       {viewExperience === 'game' && (
         isLoading && items.length === 0 ? (
-          <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-3">
-            <RefreshCw className="w-8 h-8 text-[var(--theme-main,#8b5cf6)] animate-spin mx-auto" />
-            <p className="text-sm font-bold text-slate-700">กำลังเปิดกระเป๋าคลังสินค้า...</p>
+          <div className="space-y-4 animate-pulse" aria-busy="true" role="status">
+            <span className="sr-only">กำลังเปิดกระเป๋าคลังสินค้า...</span>
+            <div className="flex items-center gap-2 overflow-hidden">
+              {[1, 2, 3, 4].map((pill) => (
+                <div key={pill} className="h-9 w-24 rounded-full bg-slate-200/80 shrink-0" />
+              ))}
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-4">
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((card) => (
+                <div key={card} className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="w-7 h-7 rounded-lg bg-slate-100" />
+                    <div className="h-5 w-12 rounded-lg bg-slate-200/80" />
+                  </div>
+                  <div className="flex flex-col items-center space-y-2 py-2">
+                    <div className="w-20 h-20 rounded-xl bg-slate-100" />
+                    <div className="h-4 w-3/4 rounded bg-slate-200/80" />
+                    <div className="h-3 w-1/2 rounded bg-slate-100" />
+                  </div>
+                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
+                    <div className="h-3 w-16 rounded bg-slate-100" />
+                    <div className="h-7 w-14 rounded-lg bg-slate-200/80" />
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         ) : (
           <GameBackpackGrid
@@ -1499,9 +1523,32 @@ export default function Inventory({
           />
 
           {isLoading && items.length === 0 ? (
-            <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-3">
-              <RefreshCw className="w-8 h-8 text-[var(--theme-main,#8b5cf6)] animate-spin mx-auto" />
-              <p className="text-sm font-bold text-slate-700">กำลังโหลดข้อมูลคลังสินค้า...</p>
+            <div
+              className="bg-white border border-slate-200 rounded-2xl overflow-hidden animate-pulse"
+              aria-busy="true"
+              role="status"
+            >
+              <span className="sr-only">กำลังโหลดข้อมูลคลังสินค้า...</span>
+              <div className="p-4 border-b border-slate-100 flex flex-wrap items-center gap-2">
+                <div className="h-11 flex-1 min-w-[200px] rounded-xl bg-slate-100" />
+                <div className="h-11 w-32 rounded-xl bg-slate-100" />
+                <div className="h-11 w-28 rounded-xl bg-slate-100" />
+              </div>
+              <div className="divide-y divide-slate-100">
+                {[1, 2, 3, 4, 5, 6].map((row) => (
+                  <div key={row} className="p-4 flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <div className="w-10 h-10 rounded-lg bg-slate-100 shrink-0" />
+                      <div className="space-y-2 flex-1 max-w-sm">
+                        <div className="h-4 w-3/4 rounded bg-slate-200/80" />
+                        <div className="h-3 w-1/2 rounded bg-slate-100" />
+                      </div>
+                    </div>
+                    <div className="h-6 w-16 rounded bg-slate-200/80 shrink-0" />
+                    <div className="h-10 w-24 rounded-lg bg-slate-100 shrink-0" />
+                  </div>
+                ))}
+              </div>
             </div>
           ) : (
             <>

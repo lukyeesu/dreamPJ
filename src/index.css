@@ -1,33 +1,184 @@
 @import "tailwindcss";
 
-:root {
-  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
-  background-color: #f8fafc;
+@theme {
+  --font-sans: "Inter", "IBM Plex Sans Thai", "Noto Sans Thai", system-ui, sans-serif;
+
+  --color-brand: var(--theme-main, #7c3aed);
+  --color-brand-hover: var(--theme-hover, #6d28d9);
+  --color-brand-soft: var(--theme-light, #f5f3ff);
+  --color-brand-ink: var(--theme-ink, #4c1d95);
+  --color-on-brand: var(--theme-on-main, #ffffff);
+
+  --color-surface: #ffffff;
+  --color-canvas: #f8fafc;
+  --color-subtle: #f1f5f9;
+  --color-ink-primary: #0f172a;
+  --color-ink-secondary: #475569;
+  --color-ink-muted: #64748b;
+
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-popover: 0 12px 32px rgba(15, 23, 42, 0.12);
+  --shadow-modal: 0 24px 48px rgba(15, 23, 42, 0.18);
+
+  --motion-fast: 150ms;
+  --motion-base: 220ms;
+  --motion-slow: 320ms;
 }
 
-html, body {
-  margin: 0;
-  padding: 0;
-  width: 100%;
-  min-height: 100%;
-  overscroll-behavior-y: auto;
-  -webkit-overflow-scrolling: touch;
-  background-color: #f8fafc;
+@layer base {
+  :root {
+    font-family: var(--font-sans);
+    background-color: #f8fafc;
+  }
+
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    min-height: 100%;
+    overscroll-behavior-y: auto;
+    -webkit-overflow-scrolling: touch;
+    background-color: #f8fafc;
+  }
+
+  #root {
+    width: 100%;
+    min-height: 100%;
+  }
+
+  /* Keep default table borders light slate without overriding Tailwind utilities */
+  table,
+  thead,
+  tbody,
+  tfoot,
+  tr,
+  th,
+  td {
+    border-color: #f1f5f9;
+  }
+
+  /* Prevent border-color hover flashes on table rows during mount/scroll/infinity-loading */
+  table tr,
+  table tr.transition-colors,
+  table tr.transition-all {
+    transition-property: background-color, opacity, transform !important;
+  }
+
+  /* Accessible keyboard focus ring */
+  :where(button, a, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 2px solid var(--theme-main, #7c3aed);
+    outline-offset: 2px;
+  }
+
+  /* Themed text selection & caret */
+  ::selection {
+    background-color: color-mix(in oklab, var(--theme-main, #7c3aed) 20%, white);
+    color: #0f172a;
+  }
+
+  input,
+  textarea {
+    caret-color: var(--theme-main, #7c3aed);
+  }
+
+  /* Global sleek scrollbar styling */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 9999px;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+  }
 }
 
-#root {
-  width: 100%;
-  min-height: 100%;
+/* ==========================================================================
+   Custom Utilities & Safe Area Helpers
+   ========================================================================== */
+
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
+
+.safe-area-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.safe-area-bottom-modal {
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 72px;
+}
+
+/* ==========================================================================
+   GPU-Only Motion Keyframes & Entrance Utilities (opacity + transform only)
+   ========================================================================== */
 
 @keyframes modalEnter {
-  0% { opacity: 0; transform: scale(0.95) translateY(12px); filter: blur(2px); }
-  100% { opacity: 1; transform: scale(1) translateY(0); filter: blur(0); }
+  0% {
+    opacity: 0;
+    transform: scale(0.96) translate3d(0, 12px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
 }
 
 @keyframes modalExit {
-  0% { opacity: 1; transform: scale(1) translateY(0); filter: blur(0); }
-  100% { opacity: 0; transform: scale(0.95) translateY(12px); filter: blur(2px); }
+  0% {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.96) translate3d(0, 10px, 0);
+  }
 }
 
 @keyframes fadeIn {
@@ -40,107 +191,185 @@ html, body {
   to { opacity: 0; }
 }
 
+@keyframes uiFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes uiPopIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes uiSlideTopIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, var(--ui-slide-y, -8px), 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes uiSlideBottomIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, var(--ui-slide-y, 8px), 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes uiSlideRightIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(16px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes uiSlideLeftIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(-8px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes spaceRowEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 .modal-animate-in {
-  animation: modalEnter 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: modalEnter 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .modal-animate-out {
-  animation: modalExit 0.25s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: modalExit 0.2s cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 
 .backdrop-animate-in {
-  animation: fadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: fadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .backdrop-animate-out {
-  animation: fadeOut 0.25s forwards;
+  animation: fadeOut 0.2s forwards;
 }
 
-/* ==========================================================================
-   Table & Grid Reset: Eliminate dark / black border lines & collapse glitches
-   ตอนที่มีการเคลื่อนไหว เช่น เพิ่มลบ หรือ infinity loading
-   ========================================================================== */
-
-/* 1. Ensure table, thead, tbody, tfoot, tr, th, td always use light slate border color
-      so the browser NEVER collapses or defaults border-color to currentColor / dark text / black */
-table,
-thead,
-tbody,
-tfoot,
-tr,
-th,
-td,
-.border-slate-100,
-[class*="divide-slate-100"] > * {
-  border-color: #f1f5f9; /* Tailwind slate-100 */
+.animate-fadeIn,
+.animate-in.fade-in {
+  animation: uiFadeIn var(--motion-fast, 150ms) cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* Specific border overrides for tables with slate-200 or custom borders */
-table .border-slate-200,
-table.border-slate-200,
-tr.border-slate-200,
-th.border-slate-200,
-td.border-slate-200,
-.border-slate-200,
-[class*="divide-slate-200"] > * {
-  border-color: #e2e8f0;
+.animate-scaleUp,
+.animate-in.zoom-in-95 {
+  animation: uiPopIn var(--motion-base, 220ms) cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-table .border-slate-300,
-table.border-slate-300,
-tr.border-slate-300,
-th.border-slate-300,
-td.border-slate-300 {
-  border-color: #cbd5e1;
+.animate-in.slide-in-from-top-1 {
+  --ui-slide-y: -4px;
+  animation: uiSlideTopIn var(--motion-fast, 150ms) cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* 2. When hover transitions occur on rows, ONLY transition background-color and opacity!
-      NEVER transition border-color (prevents 150ms flash from black/currentColor during mount/scroll/infinity-loading) */
-table tr,
-table tr.transition-colors,
-table tr.transition-all {
-  transition-property: background-color, opacity, transform !important;
+.animate-in.slide-in-from-top-2 {
+  --ui-slide-y: -8px;
+  animation: uiSlideTopIn var(--motion-base, 220ms) cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* 3. Global sleek scrollbar styling to prevent Windows default black scrollbar tracks during table overflow */
-.custom-scrollbar::-webkit-scrollbar,
-*::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+.animate-in.slide-in-from-bottom-1 {
+  --ui-slide-y: 4px;
+  animation: uiSlideBottomIn var(--motion-fast, 150ms) cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.custom-scrollbar::-webkit-scrollbar-track,
-*::-webkit-scrollbar-track {
-  background: transparent;
+.animate-in.slide-in-from-bottom-2 {
+  --ui-slide-y: 8px;
+  animation: uiSlideBottomIn var(--motion-base, 220ms) cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.custom-scrollbar::-webkit-scrollbar-thumb,
-*::-webkit-scrollbar-thumb {
-  background: #cbd5e1; /* slate-300 */
-  border-radius: 9999px;
+.animate-in.slide-in-from-bottom-3 {
+  --ui-slide-y: 12px;
+  animation: uiSlideBottomIn var(--motion-base, 220ms) cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.custom-scrollbar::-webkit-scrollbar-thumb:hover,
-*::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8; /* slate-400 */
+.animate-in.slide-in-from-bottom-4 {
+  --ui-slide-y: 16px;
+  animation: uiSlideBottomIn var(--motion-slow, 320ms) cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-* {
-  scrollbar-width: thin;
-  scrollbar-color: #cbd5e1 transparent;
+.animate-in.slide-in-from-right {
+  animation: uiSlideRightIn var(--motion-base, 220ms) cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* Checklist & Preparation Sheet Styles (Spec from d:\WebappDreame\_Markdown_.md_.md) */
+.animate-in.slide-in-from-left-2 {
+  animation: uiSlideLeftIn var(--motion-base, 220ms) cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.space-row-animation {
+  animation: spaceRowEnter 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  .modal-animate-in,
+  .animate-scaleUp,
+  .animate-in.zoom-in-95,
+  .animate-in.slide-in-from-top-1,
+  .animate-in.slide-in-from-top-2,
+  .animate-in.slide-in-from-bottom-1,
+  .animate-in.slide-in-from-bottom-2,
+  .animate-in.slide-in-from-bottom-3,
+  .animate-in.slide-in-from-bottom-4,
+  .animate-in.slide-in-from-right,
+  .animate-in.slide-in-from-left-2,
+  .space-row-animation {
+    animation: uiFadeIn 120ms linear both;
+  }
+
+  .modal-animate-out {
+    animation: fadeOut 120ms linear both;
+  }
+
+  .animate-bounce {
+    animation: none !important;
+  }
+}
+
+/* Checklist & Preparation Sheet Styles (AA contrast >= 4.5:1 on #f8fafc) */
 .done-item {
   text-decoration: line-through;
-  color: #94a3b8 !important;
+  color: #64748b !important;
   background-color: #f8fafc !important;
 }
 
 .done-item td,
 .done-item span,
 .done-item p {
-  color: #94a3b8 !important;
+  color: #64748b !important;
 }
 
 /* Prevent GPU layer thrashing & backdrop-blur re-rasterization during sidebar resize (60-120fps GPU compositor) */
@@ -165,6 +394,10 @@ aside[data-desktop-sidebar="true"] .sidebar-drag-handle {
 aside[data-desktop-sidebar="true"] .sidebar-text-label {
   opacity: var(--sidebar-p, 1);
   transform: translate3d(calc((1 - var(--sidebar-p, 1)) * -8px), 0, 0);
+}
+
+body.is-dragging-sidebar aside[data-desktop-sidebar="true"] .sidebar-text-label,
+body.is-sidebar-animating aside[data-desktop-sidebar="true"] .sidebar-text-label {
   will-change: opacity, transform;
 }
 
@@ -190,6 +423,74 @@ body.is-sidebar-animating [class*="backdrop-blur"],
 body.is-dragging-sidebar [class*="backdrop-blur"] {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
+}
+
+/* Ultra-smooth Facebook/IG/YouTube Mobile Chrome Hide & Reveal (GPU compositor only, < 768px) */
+@media (max-width: 767.98px) {
+  [data-mobile-header-chrome="true"] {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+    transition:
+      transform 360ms cubic-bezier(0.16, 1, 0.3, 1),
+      opacity 180ms cubic-bezier(0.16, 1, 0.3, 1);
+    will-change: transform, opacity;
+  }
+
+  [data-mobile-bottom-chrome="true"] {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+    transition:
+      transform 360ms cubic-bezier(0.16, 1, 0.3, 1),
+      opacity 180ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-radius 240ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 240ms ease,
+      background-color 200ms ease;
+    will-change: transform, opacity;
+  }
+
+  html[data-mobile-chrome-hidden="true"] [data-mobile-header-chrome="true"]:not(:focus-within) {
+    transform: translate3d(0, calc(-100% - 4px), 0);
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 220ms ease-out 40ms;
+  }
+
+  html[data-mobile-chrome-hidden="true"] [data-mobile-bottom-chrome="true"]:not(:focus-within) {
+    transform: translate3d(0, calc(100% + 4px), 0);
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 220ms ease-out 40ms,
+      border-radius 240ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 240ms ease,
+      background-color 200ms ease;
+  }
+}
+
+@media (min-width: 768px) {
+  [data-mobile-header-chrome="true"],
+  [data-mobile-bottom-chrome="true"] {
+    transform: none !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    will-change: auto;
+  }
+}
+
+@media (max-width: 767.98px) and (prefers-reduced-motion: reduce) {
+  [data-mobile-header-chrome="true"],
+  [data-mobile-bottom-chrome="true"] {
+    transition: opacity 140ms linear !important;
+  }
+  html[data-mobile-chrome-hidden="true"] [data-mobile-header-chrome="true"]:not(:focus-within),
+  html[data-mobile-chrome-hidden="true"] [data-mobile-bottom-chrome="true"]:not(:focus-within) {
+    transform: translate3d(0, 0, 0);
+    opacity: 0;
+    pointer-events: none;
+  }
 }
 
 @media print {

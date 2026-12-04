@@ -20,13 +20,13 @@ export default function MigrationNoticeBanner({ message, onRetry, isRetrying }) 
         </div>
         <div>
           <h4 className="text-sm font-bold flex items-center gap-1.5 text-amber-950">
-            <span>คลังสินค้าต้องอัปเดตฐานข้อมูล</span>
+            <span>ระบบคลังสินค้าอยู่ระหว่างปรับปรุง</span>
           </h4>
           <p className="text-sm text-amber-800 mt-0.5 leading-relaxed">
             {message}
           </p>
           <p className="text-sm text-amber-800 mt-1">
-            ข้อมูลที่แสดงอาจเป็นข้อมูลที่บันทึกไว้ล่าสุด กรุณาอัปเดตก่อนเบิก คืน หรือแก้ไขยอด
+            ข้อมูลที่แสดงอาจเป็นข้อมูลล่าสุดในเครื่อง กรุณารอสักครู่แล้วกดตรวจสอบอีกครั้ง
           </p>
         </div>
       </div>

@@ -1,6 +1,7 @@
-import React, { useEffect } from 'react';
+import React, { useCallback, useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, Info, HelpCircle, CheckCircle2 } from 'lucide-react';
+import { AlertTriangle, Info, CheckCircle2 } from 'lucide-react';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 
 /**
  * Custom Confirmation Dialog to replace native browser `window.confirm()` and `window.alert()`.
@@ -17,24 +18,42 @@ const ConfirmDialog = ({
   onCancel,
   isLoading = false
 }) => {
+  const titleId = useId();
+  const descId = useId();
+  const dialogRef = useRef(null);
+
+  const handleEscape = useCallback((e) => {
+    if (isLoading || !onCancel || e?.defaultPrevented) return;
+    e?.preventDefault?.();
+    onCancel();
+  }, [isLoading, onCancel]);
+
+  const canUseFocusTrap =
+    Boolean(isOpen) &&
+    typeof window !== 'undefined' &&
+    typeof window.requestAnimationFrame === 'function';
+
+  useFocusTrap(dialogRef, canUseFocusTrap, !isLoading && onCancel ? handleEscape : undefined);
+
   useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && !isLoading && onCancel) {
+    if (!isOpen) return undefined;
+    const handleWindowKeyDown = (e) => {
+      if (e.key === 'Escape' && !e.defaultPrevented && !isLoading && onCancel) {
+        e.preventDefault();
         onCancel();
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleWindowKeyDown);
+    return () => window.removeEventListener('keydown', handleWindowKeyDown);
   }, [isOpen, isLoading, onCancel]);
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined' || !document.body) return null;
 
   const iconMap = {
-    danger: <AlertTriangle className="w-8 h-8 text-rose-600" />,
-    warning: <AlertTriangle className="w-8 h-8 text-amber-500" />,
-    info: <Info className="w-8 h-8 text-indigo-600" />,
-    success: <CheckCircle2 className="w-8 h-8 text-emerald-600" />
+    danger: <AlertTriangle aria-hidden="true" className="w-8 h-8 text-rose-600" />,
+    warning: <AlertTriangle aria-hidden="true" className="w-8 h-8 text-amber-600" />,
+    info: <Info aria-hidden="true" className="w-8 h-8 text-indigo-600" />,
+    success: <CheckCircle2 aria-hidden="true" className="w-8 h-8 text-emerald-700" />
   };
 
   const bgMap = {
@@ -45,34 +64,49 @@ const ConfirmDialog = ({
   };
 
   const btnMap = {
-    danger: 'bg-rose-600 hover:bg-rose-700 text-white shadow-rose-200 focus:ring-rose-500',
-    warning: 'bg-amber-500 hover:bg-amber-600 text-white shadow-amber-200 focus:ring-amber-500',
-    info: 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-200 focus:ring-indigo-500',
-    success: 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-200 focus:ring-emerald-500'
+    danger: 'bg-rose-600 hover:bg-rose-700 text-white shadow-rose-200 focus-visible:ring-rose-500',
+    warning: 'bg-amber-500 hover:bg-amber-600 text-slate-950 shadow-amber-200 focus-visible:ring-amber-500',
+    info: 'bg-[var(--theme-main)] hover:bg-[var(--theme-hover)] text-[var(--theme-on-main)] focus-visible:ring-[var(--theme-main)]',
+    success: 'bg-emerald-700 hover:bg-emerald-800 text-white shadow-emerald-200 focus-visible:ring-emerald-600'
   };
 
   return createPortal(
     <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 animate-in fade-in duration-200">
-      <div 
+      <div
+        aria-hidden="true"
         className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm"
         onClick={!isLoading && onCancel ? onCancel : undefined}
       />
-      <div className="bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 sm:p-7 w-full max-w-sm relative z-10 animate-in zoom-in-95 duration-200">
+      <div
+        ref={dialogRef}
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={message ? descId : undefined}
+        tabIndex={-1}
+        className="bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 sm:p-7 w-full max-w-sm relative z-10 animate-in zoom-in-95 duration-200 outline-none"
+      >
         <div className="flex flex-col items-center text-center gap-4">
           <div className={`p-4 rounded-2xl ${bgMap[type] || bgMap.danger}`}>
             {iconMap[type] || iconMap.danger}
           </div>
           <div className="space-y-1.5">
-            <h3 className="text-lg font-black text-slate-800">{title}</h3>
-            {message && <p className="text-sm text-slate-600 leading-relaxed font-medium">{message}</p>}
+            <h3 id={titleId} className="text-lg font-black text-slate-800">{title}</h3>
+            {message && (
+              <p id={descId} className="text-sm text-slate-600 leading-relaxed font-medium">
+                {message}
+              </p>
+            )}
           </div>
           <div className="flex gap-3 w-full mt-2">
             {cancelText ? (
               <button
                 type="button"
+                autoFocus={type === 'danger'}
+                data-autofocus={type === 'danger' ? 'true' : undefined}
                 onClick={onCancel}
                 disabled={isLoading}
-                className="flex-1 py-2.5 px-4 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-sm font-bold transition-all disabled:opacity-50"
+                className="flex-1 min-h-11 py-2.5 px-4 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-sm font-bold transition-colors active:scale-[0.98] disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-1"
               >
                 {cancelText}
               </button>
@@ -81,10 +115,10 @@ const ConfirmDialog = ({
               type="button"
               onClick={onConfirm}
               disabled={isLoading}
-              className={`flex-1 py-2.5 px-4 rounded-xl text-sm font-bold transition-all shadow-md focus:outline-none focus:ring-2 focus:ring-offset-1 disabled:opacity-50 flex items-center justify-center gap-2 ${btnMap[type] || btnMap.danger}`}
+              className={`flex-1 min-h-11 py-2.5 px-4 rounded-xl text-sm font-bold transition-colors active:scale-[0.98] shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2 ${btnMap[type] || btnMap.danger}`}
             >
               {isLoading && (
-                <span className="inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                <span aria-hidden="true" className="inline-block w-4 h-4 border-2 border-current/30 border-t-current rounded-full animate-spin" />
               )}
               {confirmText}
             </button>

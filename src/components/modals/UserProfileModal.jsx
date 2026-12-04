@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useId } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { 
@@ -26,6 +26,8 @@ import db from '../../services/db';
 import ModernDateTimePicker from '../common/ModernDateTimePicker';
 import { processImageUrl } from '../../utils/formatters';
 import { useModalCloseGuard } from '../../hooks/useModalCloseGuard';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { sanitizeUserError } from '../../utils/sanitizeUserError';
 import { userProfileFormSchema } from '../../schemas/miscFormsSchema';
 
 function compressAvatarImage(file, maxWidth = 800, quality = 0.82) {
@@ -194,8 +196,13 @@ export default function UserProfileModal({
     return () => { isMounted = false; };
   }, [isOpen, userProfile, reset, setValue, clearErrors]);
 
+  const titleId = useId();
+  const fieldId = useId();
+  const dialogRef = useRef(null);
+
   const {
     requestClose,
+    isConfirmOpen,
     closeConfirmDialog,
   } = useModalCloseGuard({
     isOpen,
@@ -205,6 +212,8 @@ export default function UserProfileModal({
     disabled: isSaving || effectiveUploading,
     listenEscape: true,
   });
+
+  useFocusTrap(dialogRef, Boolean(isOpen && !isConfirmOpen));
 
   if (!isOpen) return null;
 
@@ -253,7 +262,7 @@ export default function UserProfileModal({
     } catch (uploadErr) {
       console.error('Avatar upload error:', uploadErr);
       setValue('avatar_url', previousAvatar);
-      showToast('อัปโหลดรูปโปรไฟล์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 'error');
+      showToast(sanitizeUserError(uploadErr, 'อัปโหลดรูปโปรไฟล์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'), 'error');
     } finally {
       setIsUploadingLocal(false);
     }
@@ -308,7 +317,7 @@ export default function UserProfileModal({
         is_active: staffInfo?.is_active !== undefined ? staffInfo.is_active : true
       };
 
-      const saved = await saveStaffSync(payload);
+      await saveStaffSync(payload);
 
       // Update local storage and app state
       const updatedProfile = {
@@ -336,7 +345,7 @@ export default function UserProfileModal({
       onClose();
     } catch (err) {
       console.error('Error saving profile:', err);
-      showToast('เกิดข้อผิดพลาดในการบันทึกโปรไฟล์', 'error');
+      showToast(sanitizeUserError(err, 'เกิดข้อผิดพลาดในการบันทึกโปรไฟล์'), 'error');
     } finally {
       setIsSaving(false);
     }
@@ -352,19 +361,26 @@ export default function UserProfileModal({
       />
 
       {/* Modal Dialog */}
-      <div className="bg-white w-full max-w-2xl sm:rounded-[2.5rem] rounded-2xl shadow-2xl overflow-hidden border border-slate-100 flex flex-col max-h-[90vh] relative z-10 modal-animate-in">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="bg-white w-full max-w-2xl sm:rounded-[2.5rem] rounded-2xl shadow-2xl overflow-hidden border border-slate-100 flex flex-col max-h-[92dvh] relative z-10 modal-animate-in"
+      >
         
         {/* Sticky Header */}
         <div className="px-5 py-4 sm:px-8 sm:py-5 border-b border-slate-100 bg-white sticky top-0 z-20 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
             <div className="p-2.5 sm:p-3 bg-gradient-to-br from-indigo-500 to-purple-600 text-white rounded-2xl shadow-md shadow-indigo-200">
-              <User className="w-5 h-5 sm:w-6 sm:h-6" />
+              <User className="w-5 h-5 sm:w-6 sm:h-6" aria-hidden="true" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-base sm:text-lg font-black text-slate-900">
+                <h2 id={titleId} className="text-base sm:text-lg font-black text-slate-900">
                   โปรไฟล์ของฉัน
-                </h3>
+                </h2>
                 <span className="font-mono text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-lg">
                   {staffCode}
                 </span>
@@ -377,9 +393,10 @@ export default function UserProfileModal({
           <button
             type="button"
             onClick={requestClose}
-            className="p-2 hover:bg-slate-100 text-slate-400 hover:text-slate-600 rounded-xl transition-colors cursor-pointer active:scale-95"
+            aria-label="ปิดหน้าต่าง"
+            className="p-2 hover:bg-slate-100 text-slate-500 hover:text-slate-700 rounded-xl transition-colors cursor-pointer active:scale-95"
           >
-            <X className="w-5 h-5 sm:w-6 sm:h-6" />
+            <X className="w-5 h-5 sm:w-6 sm:h-6" aria-hidden="true" />
           </button>
         </div>
 
@@ -473,11 +490,15 @@ export default function UserProfileModal({
             {/* Row 1: Full Name & Nickname */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
               <div className="sm:col-span-2">
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label htmlFor={`${fieldId}-name`} className="block text-xs font-bold text-slate-700 mb-1">
                   ชื่อ-นามสกุลจริง *
                 </label>
                 <input
+                  id={`${fieldId}-name`}
                   type="text"
+                  aria-required="true"
+                  aria-invalid={Boolean(errors.name)}
+                  aria-describedby={errors.name ? `${fieldId}-name-error` : undefined}
                   {...register('name')}
                   placeholder="เช่น อมรรัตน์ สดใส"
                   className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-xl text-xs sm:text-sm font-bold focus:bg-white focus:outline-none focus:ring-2 transition ${
@@ -487,18 +508,19 @@ export default function UserProfileModal({
                   }`}
                 />
                 {errors.name && (
-                  <p className="text-rose-500 text-xs font-bold mt-1 flex items-center gap-1">
-                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <p id={`${fieldId}-name-error`} role="alert" className="text-rose-600 text-xs font-bold mt-1 flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     {errors.name.message}
                   </p>
                 )}
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label htmlFor={`${fieldId}-nickname`} className="block text-xs font-bold text-slate-700 mb-1">
                   ชื่อเล่น
                 </label>
                 <input
+                  id={`${fieldId}-nickname`}
                   type="text"
                   {...register('nickname')}
                   placeholder="เช่น ออม, ดรีม"
@@ -510,13 +532,14 @@ export default function UserProfileModal({
             {/* Row 2: Citizen ID & Birth Date */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center justify-between">
+                <label htmlFor={`${fieldId}-citizen-id`} className="block text-xs font-bold text-slate-700 mb-1 flex items-center justify-between">
                   <span className="flex items-center gap-1.5">
-                    <CreditCard className="w-3.5 h-3.5 text-indigo-500" />
+                    <CreditCard className="w-3.5 h-3.5 text-indigo-500" aria-hidden="true" />
                     <span>เลขประจำตัวประชาชน (13 หลัก)</span>
                   </span>
                 </label>
                 <input
+                  id={`${fieldId}-citizen-id`}
                   type="text"
                   maxLength={17}
                   {...register('citizen_id')}
@@ -526,13 +549,13 @@ export default function UserProfileModal({
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center justify-between">
+                <span className="block text-xs font-bold text-slate-700 mb-1 flex items-center justify-between">
                   <span className="flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-indigo-500" />
+                    <Calendar className="w-3.5 h-3.5 text-indigo-500" aria-hidden="true" />
                     <span>วันเดือนปีเกิด (พ.ศ.)</span>
                   </span>
                   <span className="text-xs text-slate-500 font-medium">ปฏิทินไทย</span>
-                </label>
+                </span>
                 <Controller
                   name="birth_date"
                   control={control}
@@ -552,12 +575,14 @@ export default function UserProfileModal({
             {/* Row 3: Phone & Email */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
-                  <Phone className="w-3.5 h-3.5 text-emerald-500" />
+                <label htmlFor={`${fieldId}-phone`} className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
+                  <Phone className="w-3.5 h-3.5 text-emerald-500" aria-hidden="true" />
                   <span>เบอร์โทรศัพท์ติดต่อ</span>
                 </label>
                 <input
+                  id={`${fieldId}-phone`}
                   type="tel"
+                  autoComplete="tel"
                   {...register('phone')}
                   placeholder="เช่น 081-234-5678"
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-bold focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition"
@@ -565,12 +590,16 @@ export default function UserProfileModal({
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
-                  <Mail className="w-3.5 h-3.5 text-purple-500" />
+                <label htmlFor={`${fieldId}-email`} className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
+                  <Mail className="w-3.5 h-3.5 text-purple-500" aria-hidden="true" />
                   <span>อีเมล</span>
                 </label>
                 <input
+                  id={`${fieldId}-email`}
                   type="email"
+                  autoComplete="email"
+                  aria-invalid={Boolean(errors.email)}
+                  aria-describedby={errors.email ? `${fieldId}-email-error` : undefined}
                   {...register('email')}
                   placeholder="เช่น staff@flower2u.com"
                   className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-xl text-xs sm:text-sm font-bold focus:bg-white focus:outline-none focus:ring-2 transition ${
@@ -580,8 +609,8 @@ export default function UserProfileModal({
                   }`}
                 />
                 {errors.email && (
-                  <p className="text-rose-500 text-xs font-bold mt-1 flex items-center gap-1">
-                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <p id={`${fieldId}-email-error`} role="alert" className="text-rose-600 text-xs font-bold mt-1 flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     {errors.email.message}
                   </p>
                 )}
@@ -590,11 +619,12 @@ export default function UserProfileModal({
 
             {/* Row 4: Emergency Contact */}
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
-                <HeartHandshake className="w-3.5 h-3.5 text-rose-500" />
+              <label htmlFor={`${fieldId}-emergency`} className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
+                <HeartHandshake className="w-3.5 h-3.5 text-rose-500" aria-hidden="true" />
                 <span>ผู้ติดต่อฉุกเฉิน (ชื่อ &amp; เบอร์โทร)</span>
               </label>
               <input
+                id={`${fieldId}-emergency`}
                 type="text"
                 {...register('emergency_contact')}
                 placeholder="เช่น คุณแม่ 089-999-9999"
@@ -604,11 +634,12 @@ export default function UserProfileModal({
 
             {/* Row 4: Address */}
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-amber-500" />
+              <label htmlFor={`${fieldId}-address`} className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5 text-amber-500" aria-hidden="true" />
                 <span>ที่อยู่ปัจจุบัน / ที่อยู่ตามบัตรประชาชน</span>
               </label>
               <textarea
+                id={`${fieldId}-address`}
                 rows={2}
                 {...register('address')}
                 placeholder="เช่น 123/45 ถนน... แขวง... เขต... จังหวัด..."
@@ -619,43 +650,47 @@ export default function UserProfileModal({
             {/* Security / Password Section */}
             <div className="p-4 bg-slate-50/80 rounded-2xl border border-slate-200/80 space-y-3.5">
               <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
-                <Lock className="w-4 h-4 text-indigo-600" />
+                <Lock className="w-4 h-4 text-indigo-600" aria-hidden="true" />
                 <span>เปลี่ยนรหัสผ่านบัญชีของคุณ</span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">
+                  <label htmlFor={`${fieldId}-password`} className="block text-xs font-bold text-slate-600 mb-1">
                     รหัสผ่านใหม่
                   </label>
                   <div className="relative">
                     <input
+                      id={`${fieldId}-password`}
                       type={showPassword ? 'text' : 'password'}
+                      autoComplete="new-password"
                       {...register('password')}
                       placeholder="เว้นว่างไว้หากไม่ต้องการเปลี่ยนรหัสผ่าน (อย่างน้อย 6 ตัวอักษร)"
-                      className="w-full pl-3.5 pr-10 py-2.5 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm font-bold font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition"
+                      className="w-full pl-3.5 pr-12 py-2.5 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm font-bold font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-indigo-600 transition rounded-lg hover:bg-slate-100 cursor-pointer"
+                      aria-label={showPassword ? 'ซ่อนรหัสผ่านใหม่' : 'แสดงรหัสผ่านใหม่'}
+                      aria-pressed={showPassword}
+                      className="absolute right-1 top-1/2 -translate-y-1/2 min-w-10 min-h-10 flex items-center justify-center text-slate-500 hover:text-indigo-600 transition rounded-lg hover:bg-slate-100 cursor-pointer"
                       title={showPassword ? 'ซ่อนรหัสผ่าน' : 'ดูรหัสผ่าน'}
                     >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      {showPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                     </button>
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1 flex items-center justify-between">
+                  <label htmlFor={`${fieldId}-confirm-password`} className="block text-xs font-bold text-slate-600 mb-1 flex items-center justify-between">
                     <span>ยืนยันรหัสผ่านใหม่</span>
                     {watchedForm.confirmPassword && (
                       watchedForm.password === watchedForm.confirmPassword ? (
-                        <span className="text-xs text-emerald-600 font-bold flex items-center gap-0.5">
-                          <Check className="w-3 h-3" /> รหัสตรงกัน
+                        <span className="text-xs text-emerald-700 font-bold flex items-center gap-0.5">
+                          <Check className="w-3 h-3" aria-hidden="true" /> รหัสตรงกัน
                         </span>
                       ) : (
-                        <span className="text-xs text-rose-500 font-bold">
+                        <span className="text-xs text-rose-600 font-bold">
                           รหัสไม่ตรงกัน
                         </span>
                       )
@@ -663,10 +698,12 @@ export default function UserProfileModal({
                   </label>
                   <div className="relative">
                     <input
+                      id={`${fieldId}-confirm-password`}
                       type={showConfirmPassword ? 'text' : 'password'}
+                      autoComplete="new-password"
                       {...register('confirmPassword')}
                       placeholder="กรอกรหัสผ่านซ้ำอีกรอบ"
-                      className={`w-full pl-3.5 pr-10 py-2.5 bg-white border rounded-xl text-xs sm:text-sm font-bold font-mono focus:outline-none focus:ring-2 transition ${
+                      className={`w-full pl-3.5 pr-12 py-2.5 bg-white border rounded-xl text-xs sm:text-sm font-bold font-mono focus:outline-none focus:ring-2 transition ${
                         watchedForm.confirmPassword && watchedForm.password !== watchedForm.confirmPassword
                           ? 'border-rose-300 focus:ring-rose-500/20 focus:border-rose-500'
                           : 'border-slate-200 focus:ring-indigo-500/20 focus:border-indigo-500'
@@ -675,10 +712,12 @@ export default function UserProfileModal({
                     <button
                       type="button"
                       onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-indigo-600 transition rounded-lg hover:bg-slate-100 cursor-pointer"
+                      aria-label={showConfirmPassword ? 'ซ่อนยืนยันรหัสผ่านใหม่' : 'แสดงยืนยันรหัสผ่านใหม่'}
+                      aria-pressed={showConfirmPassword}
+                      className="absolute right-1 top-1/2 -translate-y-1/2 min-w-10 min-h-10 flex items-center justify-center text-slate-500 hover:text-indigo-600 transition rounded-lg hover:bg-slate-100 cursor-pointer"
                       title={showConfirmPassword ? 'ซ่อนรหัสผ่าน' : 'ดูรหัสผ่าน'}
                     >
-                      {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      {showConfirmPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                     </button>
                   </div>
                 </div>

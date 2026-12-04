@@ -1,10 +1,13 @@
-import React, { useState, useEffect, useMemo, useRef, useLayoutEffect, useCallback, startTransition } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useLayoutEffect, useCallback, startTransition, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import PersistentPage from './components/common/PersistentPage';
 import HeaderFilterPortal from './components/common/HeaderFilterPortal';
 import DbCombobox from './components/common/DbCombobox';
 import StatusDropdown from './components/common/StatusDropdown';
 import { useModalCloseGuard } from './hooks/useModalCloseGuard';
+import { useMediaQuery } from './hooks/useMediaQuery';
+import { useMobileScrollChrome } from './hooks/useMobileScrollChrome';
+import { sanitizeUserError } from './utils/sanitizeUserError';
 import { resolveInventoryImageFolder } from './services/inventoryImageService.js';
 import { resolveRolePermissions } from './utils/rolePermissions.js';
 import {
@@ -112,19 +115,19 @@ import {
   QrCode,
   RefreshCw
 } from 'lucide-react';
-import HomeView from './Home';
-import Finance from './Finance';
-import Calendar from './Calendar';
-import Analytics from './Analytics';
-import Plans from './Plans';
-import Checklists from './Checklists';
-import Settings from './Settings';
-import Locations from './Locations';
-import Artists from './Artists';
-import Customers from './Customers';
-import Inventory from './Inventory';
-import Quotations from './Quotations';
-import Staff from './Staff';
+const HomeView = lazy(() => import('./Home'));
+const Finance = lazy(() => import('./Finance'));
+const Calendar = lazy(() => import('./Calendar'));
+const Analytics = lazy(() => import('./Analytics'));
+const Plans = lazy(() => import('./Plans'));
+const Checklists = lazy(() => import('./Checklists'));
+const Settings = lazy(() => import('./Settings'));
+const Locations = lazy(() => import('./Locations'));
+const Artists = lazy(() => import('./Artists'));
+const Customers = lazy(() => import('./Customers'));
+const Inventory = lazy(() => import('./Inventory'));
+const Quotations = lazy(() => import('./Quotations'));
+const Staff = lazy(() => import('./Staff'));
 
 // --- CONFIGURATION ---
 // Google Apps Script API URL สำหรับอัปโหลดรูปภาพและสลิปเข้า Google Drive เท่านั้น (ไม่ใช้เก็บข้อมูลแล้ว)
@@ -230,14 +233,14 @@ import ModernDateTimePicker from './components/common/ModernDateTimePicker';
 import DateFilterControl from './components/common/DateFilterControl';
 import SortableHeader from './components/common/SortableHeader';
 import LoginScreen from './components/auth/LoginScreen';
-import ResetPasswordView from './components/auth/ResetPasswordView';
-import CustomerQuotationView from './components/customer/CustomerQuotationView';
-import CustomerTrackingView from './components/customer/CustomerTrackingView';
-import SharePreviewModal from './components/modals/SharePreviewModal';
-import VenueDetailModal from './components/modals/VenueDetailModal';
-import VenueDirectoryModal from './components/modals/VenueDirectoryModal';
+const ResetPasswordView = lazy(() => import('./components/auth/ResetPasswordView'));
+const CustomerQuotationView = lazy(() => import('./components/customer/CustomerQuotationView'));
+const CustomerTrackingView = lazy(() => import('./components/customer/CustomerTrackingView'));
+const SharePreviewModal = lazy(() => import('./components/modals/SharePreviewModal'));
+const VenueDetailModal = lazy(() => import('./components/modals/VenueDetailModal'));
+const VenueDirectoryModal = lazy(() => import('./components/modals/VenueDirectoryModal'));
 import BatchDeliveryBanner from './components/common/BatchDeliveryBanner';
-import UserProfileModal from './components/modals/UserProfileModal';
+const UserProfileModal = lazy(() => import('./components/modals/UserProfileModal'));
 import { supabase, getActiveClient } from './services/supabaseClient';
 
 const navItems = [
@@ -742,6 +745,7 @@ const App = () => {
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
 
   // UI States
+  const isDesktop = useMediaQuery('(min-width: 768px)', true);
   const [isScrolled, setIsScrolled] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isModalClosing, setIsModalClosing] = useState(false);
@@ -870,6 +874,8 @@ const App = () => {
   // Form States
   const [currentId, setCurrentId] = useState('');
   const [projectName, setProjectName] = useState('');
+  const [projectFormError, setProjectFormError] = useState('');
+  const projectNameInputRef = useRef(null);
   const [projectDateTime, setProjectDateTime] = useState('');
   const [paymentDate, setPaymentDate] = useState(''); // [ADDED] วันที่รับชำระเงิน (สำหรับออกใบเสร็จและคำนวณรายได้)
   const [artistName, setArtistName] = useState('');
@@ -1528,6 +1534,7 @@ const App = () => {
   const isScrolledRef = useRef(false);
   const headerRef = useRef(null);
   const filterSentinelsRef = useRef({});
+  const scrollSentinelRef = useRef(null);
   const navDragStateRef = useRef({
     startY: 0,
     startTime: 0,
@@ -1809,6 +1816,25 @@ const App = () => {
 
   // --- 2. EFFECTS ---
 
+  useMobileScrollChrome({
+    enabled: Boolean(isLoggedIn && !trackingId && !quotationId && !resetToken),
+    locked: Boolean(
+      isMobileNavExpanded ||
+      isMobileProfileMenuOpen ||
+      isHeaderOverflowOpen ||
+      isAddModalOpen ||
+      isUserProfileModalOpen ||
+      isCreateVenueOpen ||
+      isCreateArtistOpen ||
+      isCreateCustomerOpen ||
+      isCreateStaffOpen ||
+      isCreateQuotationOpen ||
+      isCreateInventoryOpen
+    ),
+    resetKey: activeTab,
+    isDraggingRef: navDragStateRef
+  });
+
   useEffect(() => {
     localStorage.setItem('nexus_sidebar_collapsed', String(isSidebarCollapsed));
   }, [isSidebarCollapsed]);
@@ -1916,19 +1942,34 @@ const App = () => {
     } else if (mainRef.current) {
       mainRef.current.scrollTop = savedPosition;
     }
-    
-    const sentinel = filterSentinelsRef.current[activeTab];
-    let shouldBeScrolled = false;
-    if (sentinel && sentinel.getClientRects().length > 0) {
-      const targetTop = isMobile
-        ? (headerRef.current ? headerRef.current.getBoundingClientRect().bottom : 72)
-        : (mainRef.current ? mainRef.current.getBoundingClientRect().top : 0);
-      const marginOffset = isMobile ? 8 : 12;
-      shouldBeScrolled = sentinel.getBoundingClientRect().top <= targetTop - marginOffset + 1;
-    }
+
+    const shouldBeScrolled = savedPosition > 12;
     isScrolledRef.current = shouldBeScrolled;
     setIsScrolled(prev => (prev !== shouldBeScrolled ? shouldBeScrolled : prev));
   }, [activeTab]);
+
+  // Zero-Reflow Scroll Boundary Tracking via IntersectionObserver
+  useEffect(() => {
+    const target = filterSentinelsRef.current[activeTab] || scrollSentinelRef.current;
+    if (!target || typeof IntersectionObserver === 'undefined') return undefined;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        const rootTop = entry.rootBounds ? entry.rootBounds.top : 0;
+        const shouldBeScrolled = !entry.isIntersecting && entry.boundingClientRect.top < rootTop;
+        if (isScrolledRef.current !== shouldBeScrolled) {
+          isScrolledRef.current = shouldBeScrolled;
+          setIsScrolled(shouldBeScrolled);
+        }
+      },
+      { root: isDesktop ? mainRef.current : null, threshold: 0 }
+    );
+
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [activeTab, isDesktop, isLoggedIn]);
 
   useEffect(() => {
     if (isAddModalOpen && viewOnlyMode && part3Ref.current) {
@@ -2822,7 +2863,7 @@ const App = () => {
       } catch (error) {
           console.error("Error saving settings:", error);
           if (!options.silent) {
-              showToast("บันทึกการตั้งค่าไม่สำเร็จ: " + error.message, "error");
+              showToast("บันทึกการตั้งค่าไม่สำเร็จ: " + sanitizeUserError(error, 'กรุณาลองใหม่อีกครั้ง'), "error");
           }
       } finally {
           setIsSaving(false);
@@ -3113,17 +3154,14 @@ const App = () => {
   const handleScroll = (e) => {
     const { scrollTop, scrollHeight, clientHeight } = e.target;
     tabScrollPositions.current[activeTab] = scrollTop;
-    const sentinel = filterSentinelsRef.current[activeTab];
-    let shouldBeScrolled = false;
-    if (sentinel && sentinel.getClientRects().length > 0 && mainRef.current) {
-      const sentinelRect = sentinel.getBoundingClientRect();
-      const mainRect = mainRef.current.getBoundingClientRect();
-      const marginOffset = window.innerWidth < 768 ? 8 : 12;
-      shouldBeScrolled = sentinelRect.top <= mainRect.top - marginOffset + 1;
-    }
-    if (isScrolledRef.current !== shouldBeScrolled) {
-      isScrolledRef.current = shouldBeScrolled;
-      setIsScrolled(shouldBeScrolled);
+
+    // Lightweight fallback only when IntersectionObserver is unavailable
+    if (typeof IntersectionObserver === 'undefined') {
+      const shouldBeScrolled = scrollTop > 12;
+      if (isScrolledRef.current !== shouldBeScrolled) {
+        isScrolledRef.current = shouldBeScrolled;
+        setIsScrolled(shouldBeScrolled);
+      }
     }
 
     if (activeTab === 'Plans') {
@@ -3281,7 +3319,7 @@ const App = () => {
       } catch (error) {
           console.error(error);
           setUserProfile(prev => (prev ? { ...prev, image: previousAvatar } : prev));
-          showToast("อัปโหลดรูปโปรไฟล์ไม่สำเร็จ: " + error.message, "error");
+          showToast("อัปโหลดรูปโปรไฟล์ไม่สำเร็จ: " + sanitizeUserError(error, 'กรุณาลองใหม่อีกครั้ง'), "error");
           return null;
       } finally {
           setIsUploadingProfile(false);
@@ -3415,7 +3453,7 @@ const App = () => {
 
       } catch (error) {
           console.error(error);
-          showToast("เกิดข้อผิดพลาด: " + error.message, "error");
+          showToast("เกิดข้อผิดพลาด: " + sanitizeUserError(error, 'กรุณาลองใหม่อีกครั้ง'), "error");
           setShopInfo(prev => ({ ...prev, logo: '' })); 
       } finally {
           setIsUploadingLogo(false);
@@ -4383,17 +4421,14 @@ const App = () => {
     const handleWindowScroll = () => {
       const scrollTop = window.scrollY || document.documentElement.scrollTop;
       tabScrollPositions.current[activeTab] = scrollTop;
-      const sentinel = filterSentinelsRef.current[activeTab];
-      let shouldBeScrolled = false;
-      if (sentinel && sentinel.getClientRects().length > 0 && headerRef.current) {
-        const sentinelRect = sentinel.getBoundingClientRect();
-        const headerBottom = headerRef.current.getBoundingClientRect().bottom;
-        const marginOffset = window.innerWidth < 768 ? 8 : 12;
-        shouldBeScrolled = sentinelRect.top <= headerBottom - marginOffset + 1;
-      }
-      if (isScrolledRef.current !== shouldBeScrolled) {
-        isScrolledRef.current = shouldBeScrolled;
-        setIsScrolled(shouldBeScrolled);
+
+      // Lightweight fallback only when IntersectionObserver is unavailable
+      if (typeof IntersectionObserver === 'undefined') {
+        const shouldBeScrolled = scrollTop > 12;
+        if (isScrolledRef.current !== shouldBeScrolled) {
+          isScrolledRef.current = shouldBeScrolled;
+          setIsScrolled(shouldBeScrolled);
+        }
       }
 
       if (activeTab === 'Plans') {
@@ -4484,6 +4519,7 @@ const App = () => {
     slipDragCounterRef.current = 0;
     setIsDraggingRef(false);
     setIsDraggingSlip(false);
+    setProjectFormError('');
     setIsModalClosing(true);
     setTimeout(() => {
       setIsAddModalOpen(false);
@@ -4623,6 +4659,7 @@ const App = () => {
             : activityOrId);
     const effectiveViewOnly = activity ? (viewOnly !== undefined ? Boolean(viewOnly) : true) : false;
     setViewOnlyMode(effectiveViewOnly);
+    setProjectFormError('');
 
     if (activity) {
       setEditingId(activity.id);
@@ -4851,6 +4888,17 @@ const App = () => {
     setSyncSupportToCashVault(true);
     setSyncExpensesToWarehouse(true);
     setIsAddModalOpen(true);
+  };
+
+  const handleSubmitProjectForm = () => {
+    if (!String(projectName || '').trim()) {
+      setProjectFormError('กรุณาระบุชื่องาน/แผนงาน');
+      projectNameInputRef.current?.focus();
+      projectNameInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    setProjectFormError('');
+    handleSaveProject();
   };
 
   const handleSaveProject = async () => {
@@ -5161,7 +5209,11 @@ const App = () => {
         showToast(`บันทึกข้อมูลเรียบร้อยแล้ว${reassignedNote}${syncedNotesMsg}`, 'success');
         return;
       } catch (error) {
-        showToast("เกิดข้อผิดพลาดในการเชื่อมต่อ: " + error.message, 'error');
+        const safeErrMsg =
+          typeof sanitizeUserError === 'function'
+            ? sanitizeUserError(error, 'กรุณาลองใหม่อีกครั้ง')
+            : error.message;
+        showToast("เกิดข้อผิดพลาดในการเชื่อมต่อ: " + safeErrMsg, 'error');
       }
     } else {
       if (hasBase64Item(latestImages) || hasBase64Item(uploadedSlips)) {
@@ -5425,8 +5477,9 @@ const App = () => {
 
     return (
       <div className="w-full">
-        {/* Mobile View (Card Layout) - Restored */}
-        <div className="md:hidden flex flex-col gap-4 p-2">
+        {!isDesktop ? (
+          /* Mobile View (Card Layout) */
+          <div className="flex flex-col gap-4 p-2">
           {items.length === 0 && isScopeLoading ? (
             <div className="flex flex-col gap-3 animate-pulse">
               {[1, 2, 3].map(idx => (
@@ -5585,25 +5638,25 @@ const App = () => {
                       <span className="text-xs text-slate-700 font-bold flex items-center gap-1">
                         <Wallet className="w-3 h-3" /> ยอดเรียกเก็บ
                       </span>
-                      <span className="text-sm text-indigo-700 font-black">฿{itemReceivable.toLocaleString()}</span>
+                      <span className="text-sm text-indigo-700 font-black tabular-nums">฿{itemReceivable.toLocaleString()}</span>
                    </div>
                    {itemSupport > 0 && (
                        <div className="flex justify-between items-center mb-1">
                           <span className="text-xs text-slate-500">เงินศิลปิน (สนับสนุน)</span>
-                          <span className="text-xs text-blue-600 font-bold flex items-center gap-1">+ {itemSupport.toLocaleString()}</span>
+                          <span className="text-xs text-blue-600 font-bold tabular-nums flex items-center gap-1">+ {itemSupport.toLocaleString()}</span>
                        </div>
                    )}
                    <div className="flex justify-between items-center mb-1">
                       <span className="text-xs text-slate-500">รายได้ (ค่าจ้าง)</span>
-                      <span className="text-xs text-emerald-600 font-bold flex items-center gap-1"><ArrowUpRight className="w-3 h-3" /> {itemRevenue.toLocaleString()}</span>
+                      <span className="text-xs text-emerald-600 font-bold tabular-nums flex items-center gap-1"><ArrowUpRight className="w-3 h-3" /> {itemRevenue.toLocaleString()}</span>
                    </div>
                    <div className="flex justify-between items-center mb-2 border-b border-slate-200 pb-2">
                       <span className="text-xs text-slate-500">ค่าใช้จ่าย</span>
-                      <span className="text-xs text-rose-500 font-bold flex items-center gap-1"><TrendingDown className="w-3 h-3" /> {itemExpenses.toLocaleString()}</span>
+                      <span className="text-xs text-rose-500 font-bold tabular-nums flex items-center gap-1"><TrendingDown className="w-3 h-3" /> {itemExpenses.toLocaleString()}</span>
                    </div>
                    <div className="flex justify-between items-center">
                       <span className="text-xs font-bold text-slate-700">กำไรสุทธิ</span>
-                      <span className={`text-sm font-bold ${itemProfit >= 0 ? 'text-indigo-600' : 'text-rose-600'}`}>
+                      <span className={`text-sm font-bold tabular-nums ${itemProfit >= 0 ? 'text-indigo-600' : 'text-rose-600'}`}>
                         {itemProfit >= 0 ? '+' : ''}{itemProfit.toLocaleString()}
                       </span>
                    </div>
@@ -5650,15 +5703,15 @@ const App = () => {
           }))}
           {limit === 0 && isLoadingMore && (
              <div className="flex flex-col items-center justify-center py-8 gap-3 opacity-100 transition-opacity duration-300">
-                 <div className="p-3 bg-white rounded-full shadow-md border border-slate-100 animate-bounce">
+                 <div className="p-3 bg-white rounded-full shadow-md border border-slate-100">
                     <Loader2 className="w-6 h-6 text-indigo-600 animate-spin" />
                  </div>
                  <span className="text-xs text-slate-500 font-bold animate-pulse">กำลังโหลดข้อมูลเพิ่มเติม...</span>
              </div>
           )}
         </div>
-
-        <div className="hidden md:block">
+        ) : (
+        <div>
             {/* Desktop Table Container with responsive constraints */}
             <div className="overflow-x-auto overflow-y-hidden pb-4 custom-scrollbar">
               {/* [MODIFIED] Removed max-w constraint to let table grow with screen */}
@@ -5853,11 +5906,11 @@ const App = () => {
                           </td>
                           <td className="px-4 py-4 align-top">
                             <div className="flex flex-col gap-2 items-start w-full">
-                              <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold uppercase tracking-wide border w-full max-w-[140px] truncate ${dealStatusInfo.color}`}>
+                              <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold border w-full max-w-[140px] truncate ${dealStatusInfo.color}`}>
                                 <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${getStatusDotColor(dealStatusInfo)}`}></span>
                                 <span className="truncate">{dealStatusInfo.label}</span>
                               </span>
-                              <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold uppercase tracking-wide border w-full max-w-[140px] truncate ${transportStatusInfo.color}`}>
+                              <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold border w-full max-w-[140px] truncate ${transportStatusInfo.color}`}>
                                 <Truck className="w-3.5 h-3.5 shrink-0" />
                                 <span className="truncate">{transportStatusInfo.label}</span>
                               </span>
@@ -5865,17 +5918,17 @@ const App = () => {
                           </td>
                           <td className="px-4 py-4 align-top text-right">
                               <div className="flex flex-col gap-1 items-end w-full">
-                                <span className="text-sm font-black text-slate-800 whitespace-nowrap" title="ยอดเรียกเก็บสุทธิ">
+                                <span className="text-sm font-black text-slate-800 whitespace-nowrap tabular-nums" title="ยอดเรียกเก็บสุทธิ">
                                   ฿{itemReceivable.toLocaleString()}
                                 </span>
-                                <div className="text-xs text-slate-400 flex gap-1 items-center justify-end w-full whitespace-nowrap">
-                                    {itemSupport > 0 && <span className="text-blue-500 font-bold" title="เงินศิลปิน (สนับสนุน)">+{itemSupport.toLocaleString()}</span>}
-                                    <span className="text-emerald-600 font-bold" title="รายได้ (ค่าจ้าง)">{itemRevenue.toLocaleString()}</span>
+                                <div className="text-xs text-slate-400 flex gap-1 items-center justify-end w-full whitespace-nowrap tabular-nums">
+                                    {itemSupport > 0 && <span className="text-blue-500 font-bold tabular-nums" title="เงินศิลปิน (สนับสนุน)">+{itemSupport.toLocaleString()}</span>}
+                                    <span className="text-emerald-600 font-bold tabular-nums" title="รายได้ (ค่าจ้าง)">{itemRevenue.toLocaleString()}</span>
                                 </div>
-                                <span className="text-xs text-rose-500 font-medium flex items-center justify-end gap-1 w-full whitespace-nowrap" title="ค่าใช้จ่าย">
+                                <span className="text-xs text-rose-500 font-medium flex items-center justify-end gap-1 w-full whitespace-nowrap tabular-nums" title="ค่าใช้จ่าย">
                                   <TrendingDown className="w-3 h-3 shrink-0" /> -{itemExpenses.toLocaleString()}
                                 </span>
-                                <span className={`text-xs font-bold ${itemProfit >= 0 ? 'text-indigo-600' : 'text-rose-600'} border-t border-slate-100 pt-1 mt-1 w-full text-right whitespace-nowrap`} title="กำไรสุทธิ">
+                                <span className={`text-xs font-bold tabular-nums ${itemProfit >= 0 ? 'text-indigo-600' : 'text-rose-600'} border-t border-slate-100 pt-1 mt-1 w-full text-right whitespace-nowrap`} title="กำไรสุทธิ">
                                   {itemProfit >= 0 ? '+' : ''}{itemProfit.toLocaleString()}
                                 </span>
                               </div>
@@ -5951,6 +6004,7 @@ const App = () => {
               </div>
             )}
         </div>
+        )}
       </div>
     );
   };
@@ -6063,11 +6117,13 @@ const App = () => {
   const renderContent = () => {
     if (resetToken) {
       return (
-        <ResetPasswordView
-          token={resetToken}
-          shopInfo={shopInfo}
-          onBackToLogin={handleExitResetPassword}
-        />
+        <Suspense fallback={<LoadingOverlay />}>
+          <ResetPasswordView
+            token={resetToken}
+            shopInfo={shopInfo}
+            onBackToLogin={handleExitResetPassword}
+          />
+        </Suspense>
       );
     }
 
@@ -6105,7 +6161,11 @@ const App = () => {
         }
 
         // [MODIFIED] Pass dealStatuses and transportStatuses props
-        return <CustomerTrackingView data={trackData} shopInfo={shopInfo} dealStatuses={dealStatuses} transportStatuses={transportStatuses} />;
+        return (
+          <Suspense fallback={<LoadingOverlay />}>
+            <CustomerTrackingView data={trackData} shopInfo={shopInfo} dealStatuses={dealStatuses} transportStatuses={transportStatuses} />
+          </Suspense>
+        );
     }
 
     // [NEW] Quotation View Logic
@@ -6140,7 +6200,11 @@ const App = () => {
         }
 
         // [MODIFIED] Pass dealStatuses prop to resolve labels correctly
-        return <CustomerQuotationView data={quoteData} shopInfo={shopInfo} dealStatuses={dealStatuses} />;
+        return (
+          <Suspense fallback={<LoadingOverlay />}>
+            <CustomerQuotationView data={quoteData} shopInfo={shopInfo} dealStatuses={dealStatuses} />
+          </Suspense>
+        );
     }
 
     // 2. ถ้าไม่มี Tracking ID ก็เข้า Flow ปกติ (Login -> Dashboard)
@@ -6166,9 +6230,9 @@ const App = () => {
             <div className="p-4 bg-amber-50 rounded-full text-amber-500 mb-4">
                <WifiOff className="w-12 h-12" />
             </div>
-            <h2 className="text-2xl font-black text-slate-800 mb-2">ยังไม่ได้เชื่อมต่อฐานข้อมูล Supabase</h2>
+            <h2 className="text-2xl font-black text-slate-800 mb-2">ระบบกำลังอยู่ระหว่างตั้งค่าการเชื่อมต่อ</h2>
             <p className="text-slate-500 max-w-md mb-6">
-               กรุณากำหนดค่าตัวแปร <code>VITE_SUPABASE_URL</code> และ <code>VITE_SUPABASE_ANON_KEY</code> ในไฟล์ .env.local
+               กรุณาติดต่อผู้ดูแลระบบเพื่อเปิดใช้งานการเชื่อมต่อข้อมูล
             </p>
         </div>
       );
@@ -6270,7 +6334,7 @@ const App = () => {
 
         {/* --- Tab 5: Finance --- */}
         {visitedTabs.has('Finance') && (
-          <PersistentPage active={activeTab === 'Finance'} className="block min-h-full pb-24 md:pb-6">
+          <PersistentPage active={activeTab === 'Finance'} className="block min-h-full">
               <Finance
                   activities={allActivities}
                   inventoryItems={inventoryItems}
@@ -6514,63 +6578,6 @@ const App = () => {
   return (
     <div className="min-h-screen w-full flex flex-col md:flex-row bg-[#F8FAFC] font-sans text-slate-800 selection:bg-indigo-100 selection:text-indigo-900 md:h-screen md:overflow-hidden md:relative">
       
-      <style>{`
-        @keyframes modalEnter {
-          0% { opacity: 0; transform: scale(0.95) translateY(10px); filter: blur(2px); }
-          100% { opacity: 1; transform: scale(1) translateY(0); filter: blur(0); }
-        }
-        @keyframes modalExit {
-          0% { opacity: 1; transform: scale(1) translateY(0); filter: blur(0); }
-          100% { opacity: 0; transform: scale(0.95) translateY(10px); filter: blur(2px); }
-        }
-        @keyframes fadeOut {
-          from { opacity: 1; }
-          to { opacity: 0; }
-        }
-        .modal-animate-in {
-          animation: modalEnter 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-        .modal-animate-out {
-          animation: modalExit 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-        }
-        .backdrop-animate-out {
-          animation: fadeOut 0.3s forwards;
-        }
-        .no-scrollbar::-webkit-scrollbar {
-          display: none;
-        }
-        .no-scrollbar {
-          -ms-overflow-style: none;  /* IE and Edge */
-          scrollbar-width: none;  /* Firefox */
-        }
-        .safe-area-bottom {
-          padding-bottom: env(safe-area-inset-bottom);
-        }
-        /* Fix for Modal Footer to have proper spacing above Safe Area */
-        .safe-area-bottom-modal {
-          padding-bottom: calc(1rem + env(safe-area-inset-bottom));
-        }
-
-        /* --- Space-Themed Staggered Animation (New) --- */
-        @keyframes spaceRowEnter {
-          0% {
-            opacity: 0;
-            transform: translateY(20px); /* เลื่อนขึ้นจากด้านล่าง */
-          }
-          100% {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-        
-        .space-row-animation {
-          opacity: 0; /* เริ่มต้นซ่อนไว้เพื่อรอ Animation */
-          animation: spaceRowEnter 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; /* ปรับจังหวะให้นุ่มนวล */
-          will-change: transform, opacity;
-        }
-        /* ------------------------------------------------ */
-      `}</style>
-      
       {/* --- Global Feedback Elements --- */}
       {isSaving && <LoadingOverlay />} 
       {toast.show && <Toast message={toast.message} type={toast.type} onClose={closeToast} />}
@@ -6583,12 +6590,14 @@ const App = () => {
       
       {/* Render SharePreviewModal when shareData exists */}
       {shareData && (
-        <SharePreviewModal 
-          data={shareData} 
-          shopInfo={shopInfo} // [MODIFIED] Pass shopInfo prop to modal
-          // [REMOVED] userProfile prop
-          onClose={() => setShareData(null)} 
-        />
+        <Suspense fallback={null}>
+          <SharePreviewModal 
+            data={shareData} 
+            shopInfo={shopInfo} // [MODIFIED] Pass shopInfo prop to modal
+            // [REMOVED] userProfile prop
+            onClose={() => setShareData(null)} 
+          />
+        </Suspense>
       )}
 
       {/* --- Desktop / Tablet Sidebar (Zero-Reflow GPU 60-120 FPS, Deterministic Single-Token Gesture Engine) --- */}
@@ -6615,12 +6624,23 @@ const App = () => {
             {/* Header & Logo (Seamless without divider border; click or swipe to expand/collapse) */}
             <div
               data-sidebar-logo-toggle="true"
+              role="button"
+              tabIndex={0}
+              aria-label={isSidebarCollapsed ? 'ขยายแถบเมนูด้านข้าง' : 'ย่อแถบเมนูด้านข้าง'}
+              aria-expanded={!isSidebarCollapsed}
               onClick={() => {
                 if (isDraggingSidebarRef.current) return;
                 toggleDesktopSidebar();
               }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  if (isDraggingSidebarRef.current) return;
+                  toggleDesktopSidebar();
+                }
+              }}
               title={isSidebarCollapsed ? 'คลิกเพื่อขยายเมนู' : 'คลิกเพื่อย่อเมนู'}
-              className="pl-5 pr-4 pt-[calc(18px+env(safe-area-inset-top,0px))] pb-2 min-h-[calc(72px+env(safe-area-inset-top,0px))] flex items-center gap-3.5 shrink-0 w-[256px] cursor-pointer group select-none"
+              className="pl-5 pr-4 pt-[calc(18px+env(safe-area-inset-top,0px))] pb-2 min-h-[calc(72px+env(safe-area-inset-top,0px))] flex items-center gap-3.5 shrink-0 w-[256px] cursor-pointer group select-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--theme-main)]"
             >
               {/* Sidebar Brand Logo */}
               <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 overflow-hidden relative group-hover:scale-105 transition-transform duration-200 ${shopInfo.logo ? '' : 'theme-logo-bg'}`}>
@@ -6628,6 +6648,9 @@ const App = () => {
                   <img
                     src={processImageUrl(shopInfo.logo)}
                     alt="App Logo"
+                    width={40}
+                    height={40}
+                    fetchPriority="high"
                     draggable={false}
                     className="w-full h-full object-cover"
                     referrerPolicy="no-referrer"
@@ -6649,11 +6672,12 @@ const App = () => {
               </span>
             </div>
 
-            <nav className="flex-1 min-h-0 px-3 pt-2 pb-4 space-y-1.5 overflow-y-auto overflow-x-hidden no-scrollbar">
+            <nav aria-label="เมนูหลักด้านข้าง" className="flex-1 min-h-0 px-3 pt-2 pb-4 space-y-1.5 overflow-y-auto overflow-x-hidden no-scrollbar">
               {allowedNavItems.map((item) => (
                 <button
                   key={item.name}
                   type="button"
+                  aria-current={activeTab === item.name ? 'page' : undefined}
                   onClick={() => {
                     if (isDraggingSidebarRef.current) return;
                     handleSelectTab(item.name);
@@ -6678,11 +6702,23 @@ const App = () => {
             <div className="p-3 border-t border-slate-100/80 shrink-0">
               <div
                 data-profile-popup="true"
+                role="button"
+                tabIndex={0}
+                aria-label="โปรไฟล์และบัญชีผู้ใช้"
+                aria-expanded={isProfileMenuOpen}
+                aria-haspopup="menu"
                 onClick={() => {
                   if (isDraggingSidebarRef.current) return;
                   setIsProfileMenuOpen((prev) => !prev);
                 }}
-                className="w-full h-14 pl-2 pr-0 flex items-center gap-3 cursor-pointer rounded-2xl bg-slate-50 hover:bg-white hover:shadow-lg hover:shadow-slate-100 transition-[background-color,box-shadow,border-color] duration-200 border border-transparent hover:border-slate-100 group select-none overflow-hidden"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    if (isDraggingSidebarRef.current) return;
+                    setIsProfileMenuOpen((prev) => !prev);
+                  }
+                }}
+                className="w-full h-14 pl-2 pr-0 flex items-center gap-3 cursor-pointer rounded-2xl bg-slate-50 hover:bg-white hover:shadow-lg hover:shadow-slate-100 transition-[background-color,box-shadow,border-color] duration-200 border border-transparent hover:border-slate-100 group select-none overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--theme-main)]"
                 title="โปรไฟล์และบัญชีผู้ใช้"
               >
                 {/* Profile Image in Sidebar */}
@@ -6720,11 +6756,20 @@ const App = () => {
             >
                 {/* Top User Card */}
                 <div
+                  role="button"
+                  tabIndex={0}
                   onClick={() => {
                     setIsUserProfileModalOpen(true);
                     setIsProfileMenuOpen(false);
                   }}
-                  className="p-3 bg-gradient-to-br from-indigo-50/90 via-slate-50 to-purple-50/50 rounded-2xl border border-indigo-100/70 hover:bg-indigo-50 transition cursor-pointer group"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setIsUserProfileModalOpen(true);
+                      setIsProfileMenuOpen(false);
+                    }
+                  }}
+                  className="p-3 bg-slate-50/90 rounded-2xl border border-slate-200/80 hover:bg-[var(--theme-light)] transition cursor-pointer group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--theme-main)]"
                 >
                   <div className="flex items-center gap-3">
                     <div className="w-12 h-12 rounded-full bg-slate-900 text-white font-bold flex items-center justify-center text-lg overflow-hidden shrink-0 ring-2 ring-white shadow-md">
@@ -6822,7 +6867,7 @@ const App = () => {
           const isInventorySubView = activeTab === 'Inventory' && isInventoryHistoryOpen;
           const currentHeaderTitle = isInventorySubView ? 'ประวัติคลังสินค้า' : getPageTitle(activeTab);
           const primaryActionBtnClass =
-            'min-w-9 min-h-9 w-9 h-9 sm:w-10 sm:h-10 lg:w-auto lg:h-10 lg:px-4 rounded-xl theme-logo-bg text-white hover:brightness-95 text-sm font-bold transition flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600';
+            'w-9 h-9 md:w-10 md:h-10 lg:w-auto lg:h-10 lg:px-4 rounded-xl theme-logo-bg text-white hover:brightness-95 text-sm font-bold transition flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--theme-main)]';
 
           const singlePageCreateMap = {
             Plans: { label: 'เพิ่มแผนงาน', onClick: () => openModal() },
@@ -6867,18 +6912,18 @@ const App = () => {
           const singleCreateAction = singlePageCreateMap[activeTab] || null;
 
           return (
-            <div className="sticky top-0 left-0 right-0 z-50 shrink-0">
+            <div data-mobile-header-chrome="true" className="sticky top-0 left-0 right-0 z-50 shrink-0">
               <header
                 ref={headerRef}
-                className="relative z-30 bg-white/95 backdrop-blur-xl border-b border-slate-200/75 px-4 pt-[calc(16px+env(safe-area-inset-top,0px))] pb-4 min-h-[calc(72px+env(safe-area-inset-top,0px))] grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_minmax(320px,496px)_minmax(0,1fr)] items-center gap-x-1.5 sm:gap-x-2 lg:gap-x-4"
+                className="relative z-30 bg-white/95 backdrop-blur-xl border-b border-slate-200/75 px-3 pt-[calc(4px+env(safe-area-inset-top,0px))] pb-1 min-h-[calc(48px+env(safe-area-inset-top,0px))] md:px-4 md:pt-[calc(16px+env(safe-area-inset-top,0px))] md:pb-4 md:min-h-[calc(72px+env(safe-area-inset-top,0px))] grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_minmax(320px,496px)_minmax(0,1fr)] items-center gap-x-1.5 sm:gap-x-2 lg:gap-x-4"
               >
-                {/* ================= ZONE 1: LEFT NAVIGATION / MOBILE SEARCH (+ TITLE ON WIDE PC) ================= */}
-                <div className="justify-self-start flex items-center gap-1.5 sm:gap-2 lg:gap-2.5 min-w-0 relative">
+                {/* ================= ZONE 1: LEFT NAVIGATION / MOBILE SEARCH ================= */}
+                <div className="row-start-1 col-start-1 justify-self-start flex items-center gap-1.5 sm:gap-2 lg:gap-2.5 min-w-0 relative z-10">
                   {isInventorySubView && (
                     <button
                       type="button"
                       onClick={() => window.dispatchEvent(new CustomEvent('trigger-inventory-history'))}
-                      className="w-10 h-10 -ml-1.5 rounded-full text-slate-900 hover:bg-slate-100 flex items-center justify-center transition active:scale-95 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
+                      className="w-10 h-10 -ml-1.5 rounded-full text-slate-900 hover:bg-slate-100 flex items-center justify-center transition active:scale-95 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--theme-main)]"
                       title="กลับคลังสินค้า"
                       aria-label="กลับคลังสินค้า"
                     >
@@ -6898,26 +6943,27 @@ const App = () => {
                       } items-center empty:hidden`}
                     />
                   </div>
-
-                  {/* Wide PC (lg+): Page Title next to Nav Action */}
-                  <h1 className="hidden lg:block text-xl font-extrabold text-slate-900 tracking-[-0.02em] truncate">
-                    {currentHeaderTitle}
-                  </h1>
                 </div>
 
-                {/* ================= ZONE 2: CENTER TITLE (< lg) / SPOTLIGHT SEARCH (lg+) ================= */}
-                <div className="min-w-0 flex items-center justify-center w-full">
-                  <h1 className="lg:hidden text-base sm:text-lg font-extrabold text-slate-900 tracking-[-0.02em] truncate text-center">
-                    {currentHeaderTitle}
-                  </h1>
+                {/* ================= SINGLE RESPONSIVE H1: CENTER (< lg) / LEFT (lg+) ================= */}
+                <h1
+                  className={`row-start-1 col-start-2 justify-self-center lg:col-start-1 lg:justify-self-start ${
+                    isInventorySubView ? 'lg:pl-11' : ''
+                  } min-w-0 max-w-full text-[17px] sm:text-lg lg:text-xl font-extrabold text-slate-900 tracking-[-0.02em] truncate text-center lg:text-left`}
+                >
+                  {currentHeaderTitle}
+                </h1>
+
+                {/* ================= ZONE 2: SPOTLIGHT SEARCH (lg+) ================= */}
+                <div className="hidden lg:flex row-start-1 col-start-2 min-w-0 items-center justify-center w-full">
                   <div
                     id="app-header-center-search-slot"
-                    className="hidden lg:flex w-full items-center justify-center"
+                    className="flex w-full items-center justify-center"
                   />
                 </div>
 
                 {/* ================= ZONE 3: RIGHT PRIMARY ACTIONS (STRICT <= 3 + [⋯] OVERFLOW) ================= */}
-                <div className="justify-self-end flex items-center justify-end gap-0.5 sm:gap-1.5 lg:gap-2 shrink-0 min-w-0 relative">
+                <div className="row-start-1 col-start-3 justify-self-end flex items-center justify-end gap-0.5 sm:gap-1.5 lg:gap-2 shrink-0 min-w-0 relative">
                   {activeTab === 'Home' && (
                     <div id="home-header-action-slot" className="hidden lg:flex items-center gap-2 shrink-0" />
                   )}
@@ -6931,7 +6977,7 @@ const App = () => {
                       title={singleCreateAction.label}
                       aria-label={singleCreateAction.label}
                     >
-                      <Plus aria-hidden="true" className="w-5 h-5 lg:w-4 lg:h-4 stroke-[2.5] shrink-0" />
+                      <Plus aria-hidden="true" className="w-[19px] h-[19px] lg:w-4 lg:h-4 stroke-[2.5] shrink-0" />
                       <span className="hidden lg:inline">{singleCreateAction.label}</span>
                     </button>
                   )}
@@ -6942,7 +6988,7 @@ const App = () => {
                       <button
                         type="button"
                         onClick={() => window.dispatchEvent(new CustomEvent('trigger-rates-quotation'))}
-                        className="min-w-9 min-h-9 w-9 h-9 sm:w-10 sm:h-10 lg:w-auto lg:h-10 lg:px-3.5 rounded-full text-slate-900 hover:bg-slate-100 lg:bg-slate-100/90 lg:hover:bg-slate-200/75 lg:text-slate-800 text-sm font-bold transition inline-flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
+                        className="w-10 h-10 lg:w-auto lg:h-10 lg:px-3.5 rounded-full text-slate-900 hover:bg-slate-100 lg:bg-slate-100/90 lg:hover:bg-slate-200/75 lg:text-slate-800 text-sm font-bold transition inline-flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--theme-main)]"
                         title="ตั้งค่าราคากลางวัสดุ"
                         aria-label="ตั้งค่าราคากลางวัสดุ"
                       >
@@ -6960,7 +7006,7 @@ const App = () => {
                         title="คำนวณราคา"
                         aria-label="คำนวณราคา"
                       >
-                        <Plus aria-hidden="true" className="w-5 h-5 lg:w-4 lg:h-4 stroke-[2.5] shrink-0" />
+                        <Plus aria-hidden="true" className="w-[19px] h-[19px] lg:w-4 lg:h-4 stroke-[2.5] shrink-0" />
                         <span className="hidden lg:inline">คำนวณราคา</span>
                       </button>
                     </>
@@ -6972,7 +7018,7 @@ const App = () => {
                       <button
                         type="button"
                         onClick={() => window.dispatchEvent(new CustomEvent('trigger-inventory-scan'))}
-                        className="min-w-9 min-h-9 w-9 h-9 sm:w-10 sm:h-10 lg:w-auto lg:h-10 lg:px-3.5 rounded-full text-slate-900 hover:bg-slate-100 lg:bg-slate-100/90 lg:hover:bg-slate-200/75 text-sm font-bold transition flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
+                        className="w-10 h-10 lg:w-auto lg:h-10 lg:px-3.5 rounded-full text-slate-900 hover:bg-slate-100 lg:bg-slate-100/90 lg:hover:bg-slate-200/75 text-sm font-bold transition flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--theme-main)]"
                         title="เปิดกล้องสแกนหยิบหรือคืนของ"
                         aria-label="สแกนหยิบ / คืน"
                       >
@@ -6986,7 +7032,7 @@ const App = () => {
                           setIsCreateInventoryOpen(true);
                           window.dispatchEvent(new CustomEvent('trigger-create-inventory'));
                         }}
-                        className="hidden lg:inline-flex h-10 px-4 theme-logo-bg hover:brightness-95 text-white rounded-xl text-sm font-bold transition items-center justify-center gap-1.5 active:scale-95 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
+                        className="hidden lg:inline-flex h-10 px-4 theme-logo-bg hover:brightness-95 text-white rounded-xl text-sm font-bold transition items-center justify-center gap-1.5 active:scale-95 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--theme-main)]"
                         title="เพิ่มพัสดุใหม่"
                         aria-label="เพิ่มพัสดุใหม่"
                       >
@@ -6999,7 +7045,7 @@ const App = () => {
                         onClick={() => {
                           setIsHeaderOverflowOpen((v) => !v);
                         }}
-                        className={`relative min-w-9 min-h-9 w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center transition active:scale-95 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 ${
+                        className={`relative w-10 h-10 rounded-full flex items-center justify-center transition active:scale-95 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--theme-main)] ${
                           isHeaderOverflowOpen
                             ? 'bg-slate-900 text-white'
                             : 'text-slate-900 hover:bg-slate-100 lg:bg-slate-100/90 lg:hover:bg-slate-200/75'
@@ -7007,6 +7053,7 @@ const App = () => {
                         title="คำสั่งเพิ่มเติม"
                         aria-label="คำสั่งเพิ่มเติม"
                         aria-expanded={isHeaderOverflowOpen}
+                        aria-haspopup="menu"
                       >
                         <MoreHorizontal aria-hidden="true" className="w-[21px] h-[21px] lg:w-5 lg:h-5 stroke-[2]" />
                         {headerFilterMeta.activeFilterCount > 0 && !isInventorySubView && (
@@ -7023,16 +7070,21 @@ const App = () => {
                         className="fixed inset-0 z-40"
                         onClick={() => setIsHeaderOverflowOpen(false)}
                       />
-                      <div className="absolute right-0 top-[calc(100%+8px)] w-64 bg-white/98 backdrop-blur-2xl rounded-2xl shadow-[0_16px_40px_rgba(15,23,42,0.14)] ring-1 ring-slate-900/10 p-1.5 z-50 animate-in fade-in zoom-in-95 origin-top-right duration-150">
+                      <div
+                        role="menu"
+                        aria-label="คำสั่งเพิ่มเติม"
+                        className="absolute right-0 top-[calc(100%+8px)] w-64 bg-white/98 backdrop-blur-2xl rounded-2xl shadow-[0_16px_40px_rgba(15,23,42,0.14)] ring-1 ring-slate-900/10 p-1.5 z-50 animate-in fade-in zoom-in-95 origin-top-right duration-150"
+                      >
                         {activeTab === 'Quotations' && (
                           <div className="space-y-0.5">
                             <button
                               type="button"
+                              role="menuitem"
                               onClick={() => {
                                 setIsHeaderOverflowOpen(false);
                                 window.dispatchEvent(new CustomEvent('trigger-toggle-header-filter'));
                               }}
-                              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-slate-800 hover:bg-slate-100/85 transition text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-violet-600"
+                              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-slate-800 hover:bg-slate-100/85 transition text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--theme-main)]"
                             >
                               <SlidersHorizontal aria-hidden="true" className="w-4 h-4 text-slate-500 shrink-0" />
                               <span className="flex-1">ตัวกรองรายการ</span>
@@ -7044,11 +7096,12 @@ const App = () => {
                             </button>
                             <button
                               type="button"
+                              role="menuitem"
                               onClick={() => {
                                 setIsHeaderOverflowOpen(false);
                                 window.dispatchEvent(new CustomEvent('trigger-rates-quotation'));
                               }}
-                              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-slate-800 hover:bg-slate-100/85 transition text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-violet-600"
+                              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-slate-800 hover:bg-slate-100/85 transition text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--theme-main)]"
                             >
                               <SettingsIcon aria-hidden="true" className="w-4 h-4 text-slate-500 shrink-0" />
                               <span className="flex-1">ตั้งค่าราคากลางวัสดุ</span>
@@ -7058,6 +7111,7 @@ const App = () => {
                                 <hr className="my-1 border-slate-100" />
                                 <button
                                   type="button"
+                                  role="menuitem"
                                   onClick={() => {
                                     setIsHeaderOverflowOpen(false);
                                     window.dispatchEvent(new CustomEvent('trigger-reset-header-filter'));
@@ -7077,12 +7131,13 @@ const App = () => {
                             {/* Mobile (< lg): + เพิ่มพัสดุใหม่ inside top of overflow menu */}
                             <button
                               type="button"
+                              role="menuitem"
                               onClick={() => {
                                 setIsHeaderOverflowOpen(false);
                                 setIsCreateInventoryOpen(true);
                                 window.dispatchEvent(new CustomEvent('trigger-create-inventory'));
                               }}
-                              className="lg:hidden w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-violet-700 hover:bg-violet-50 transition text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-violet-600"
+                              className="lg:hidden w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-violet-700 hover:bg-violet-50 transition text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--theme-main)]"
                               aria-label="เพิ่มพัสดุใหม่"
                             >
                               <Plus aria-hidden="true" className="w-4 h-4 text-violet-600 shrink-0" />
@@ -7092,11 +7147,12 @@ const App = () => {
                             {!isInventorySubView && (
                               <button
                                 type="button"
+                                role="menuitem"
                                 onClick={() => {
                                   setIsHeaderOverflowOpen(false);
                                   window.dispatchEvent(new CustomEvent('trigger-toggle-header-filter'));
                                 }}
-                                className="lg:hidden w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-slate-800 hover:bg-slate-100/85 transition text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-violet-600"
+                                className="lg:hidden w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-slate-800 hover:bg-slate-100/85 transition text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--theme-main)]"
                               >
                                 <SlidersHorizontal aria-hidden="true" className="w-4 h-4 text-slate-500 shrink-0" />
                                 <span className="flex-1">ตัวกรองหมวดหมู่</span>
@@ -7110,11 +7166,12 @@ const App = () => {
 
                             <button
                               type="button"
+                              role="menuitem"
                               onClick={() => {
                                 setIsHeaderOverflowOpen(false);
                                 window.dispatchEvent(new CustomEvent('trigger-inventory-print'));
                               }}
-                              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-slate-800 hover:bg-slate-100/85 transition text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-violet-600"
+                              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-slate-800 hover:bg-slate-100/85 transition text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--theme-main)]"
                               aria-label="พิมพ์ฉลาก"
                             >
                               <Printer aria-hidden="true" className="w-4 h-4 text-slate-500 shrink-0" />
@@ -7123,11 +7180,12 @@ const App = () => {
 
                             <button
                               type="button"
+                              role="menuitem"
                               onClick={() => {
                                 setIsHeaderOverflowOpen(false);
                                 window.dispatchEvent(new CustomEvent('trigger-inventory-history'));
                               }}
-                              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-slate-800 hover:bg-slate-100/85 transition text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-violet-600"
+                              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-slate-800 hover:bg-slate-100/85 transition text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--theme-main)]"
                               aria-label={isInventorySubView ? 'กลับคลังสินค้า' : 'ประวัติคลังสินค้า'}
                             >
                               {isInventorySubView ? (
@@ -7144,11 +7202,12 @@ const App = () => {
 
                             <button
                               type="button"
+                              role="menuitem"
                               onClick={() => {
                                 setIsHeaderOverflowOpen(false);
                                 window.dispatchEvent(new CustomEvent('trigger-inventory-refresh'));
                               }}
-                              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-slate-700 hover:bg-slate-100/85 transition text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-violet-600"
+                              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-slate-700 hover:bg-slate-100/85 transition text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--theme-main)]"
                               aria-label="รีเฟรชข้อมูลคลัง"
                             >
                               <RefreshCw aria-hidden="true" className="w-4 h-4 text-slate-500 shrink-0" />
@@ -7173,10 +7232,15 @@ const App = () => {
         <main
           id="main-scroll-container"
           ref={mainRef}
-          className="flex-1 md:overflow-y-auto bg-[#F8FAFC]"
+          className={`flex-1 md:overflow-y-auto bg-[#F8FAFC] ${
+            isLoggedIn && !trackingId && !quotationId && !resetToken
+              ? 'pb-[calc(3.75rem+env(safe-area-inset-bottom,0px))] md:pb-6'
+              : ''
+          }`}
           onScroll={handleScroll}
         >
           <div className="max-w-[3840px] mx-auto min-h-full flex flex-col">
+            <div ref={scrollSentinelRef} aria-hidden="true" className="h-px w-full pointer-events-none shrink-0" />
             {renderContent()}
           </div>
         </main>
@@ -7202,6 +7266,8 @@ const App = () => {
           <nav 
             ref={navSheetRef}
             id="mobile-bottom-nav"
+            data-mobile-bottom-chrome="true"
+            aria-label="เมนูหลักมือถือ"
             onPointerDown={handleBottomNavPointerDown}
             onClickCapture={(e) => {
               if (wasDraggingNavRef.current) {
@@ -7209,7 +7275,11 @@ const App = () => {
                 e.preventDefault();
               }
             }}
-            className="md:hidden fixed bottom-0 left-0 right-0 bg-white rounded-t-[2rem] border-t border-slate-200/80 z-[90] shadow-[0_-8px_30px_rgba(0,0,0,0.12)] safe-area-bottom pb-safe select-none will-change-[height] overflow-hidden"
+            className={`md:hidden fixed bottom-0 left-0 right-0 z-[90] safe-area-bottom pb-safe select-none overflow-hidden border-t border-slate-200/85 transition-[border-radius,box-shadow,background-color] duration-250 ${
+              isMobileNavExpanded
+                ? 'bg-white rounded-t-3xl shadow-[0_-10px_32px_rgba(15,23,42,0.16)]'
+                : 'bg-white/95 backdrop-blur-md rounded-t-none shadow-[0_-2px_10px_rgba(15,23,42,0.05)]'
+            }`}
           >
             {/* Unified Pull Handle Bar (ขีดเดียวระบบเดียว พ้นปุ่มสีม่วงชัดเจน มีอนิเมชั่นบีบเมื่อถูกจับลาก) */}
             <div 
@@ -7219,12 +7289,12 @@ const App = () => {
                   setIsMobileNavExpanded(prev => !prev);
                 }
               }}
-              className="w-full flex justify-center pt-2.5 pb-1 cursor-grab active:cursor-grabbing touch-none group"
+              className="w-full flex justify-center pt-1 pb-0 cursor-grab active:cursor-grabbing touch-none group"
               title={isMobileNavExpanded ? "ลากลงเพื่อย่อ" : "ลากขึ้นเพื่อดูเมนูเพิ่มเติม"}
             >
               <div 
                 ref={handlePillRef}
-                className="w-12 h-1.5 bg-slate-300 group-hover:bg-slate-400 group-active:scale-x-75 group-active:scale-y-125 group-active:bg-slate-500 rounded-full transition-all duration-200" 
+                className="w-8 h-[3px] bg-slate-300/90 group-hover:bg-slate-400 group-active:scale-x-75 group-active:scale-y-125 group-active:bg-slate-500 rounded-full transition-all duration-200" 
               />
             </div>
 
@@ -7268,27 +7338,29 @@ const App = () => {
                 return (
                   <button
                     key={item.name}
+                    type="button"
+                    aria-current={isActive ? 'page' : undefined}
                     onClick={() => {
                       handleSelectTab(item.name);
                       if (isMobileNavExpanded) setIsMobileNavExpanded(false);
                     }}
-                    className="relative flex flex-col items-center justify-center h-full w-full group cursor-pointer outline-none z-10 active:scale-95 transition-transform"
+                    className="relative flex flex-col items-center justify-center h-full w-full group cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--theme-main)] z-10 active:scale-95 transition-transform"
                     title={item.label}
                   >
                     <div className={`transition-all duration-200 flex flex-col items-center justify-center ${
                       isActive ? 'text-violet-600' : 'text-slate-400 hover:text-slate-600'
                     }`}>
                       <IconComp
-                        className={`transition-all duration-200 ${isMobileNavExpanded ? 'w-5.5 h-5.5' : 'w-7 h-7'}`}
-                        strokeWidth={isActive ? 2.5 : 2}
+                        className={`transition-all duration-200 ${isMobileNavExpanded ? 'w-5 h-5' : 'w-[22px] h-[22px]'}`}
+                        strokeWidth={isActive ? 2.4 : 1.9}
                       />
-                      <span className={`text-xs leading-none transition-all duration-200 ${
+                      <span className={`text-xs leading-snug transition-all duration-200 ${
                         isMobileNavExpanded ? 'opacity-100 max-h-4 mt-0.5' : 'opacity-0 max-h-0 pointer-events-none'
                       } ${isActive ? 'font-bold text-violet-600' : 'font-semibold text-slate-600'}`}>
                         {shortLabelMap[item.name] || item.label}
                       </span>
                       {isActive && (
-                        <span className={`w-1.5 h-1.5 bg-violet-600 rounded-full transition-all duration-200 ${isMobileNavExpanded ? 'mt-0.5' : 'mt-1'}`} />
+                        <span className="w-1 h-1 bg-violet-600 rounded-full transition-all duration-200 mt-0.5" />
                       )}
                     </div>
                   </button>
@@ -7297,7 +7369,7 @@ const App = () => {
 
               return (
                 <>
-                  <div className="relative grid grid-cols-5 h-13 items-center px-1">
+                  <div className="relative grid grid-cols-5 h-[46px] items-center px-1">
                     {renderPrimarySlot(slotLeft1)}
                     {renderPrimarySlot(slotLeft2)}
 
@@ -7305,14 +7377,16 @@ const App = () => {
                     <div className="relative flex justify-center items-center z-20 pointer-events-none">
                       {allowedTabSet.has('Plans') || allowedTabSet.has('Calendar') ? (
                         <button
+                          type="button"
                           onClick={() => openModal()}
-                          className="w-11 h-11 theme-logo-bg rounded-full text-white shadow-lg flex items-center justify-center transform active:scale-95 transition-all border-2 border-white pointer-events-auto"
+                          className="w-9 h-9 theme-logo-bg rounded-full text-white shadow-md flex items-center justify-center transform active:scale-95 transition-all border-2 border-white pointer-events-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--theme-main)]"
                           title="เพิ่มรายการใหม่"
+                          aria-label="สร้างรายการใหม่"
                         >
-                          <Plus className="w-6 h-6" strokeWidth={2.5} />
+                          <Plus className="w-5 h-5" strokeWidth={2.5} />
                         </button>
                       ) : (
-                        <div className="w-11 h-11" />
+                        <div className="w-9 h-9" />
                       )}
                     </div>
 
@@ -7325,19 +7399,17 @@ const App = () => {
                         setIsMobileProfileMenuOpen((prev) => !prev);
                         if (isMobileNavExpanded) setIsMobileNavExpanded(false);
                       }}
-                      className="relative flex flex-col items-center justify-center h-full w-full group cursor-pointer outline-none z-10 active:scale-95 transition-transform"
+                      className="relative flex flex-col items-center justify-center h-full w-full group cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--theme-main)] z-10 active:scale-95 transition-transform"
                       title="โปรไฟล์และบัญชีผู้ใช้"
                       aria-label="เมนูโปรไฟล์ผู้ใช้"
                       aria-expanded={isMobileProfileMenuOpen}
                     >
                       <div className="transition-all duration-200 flex flex-col items-center justify-center">
                         <div
-                          className={`rounded-full bg-slate-900 flex items-center justify-center text-white text-xs font-bold overflow-hidden transition-all duration-200 ${
-                            isMobileNavExpanded ? 'w-6 h-6' : 'w-7 h-7'
-                          } ${
+                          className={`w-6 h-6 rounded-full bg-slate-900 flex items-center justify-center text-white text-xs font-bold overflow-hidden transition-all duration-200 ${
                             isMobileProfileMenuOpen
-                              ? 'ring-2 ring-violet-600 ring-offset-2'
-                              : 'ring-2 ring-slate-200'
+                              ? 'ring-[1.5px] ring-violet-600 ring-offset-2'
+                              : 'ring-[1.5px] ring-slate-200'
                           }`}
                         >
                           {userProfile?.image ? (
@@ -7360,7 +7432,7 @@ const App = () => {
                             </div>
                           )}
                         </div>
-                        <span className={`text-xs leading-none transition-all duration-200 ${
+                        <span className={`text-xs leading-snug transition-all duration-200 ${
                           isMobileNavExpanded ? 'opacity-100 max-h-4 mt-0.5' : 'opacity-0 max-h-0 pointer-events-none'
                         } ${isMobileProfileMenuOpen ? 'font-bold text-violet-600' : 'font-semibold text-slate-600'}`}>
                           โปรไฟล์
@@ -7386,15 +7458,17 @@ const App = () => {
                         return (
                           <button
                             key={item.name}
+                            type="button"
+                            aria-current={isActive ? 'page' : undefined}
                             onClick={() => {
                               handleSelectTab(item.name);
                               setIsMobileNavExpanded(false);
                             }}
-                            className="flex flex-col items-center justify-center py-1 group cursor-pointer outline-none active:scale-95 transition-transform"
+                            className="flex flex-col items-center justify-center py-1 group cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--theme-main)] active:scale-95 transition-transform"
                             title={item.label}
                           >
                             <IconComp className={`w-6 h-6 transition-colors ${isActive ? 'text-violet-600' : 'text-slate-400 group-hover:text-slate-600'}`} strokeWidth={isActive ? 2.5 : 2} />
-                            <span className={`text-xs mt-1 leading-none ${isActive ? 'text-violet-600 font-bold' : 'text-slate-600 font-semibold'}`}>
+                            <span className={`text-xs mt-1 leading-snug ${isActive ? 'text-violet-600 font-bold' : 'text-slate-600 font-semibold'}`}>
                               {shortLabelMap[item.name] || item.label}
                             </span>
                             {isActive && (
@@ -7419,11 +7493,20 @@ const App = () => {
               />
               <div className="fixed right-3 bottom-[calc(76px+env(safe-area-inset-bottom,0px))] w-72 max-w-[calc(100vw-24px)] bg-white rounded-3xl shadow-2xl border border-slate-100 p-2.5 z-[95] animate-in fade-in zoom-in-95 origin-bottom-right flex flex-col gap-1.5">
                 <div
+                  role="button"
+                  tabIndex={0}
                   onClick={() => {
                     setIsUserProfileModalOpen(true);
                     setIsMobileProfileMenuOpen(false);
                   }}
-                  className="p-3 bg-gradient-to-br from-indigo-50/90 via-slate-50 to-purple-50/50 rounded-2xl border border-indigo-100/70 hover:bg-indigo-50 transition cursor-pointer group"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setIsUserProfileModalOpen(true);
+                      setIsMobileProfileMenuOpen(false);
+                    }
+                  }}
+                  className="p-3 bg-slate-50/90 rounded-2xl border border-slate-200/80 hover:bg-[var(--theme-light)] transition cursor-pointer group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--theme-main)]"
                 >
                   <div className="flex items-center gap-3">
                     <div className="w-12 h-12 rounded-full bg-slate-900 text-white font-bold flex items-center justify-center text-lg overflow-hidden shrink-0 ring-2 ring-white shadow-md">
@@ -7515,23 +7598,30 @@ const App = () => {
             className={`fixed inset-0 bg-slate-900/40 backdrop-blur-sm ${isDeleteClosing ? 'backdrop-animate-out' : 'backdrop-animate-in'}`}
             onClick={closeDeleteModal}
           />
-          <div className={`bg-white rounded-2xl shadow-xl p-6 w-full max-w-sm relative z-10 ${isDeleteClosing ? 'modal-animate-out' : 'modal-animate-in'}`}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-confirm-title"
+            className={`bg-white rounded-2xl shadow-xl p-6 w-full max-w-sm relative z-10 ${isDeleteClosing ? 'modal-animate-out' : 'modal-animate-in'}`}
+          >
             <div className="flex flex-col items-center text-center gap-4">
               <div className="p-3 bg-rose-100 text-rose-600 rounded-full">
                 <AlertTriangle className="w-8 h-8" />
               </div>
               <div>
-                <h3 className="text-lg font-bold text-slate-900">ยืนยันการลบ?</h3>
+                <h3 id="delete-confirm-title" className="text-lg font-bold text-slate-900">ยืนยันการลบ?</h3>
                 <p className="text-sm text-slate-500">คุณต้องการลบรายการนี้ใช่หรือไม่? การกระทำนี้ไม่สามารถย้อนกลับได้</p>
               </div>
               <div className="flex gap-3 w-full mt-2">
                 <button
+                  type="button"
                   onClick={closeDeleteModal}
                   className="flex-1 py-2.5 bg-slate-100 text-slate-700 font-bold rounded-xl hover:bg-slate-200 transition"
                 >
                   ยกเลิก
                 </button>
                 <button
+                  type="button"
                   onClick={executeDelete}
                   className="flex-1 py-2.5 bg-rose-600 text-white font-bold rounded-xl hover:bg-rose-700 transition shadow-lg shadow-rose-200"
                 >
@@ -7550,23 +7640,30 @@ const App = () => {
             className={`fixed inset-0 bg-slate-900/40 backdrop-blur-sm ${isDeleteLogoClosing ? 'backdrop-animate-out' : 'backdrop-animate-in'}`}
             onClick={closeDeleteLogoModal}
           />
-          <div className={`bg-white rounded-2xl shadow-xl p-6 w-full max-w-sm relative z-10 ${isDeleteLogoClosing ? 'modal-animate-out' : 'modal-animate-in'}`}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-logo-confirm-title"
+            className={`bg-white rounded-2xl shadow-xl p-6 w-full max-w-sm relative z-10 ${isDeleteLogoClosing ? 'modal-animate-out' : 'modal-animate-in'}`}
+          >
             <div className="flex flex-col items-center text-center gap-4">
               <div className="p-3 bg-rose-100 text-rose-600 rounded-full">
                 <AlertTriangle className="w-8 h-8" />
               </div>
               <div>
-                <h3 className="text-lg font-bold text-slate-900">ยืนยันลบรูปร้านค้า?</h3>
+                <h3 id="delete-logo-confirm-title" className="text-lg font-bold text-slate-900">ยืนยันลบรูปร้านค้า?</h3>
                 <p className="text-sm text-slate-500">คุณต้องการลบโลโก้ร้านค้านี้ใช่หรือไม่?</p>
               </div>
               <div className="flex gap-3 w-full mt-2">
                 <button
+                  type="button"
                   onClick={closeDeleteLogoModal}
                   className="flex-1 py-2.5 bg-slate-100 text-slate-700 font-bold rounded-xl hover:bg-slate-200 transition"
                 >
                   ยกเลิก
                 </button>
                 <button
+                  type="button"
                   onClick={executeDeleteLogo}
                   className="flex-1 py-2.5 bg-rose-600 text-white font-bold rounded-xl hover:bg-rose-700 transition shadow-lg shadow-rose-200"
                 >
@@ -7585,23 +7682,30 @@ const App = () => {
             className={`fixed inset-0 bg-slate-900/40 backdrop-blur-sm ${isDeleteProfileClosing ? 'backdrop-animate-out' : 'backdrop-animate-in'}`}
             onClick={closeDeleteProfileModal}
           />
-          <div className={`bg-white rounded-2xl shadow-xl p-6 w-full max-w-sm relative z-10 ${isDeleteProfileClosing ? 'modal-animate-out' : 'modal-animate-in'}`}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-profile-confirm-title"
+            className={`bg-white rounded-2xl shadow-xl p-6 w-full max-w-sm relative z-10 ${isDeleteProfileClosing ? 'modal-animate-out' : 'modal-animate-in'}`}
+          >
             <div className="flex flex-col items-center text-center gap-4">
               <div className="p-3 bg-rose-100 text-rose-600 rounded-full">
                 <AlertTriangle className="w-8 h-8" />
               </div>
               <div>
-                <h3 className="text-lg font-bold text-slate-900">ยืนยันลบรูปโปรไฟล์?</h3>
+                <h3 id="delete-profile-confirm-title" className="text-lg font-bold text-slate-900">ยืนยันลบรูปโปรไฟล์?</h3>
                 <p className="text-sm text-slate-500">คุณต้องการลบรูปโปรไฟล์นี้ใช่หรือไม่?</p>
               </div>
               <div className="flex gap-3 w-full mt-2">
                 <button
+                  type="button"
                   onClick={closeDeleteProfileModal}
                   className="flex-1 py-2.5 bg-slate-100 text-slate-700 font-bold rounded-xl hover:bg-slate-200 transition"
                 >
                   ยกเลิก
                 </button>
                 <button
+                  type="button"
                   onClick={executeDeleteProfile}
                   className="flex-1 py-2.5 bg-rose-600 text-white font-bold rounded-xl hover:bg-rose-700 transition shadow-lg shadow-rose-200"
                 >
@@ -7614,17 +7718,21 @@ const App = () => {
       )}
 
       {/* User Profile Modal */}
-      <UserProfileModal
-        isOpen={isUserProfileModalOpen}
-        onClose={() => setIsUserProfileModalOpen(false)}
-        userProfile={userProfile}
-        onUpdateProfile={(updated) => {
-          setUserProfile(updated);
-        }}
-        showToast={showToast}
-        handleProfileImageUpload={handleProfileImageUpload}
-        isUploadingProfile={isUploadingProfile}
-      />
+      {isUserProfileModalOpen && (
+        <Suspense fallback={null}>
+          <UserProfileModal
+            isOpen={isUserProfileModalOpen}
+            onClose={() => setIsUserProfileModalOpen(false)}
+            userProfile={userProfile}
+            onUpdateProfile={(updated) => {
+              setUserProfile(updated);
+            }}
+            showToast={showToast}
+            handleProfileImageUpload={handleProfileImageUpload}
+            isUploadingProfile={isUploadingProfile}
+          />
+        </Suspense>
+      )}
 
       {/* Modern Add Item Modal - Expanded Version */}
       {addModalCloseConfirmDialog}
@@ -7637,9 +7745,12 @@ const App = () => {
            
            {/* Modal Content - Responsive Layout with File Drag & Drop */}
            <div 
+             role="dialog"
+             aria-modal="true"
+             aria-labelledby="project-modal-title"
              onDragOver={handleModalDragOver}
              onDrop={handleModalDrop}
-             className={`bg-white w-full max-w-5xl sm:rounded-[2.5rem] rounded-xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[90vh] ${isModalClosing ? 'modal-animate-out' : 'modal-animate-in'}`}
+             className={`bg-white w-full max-w-5xl sm:rounded-[2.5rem] rounded-xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[92dvh] ${isModalClosing ? 'modal-animate-out' : 'modal-animate-in'}`}
            >
              {/* Header - Compact for Mobile */}
              <div className="px-4 py-4 sm:px-8 sm:py-6 border-b border-slate-100 flex justify-between items-center bg-white sticky top-0 z-20">
@@ -7649,7 +7760,7 @@ const App = () => {
                    </div>
                    <div>
                       <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
-                        <h3 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
+                        <h3 id="project-modal-title" className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
                           {editingId ? (viewOnlyMode ? 'รายละเอียด' : 'แก้ไขรายการ') : 'เพิ่มรายการ'}
                         </h3>
                         {currentId && <span className="bg-indigo-50 text-indigo-700 text-xs px-2.5 py-1 rounded-lg font-bold border border-indigo-100 w-fit">{currentId}</span>}
@@ -7706,7 +7817,9 @@ const App = () => {
                        </button>
                    )}
                    <button
+                     type="button"
                      onClick={requestCloseAddModal}
+                     aria-label="ปิดหน้าต่าง"
                      className="p-2 hover:bg-slate-100 text-slate-400 hover:text-slate-600 rounded-xl transition-colors"
                    >
                      <X className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -7726,14 +7839,33 @@ const App = () => {
                        
                        <div className="space-y-4">
                           <div className="space-y-2">
-                             <label className="text-sm font-bold text-slate-700 ml-1">ชื่องาน/แผนงาน</label>
+                             <label htmlFor="project-name-input" className="text-sm font-bold text-slate-700 ml-1">
+                               ชื่องาน/แผนงาน {!viewOnlyMode && <span className="text-rose-500">*</span>}
+                             </label>
                              <input
+                               id="project-name-input"
+                               ref={projectNameInputRef}
                                type="text"
                                value={projectName}
                                disabled={viewOnlyMode}
-                               onChange={(e) => setProjectName(e.target.value)}
-                               className={`w-full px-4 py-3 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all font-medium ${viewOnlyMode ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : ''}`}
+                               aria-invalid={Boolean(projectFormError)}
+                               aria-describedby={projectFormError ? 'project-name-error' : undefined}
+                               onChange={(e) => {
+                                 setProjectName(e.target.value);
+                                 if (projectFormError) setProjectFormError('');
+                               }}
+                               className={`w-full px-4 py-3 bg-white border rounded-xl focus:outline-none focus:ring-2 transition-all font-medium ${
+                                 projectFormError
+                                   ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-500'
+                                   : 'border-slate-200 focus:ring-indigo-500/20 focus:border-indigo-500'
+                               } ${viewOnlyMode ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : ''}`}
                              />
+                             {projectFormError && (
+                               <p id="project-name-error" role="alert" className="text-xs font-bold text-rose-600 ml-1 flex items-center gap-1">
+                                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                                 <span>{projectFormError}</span>
+                               </p>
+                             )}
                            </div>
                            
                            <div className="space-y-2">
@@ -7957,7 +8089,7 @@ const App = () => {
                        <div className="space-y-4">
                           <div className="space-y-2">
                              <label className="text-sm font-bold text-slate-700 ml-1">กำหนดส่ง (เริ่ม - สิ้นสุด)</label>
-                             <div className="grid grid-cols-2 gap-2">
+                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                 <ModernDateTimePicker 
                                     value={deliveryStart} 
                                     onChange={(e) => {
@@ -8202,7 +8334,7 @@ const App = () => {
                               >
                                 {isDraggingRef && (
                                   <div className="mb-2.5 flex items-center justify-center gap-2 py-2 px-3 bg-indigo-600 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-md transition-all animate-in fade-in duration-150">
-                                    <UploadCloud className="w-4 h-4 animate-bounce" />
+                                    <UploadCloud className="w-4 h-4 shrink-0" />
                                     <span>ปล่อยเมาส์เพื่อเพิ่มรูปภาพต่อท้าย ({uploadedImages.length} รูปเดิมจะคงอยู่)</span>
                                   </div>
                                 )}
@@ -8224,6 +8356,8 @@ const App = () => {
                                         <img
                                           src={processImageUrl(imgSrc)}
                                           alt={`รูปอ้างอิง ${idx + 1}`}
+                                          loading="lazy"
+                                          decoding="async"
                                           className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                                           referrerPolicy="no-referrer"
                                           onError={(e) => {
@@ -8265,7 +8399,7 @@ const App = () => {
                                   {!viewOnlyMode && (
                                     isDraggingRef ? (
                                       <div className="border-2 border-dashed border-indigo-500 bg-indigo-100/70 text-indigo-700 ring-2 ring-indigo-400/20 rounded-xl flex flex-col items-center justify-center aspect-[3/4] transition-all animate-pulse shadow-sm p-2 text-center pointer-events-none">
-                                        <UploadCloud className="w-6 h-6 mb-1 text-indigo-600 animate-bounce" />
+                                        <UploadCloud className="w-6 h-6 mb-1 text-indigo-600" />
                                         <span className="text-xs font-bold text-indigo-800">วางไฟล์ที่นี่</span>
                                         <span className="text-xs text-indigo-600 mt-0.5">เพิ่มต่อท้าย</span>
                                       </div>
@@ -8306,7 +8440,7 @@ const App = () => {
                                         : 'bg-white border border-slate-200/90 text-indigo-600 group-hover:scale-105 group-hover:border-indigo-300 group-hover:bg-indigo-50/50 shadow-2xs'
                                     }`}>
                                       {isDraggingRef ? (
-                                        <UploadCloud className="w-6 h-6 animate-bounce" />
+                                        <UploadCloud className="w-6 h-6" />
                                       ) : (
                                         <ImageIcon className="w-6 h-6" />
                                       )}
@@ -8387,7 +8521,7 @@ const App = () => {
                               >
                                 {isDraggingSlip && (
                                   <div className="mb-2.5 flex items-center justify-center gap-2 py-2 px-3 bg-amber-600 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-md transition-all animate-in fade-in duration-150">
-                                    <UploadCloud className="w-4 h-4 animate-bounce" />
+                                    <UploadCloud className="w-4 h-4 shrink-0" />
                                     <span>ปล่อยเมาส์เพื่อเพิ่มสลิปโอนเงิน ({uploadedSlips.length} รูปเดิมจะคงอยู่)</span>
                                   </div>
                                 )}
@@ -8408,6 +8542,8 @@ const App = () => {
                                         <img
                                           src={processImageUrl(slipSrc)}
                                           alt={`สลิป ${idx + 1}`}
+                                          loading="lazy"
+                                          decoding="async"
                                           className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                                           referrerPolicy="no-referrer"
                                           onError={(e) => {
@@ -8443,7 +8579,7 @@ const App = () => {
                                   {!viewOnlyMode && (
                                     isDraggingSlip ? (
                                       <div className="border-2 border-dashed border-amber-500 bg-amber-100/70 text-amber-700 ring-2 ring-amber-400/20 rounded-xl flex flex-col items-center justify-center aspect-[3/4] transition-all animate-pulse shadow-sm p-2 text-center pointer-events-none">
-                                        <UploadCloud className="w-6 h-6 mb-1 text-amber-600 animate-bounce" />
+                                        <UploadCloud className="w-6 h-6 mb-1 text-amber-600" />
                                         <span className="text-xs font-bold text-amber-800">วางไฟล์ที่นี่</span>
                                         <span className="text-xs text-amber-600 mt-0.5">เพิ่มต่อท้าย</span>
                                       </div>
@@ -8484,7 +8620,7 @@ const App = () => {
                                         : 'bg-white border border-slate-200/90 text-amber-600 group-hover:scale-105 group-hover:border-amber-300 group-hover:bg-amber-50/50 shadow-2xs'
                                     }`}>
                                       {isDraggingSlip ? (
-                                        <UploadCloud className="w-6 h-6 animate-bounce" />
+                                        <UploadCloud className="w-6 h-6" />
                                       ) : (
                                         <Receipt className="w-6 h-6" />
                                       )}
@@ -9095,7 +9231,7 @@ const App = () => {
                      <div className="mt-6 space-y-2">
                          <div className="flex justify-between items-center px-1">
                              <span className="text-xs font-bold text-slate-500">สรุปการเงินโปรเจกต์</span>
-                             <span className="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-100">
+                             <span className="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-100 whitespace-nowrap tabular-nums">
                                  ยอดเรียกเก็บสุทธิ: ฿{((quotationItems.reduce((sum, item) => sum + (parseFloat(item.price) || 0), 0)) + (customerSupportItems.reduce((sum, item) => sum + (parseFloat(item.price) || 0), 0))).toLocaleString()}
                              </span>
                          </div>
@@ -9106,7 +9242,7 @@ const App = () => {
                                     <p className="text-sm font-bold text-slate-700 mb-1">1. เงินศิลปิน</p>
                                     <p className="text-xs text-slate-500 mb-2">(ยอดสนับสนุน ไม่หักกำไร)</p>
                                 </div>
-                                <p className={`font-black text-slate-800 tracking-tight break-all leading-tight ${(customerSupportItems.reduce((sum, item) => sum + (parseFloat(item.price) || 0), 0)).toString().length > 9 ? 'text-xl' : 'text-2xl'}`}>
+                                <p className={`font-black text-slate-800 tracking-tight whitespace-nowrap tabular-nums leading-tight ${(customerSupportItems.reduce((sum, item) => sum + (parseFloat(item.price) || 0), 0)).toString().length > 9 ? 'text-xl' : 'text-2xl'}`}>
                                     ฿{(customerSupportItems.reduce((sum, item) => sum + (parseFloat(item.price) || 0), 0)).toLocaleString()}
                                 </p>
                              </div>
@@ -9117,7 +9253,7 @@ const App = () => {
                                     <p className="text-sm font-bold text-emerald-700 mb-1">2. รายได้</p>
                                     <p className="text-xs text-emerald-600 mb-2">(รายการเสนอราคา)</p>
                                 </div>
-                                <p className={`font-black text-emerald-700 tracking-tight break-all leading-tight ${(quotationItems.reduce((sum, item) => sum + (parseFloat(item.price) || 0), 0)).toString().length > 9 ? 'text-xl' : 'text-2xl'}`}>
+                                <p className={`font-black text-emerald-700 tracking-tight whitespace-nowrap tabular-nums leading-tight ${(quotationItems.reduce((sum, item) => sum + (parseFloat(item.price) || 0), 0)).toString().length > 9 ? 'text-xl' : 'text-2xl'}`}>
                                     ฿{(quotationItems.reduce((sum, item) => sum + (parseFloat(item.price) || 0), 0)).toLocaleString()}
                                 </p>
                              </div>
@@ -9128,7 +9264,7 @@ const App = () => {
                                     <p className="text-sm font-bold text-rose-700 mb-1">3. ค่าใช้จ่าย</p>
                                     <p className="text-xs text-rose-500 mb-2">(รวมรายจ่ายจริง)</p>
                                 </div>
-                                <p className={`font-black text-rose-600 tracking-tight break-all leading-tight ${totalExpenses.toString().length > 9 ? 'text-xl' : 'text-2xl'}`}>
+                                <p className={`font-black text-rose-600 tracking-tight whitespace-nowrap tabular-nums leading-tight ${totalExpenses.toString().length > 9 ? 'text-xl' : 'text-2xl'}`}>
                                     ฿{totalExpenses.toLocaleString()}
                                 </p>
                              </div>
@@ -9139,7 +9275,7 @@ const App = () => {
                                     <p className="text-sm font-bold text-indigo-100 mb-1">4. กำไรสุทธิ</p>
                                     <p className="text-xs text-indigo-200 mb-2">(รายได้ - ค่าใช้จ่าย)</p>
                                 </div>
-                                <p className={`font-black tracking-tight break-all leading-tight ${((quotationItems.reduce((sum, item) => sum + (parseFloat(item.price) || 0), 0)) - totalExpenses).toString().length > 9 ? 'text-xl' : 'text-2xl'}`}>
+                                <p className={`font-black tracking-tight whitespace-nowrap tabular-nums leading-tight ${((quotationItems.reduce((sum, item) => sum + (parseFloat(item.price) || 0), 0)) - totalExpenses).toString().length > 9 ? 'text-xl' : 'text-2xl'}`}>
                                   {((quotationItems.reduce((sum, item) => sum + (parseFloat(item.price) || 0), 0)) - totalExpenses) >= 0 ? '+' : ''}฿{((quotationItems.reduce((sum, item) => sum + (parseFloat(item.price) || 0), 0)) - totalExpenses).toLocaleString()}
                                 </p>
                              </div>
@@ -9218,7 +9354,8 @@ const App = () => {
                             </button>
                          ) : (
                             <button
-                                onClick={handleSaveProject}
+                                type="button"
+                                onClick={handleSubmitProjectForm}
                                 className="w-full sm:w-auto py-3.5 px-8 bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-2xl font-bold shadow-xl shadow-indigo-200 hover:shadow-indigo-300 hover:shadow-2xl hover:-translate-y-1 hover:scale-[1.02] transition-all duration-300 flex items-center justify-center gap-2 active:scale-95"
                             >
                                 <Save className="w-5 h-5" />
@@ -9234,27 +9371,33 @@ const App = () => {
 
       {/* Venue Detail / Loading Dock Intelligence Modal */}
       {selectedVenueForModal && (
-        <VenueDetailModal
-          isOpen={Boolean(selectedVenueForModal)}
-          venue={selectedVenueForModal}
-          onClose={() => setSelectedVenueForModal(null)}
-          onUpdateVenue={(updated) => {
-            setDeliveryLocations(prev => prev.map(v => v.id === updated.id ? { ...v, ...updated } : v));
-            setSelectedVenueForModal(prev => ({ ...prev, ...updated }));
-          }}
-        />
+        <Suspense fallback={null}>
+          <VenueDetailModal
+            isOpen={Boolean(selectedVenueForModal)}
+            venue={selectedVenueForModal}
+            onClose={() => setSelectedVenueForModal(null)}
+            onUpdateVenue={(updated) => {
+              setDeliveryLocations(prev => prev.map(v => v.id === updated.id ? { ...v, ...updated } : v));
+              setSelectedVenueForModal(prev => ({ ...prev, ...updated }));
+            }}
+          />
+        </Suspense>
       )}
 
       {/* Venue Intelligence Directory Modal */}
-      <VenueDirectoryModal
-        isOpen={isVenueDirectoryOpen}
-        venues={deliveryLocations}
-        onClose={() => setIsVenueDirectoryOpen(false)}
-        onSelectVenue={(venue) => {
-          setSelectedVenueForModal(venue);
-          setIsVenueDirectoryOpen(false);
-        }}
-      />
+      {isVenueDirectoryOpen && (
+        <Suspense fallback={null}>
+          <VenueDirectoryModal
+            isOpen={isVenueDirectoryOpen}
+            venues={deliveryLocations}
+            onClose={() => setIsVenueDirectoryOpen(false)}
+            onSelectVenue={(venue) => {
+              setSelectedVenueForModal(venue);
+              setIsVenueDirectoryOpen(false);
+            }}
+          />
+        </Suspense>
+      )}
 
     </div>
   );

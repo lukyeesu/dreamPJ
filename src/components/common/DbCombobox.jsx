@@ -528,6 +528,11 @@ export default function DbCombobox({
         role="combobox"
         aria-expanded={isOpen}
         aria-controls={listboxId}
+        aria-activedescendant={
+          isOpen && activeIndex >= 0 && activeIndex < filteredOptions.length
+            ? `${listboxId}-opt-${activeIndex}`
+            : undefined
+        }
         aria-autocomplete="list"
         aria-label={ariaLabel || placeholder}
         value={stringValue}
@@ -630,6 +635,7 @@ export default function DbCombobox({
                   return (
                     <button
                       key={`${opt.id}-${idx}`}
+                      id={`${listboxId}-opt-${idx}`}
                       type="button"
                       role="option"
                       aria-selected={isSelected}

@@ -151,7 +151,7 @@ export default function ProductionHubView({
         console.warn(`Failed to load production project [${selectedProjectId}]:`, err);
         const msg = String(err?.message || '');
         if (msg.includes('42883') || msg.includes('warehouse_load_production_project')) {
-          setErrorMessage('ระบบหน้ากลางงานผลิตยังไม่ได้ติดตั้งบนฐานข้อมูล Supabase');
+          setErrorMessage('ระบบหน้ากลางงานผลิตยังไม่พร้อมใช้งานในขณะนี้ กรุณาติดต่อผู้ดูแลระบบ');
         } else {
           setErrorMessage(msg || 'ไม่สามารถโหลดข้อมูลงานผลิตของโปรเจกต์นี้ได้');
         }
@@ -633,35 +633,6 @@ export default function ProductionHubView({
       ? 'ระบุเหตุผลในการยกเลิกงาน (ประวัติการตรวจรับที่ผ่านมาจะไม่ถูกลบ):'
       : 'ระบุปัญหาที่พบเพื่อประสานงานแก้ไข:';
 
-    // Support prompt when global test mock exists, else use custom modal dialog
-    if (typeof window !== 'undefined' && typeof window.prompt === 'function' && globalThis.__PROMPT_RETURN_VALUE__ !== undefined) {
-      const reason = window.prompt(promptText, '');
-      if (reason === null) return;
-      if (!reason.trim()) {
-        setToastMessage({ type: 'error', text: 'กรุณาระบุเหตุผล' });
-        return;
-      }
-      const payload = {
-        assignmentId: assignment.id,
-        expectedVersion: assignment.version,
-        status,
-        reason: reason.trim()
-      };
-      const idempotencyKey = getKey(`status_${status}_${assignment.id}`, payload);
-      try {
-        await productionService.setProductionStatus({
-          ...payload,
-          idempotencyKey
-        });
-        clearKey(`status_${status}_${assignment.id}`);
-        setToastMessage({ type: 'success', text: `ปรับสถานะเป็น "${STATUS_LABELS[status]?.label}" เรียบร้อย` });
-        fetchProjectBoard(true);
-      } catch (err) {
-        setToastMessage({ type: 'error', text: err.message || 'ไม่สามารถเปลี่ยนสถานะได้' });
-      }
-      return;
-    }
-
     setActiveAssignment(assignment);
     setPendingStatusAction({ assignment, status, title, promptText });
     setFormReason('');
@@ -767,7 +738,7 @@ export default function ProductionHubView({
                 ) : null}
                 {isRealtimeConnected ? (
                   <span
-                    className="flex items-center gap-1 text-[10px] text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full font-medium"
+                    className="flex items-center gap-1 text-xs text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full font-medium"
                     title="เชื่อมต่อ Realtime สำเร็จ"
                   >
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
@@ -775,7 +746,7 @@ export default function ProductionHubView({
                   </span>
                 ) : (
                   <span
-                    className="flex items-center gap-1 text-[10px] text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full font-medium"
+                    className="flex items-center gap-1 text-xs text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full font-medium"
                     title="ไม่ได้เชื่อมต่อ Realtime (ใช้รีเฟรชแทน)"
                   >
                     ออฟไลน์
@@ -1007,16 +978,16 @@ export default function ProductionHubView({
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${statusConfig.bg}`}>
+                        <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${statusConfig.bg}`}>
                           {statusConfig.label}
                         </span>
                         {isCashOnly && (
-                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1">
+                          <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1">
                             <Banknote className="w-3 h-3" /> พับธนบัตร
                           </span>
                         )}
                         {asgn.due_at && (
-                          <span className="text-[10px] text-slate-400 flex items-center gap-0.5" title="กำหนดส่ง">
+                          <span className="text-xs text-slate-500 flex items-center gap-0.5" title="กำหนดส่ง">
                             <Calendar className="w-3 h-3" />
                             {new Date(asgn.due_at).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' })}
                           </span>
@@ -1057,7 +1028,7 @@ export default function ProductionHubView({
                         {asgn.responsible_name}
                       </span>
                       {Array.isArray(asgn.team_members_snapshot) && asgn.team_members_snapshot.length > 0 && (
-                        <span className="text-[10px] text-slate-400 truncate block">
+                        <span className="text-xs text-slate-500 truncate block">
                           สมาชิก: {asgn.team_members_snapshot.join(', ')}
                         </span>
                       )}
@@ -1066,7 +1037,7 @@ export default function ProductionHubView({
 
                   {/* Output Deliverable Lines */}
                   <div className="mt-3 space-y-1.5">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                    <span className="text-xs font-bold text-slate-500 block">
                       ชิ้นงานที่ต้องส่งกลับ
                     </span>
                     {(asgn.lines || []).map((line) => {
@@ -1086,28 +1057,28 @@ export default function ProductionHubView({
                           </div>
 
                           {/* Quantities breakdown */}
-                          <div className="grid grid-cols-3 gap-1 pt-1 text-[11px] text-center border-t border-slate-200/60">
+                          <div className="grid grid-cols-3 gap-1 pt-1 text-xs text-center border-t border-slate-200/60">
                             <div className="bg-emerald-50/80 p-1 rounded">
-                              <span className="text-[9px] text-emerald-600 block">ผ่านตรวจแล้ว</span>
+                              <span className="text-xs text-emerald-700 block">ผ่านตรวจแล้ว</span>
                               <span className="font-bold text-emerald-800">
                                 {accepted} {line.unit}
                               </span>
                             </div>
                             <div className="bg-amber-50/80 p-1 rounded">
-                              <span className="text-[9px] text-amber-600 block">ส่งมารอตรวจ</span>
+                              <span className="text-xs text-amber-700 block">ส่งมารอตรวจ</span>
                               <span className="font-bold text-amber-800">
                                 {pending} {line.unit}
                               </span>
                             </div>
                             <div className="bg-slate-100 p-1 rounded">
-                              <span className="text-[9px] text-slate-500 block">ยังขาดตรวจผ่าน</span>
+                              <span className="text-xs text-slate-600 block">ยังขาดตรวจผ่าน</span>
                               <span className="font-bold text-slate-700">
                                 {remainingNotPassed} {line.unit}
                               </span>
                             </div>
                           </div>
                           {needsSubmitOrRework > 0 && (
-                            <p className="text-[10px] text-rose-600 font-medium pt-0.5">
+                            <p className="text-xs text-rose-600 font-medium pt-0.5">
                               * ผู้ช่วยยังต้องทำส่งเพิ่มอีก {needsSubmitOrRework} {line.unit}
                             </p>
                           )}
@@ -1131,7 +1102,7 @@ export default function ProductionHubView({
                     asgn.submissions.filter((s) => s.status === 'pending' || s.status === 'partially_inspected')
                       .length > 0 && (
                       <div className="mt-3 p-2 bg-amber-50/60 border border-amber-200 rounded-xl space-y-1.5">
-                        <span className="text-[10px] font-bold text-amber-800 flex items-center gap-1">
+                        <span className="text-xs font-bold text-amber-800 flex items-center gap-1">
                           <Clock className="w-3 h-3 text-amber-600" /> มีรายการส่งมารอตรวจรับ:
                         </span>
                         {asgn.submissions
@@ -1334,7 +1305,7 @@ export default function ProductionHubView({
                             setFormLines(updated);
                           }}
                           placeholder="รายละเอียดชิ้นงาน"
-                          className="flex-1 px-2.5 py-1.5 text-sm bg-white border border-slate-200 rounded-lg outline-hidden min-h-[44px]"
+                          className="flex-1 px-2.5 py-1.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--theme-main)]/40 focus-visible:border-[var(--theme-main)] min-h-[44px]"
                         />
                         <input
                           type="number"
@@ -1348,7 +1319,7 @@ export default function ProductionHubView({
                             setFormLines(updated);
                           }}
                           placeholder="จำนวน"
-                          className="w-16 px-2 py-1.5 text-sm bg-white border border-slate-200 rounded-lg text-center outline-hidden min-h-[44px]"
+                          className="w-16 px-2 py-1.5 text-sm bg-white border border-slate-200 rounded-lg text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--theme-main)]/40 focus-visible:border-[var(--theme-main)] min-h-[44px]"
                         />
                         <input
                           type="text"
@@ -1359,7 +1330,7 @@ export default function ProductionHubView({
                             setFormLines(updated);
                           }}
                           placeholder="หน่วย"
-                          className="w-14 px-2 py-1.5 text-sm bg-white border border-slate-200 rounded-lg text-center outline-hidden min-h-[44px]"
+                          className="w-14 px-2 py-1.5 text-sm bg-white border border-slate-200 rounded-lg text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--theme-main)]/40 focus-visible:border-[var(--theme-main)] min-h-[44px]"
                         />
                         {formLines.length > 1 && (
                           <button
@@ -1465,7 +1436,7 @@ export default function ProductionHubView({
                             updated[idx].requiredQty = e.target.value;
                             setFormLines(updated);
                           }}
-                          className="w-20 px-2 py-1.5 text-sm bg-white border border-slate-200 rounded-lg text-center outline-hidden min-h-[44px]"
+                          className="w-20 px-2 py-1.5 text-sm bg-white border border-slate-200 rounded-lg text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--theme-main)]/40 focus-visible:border-[var(--theme-main)] min-h-[44px]"
                         />
                         <span className="text-sm text-slate-500 w-10">{line.unit}</span>
                       </div>
@@ -1573,7 +1544,7 @@ export default function ProductionHubView({
                       >
                         <div className="flex-1 min-w-0">
                           <span className="text-sm font-bold text-slate-800 block truncate">{line.description}</span>
-                          <span className="text-[10px] text-slate-500">
+                          <span className="text-xs text-slate-500">
                             แบ่งได้สูงสุด: {line.maxQty} {line.unit}
                           </span>
                         </div>
@@ -1588,7 +1559,7 @@ export default function ProductionHubView({
                             updated[idx].quantity = Math.min(line.maxQty, Math.max(0, Number(e.target.value) || 0));
                             setFormSplitLines(updated);
                           }}
-                          className="w-20 px-2 py-1.5 text-sm bg-white border border-slate-200 rounded-lg text-center outline-hidden font-bold min-h-[44px]"
+                          className="w-20 px-2 py-1.5 text-sm bg-white border border-slate-200 rounded-lg text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--theme-main)]/40 focus-visible:border-[var(--theme-main)] font-bold min-h-[44px]"
                         />
                         <span className="text-sm text-slate-600 w-8">{line.unit}</span>
                       </div>
@@ -1673,7 +1644,7 @@ export default function ProductionHubView({
                       >
                         <div className="flex-1 min-w-0">
                           <span className="text-sm font-bold text-slate-800 block truncate">{line.description}</span>
-                          <span className="text-[10px] text-slate-500">
+                          <span className="text-xs text-slate-500">
                             ต้องส่งเพิ่ม: {line.maxQty} {line.unit}
                           </span>
                         </div>
@@ -1687,7 +1658,7 @@ export default function ProductionHubView({
                             updated[idx].quantity = e.target.value;
                             setFormSubmissionLines(updated);
                           }}
-                          className="w-20 px-2 py-1.5 text-sm bg-white border border-slate-200 rounded-lg text-center outline-hidden font-bold min-h-[44px]"
+                          className="w-20 px-2 py-1.5 text-sm bg-white border border-slate-200 rounded-lg text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--theme-main)]/40 focus-visible:border-[var(--theme-main)] font-bold min-h-[44px]"
                         />
                         <span className="text-sm text-slate-600 w-8">{line.unit}</span>
                       </div>
@@ -1791,11 +1762,11 @@ export default function ProductionHubView({
                                 updated[idx].rejectedQty = Math.max(0, line.pendingQty - val);
                                 setFormInspectionLines(updated);
                               }}
-                              className="w-full px-2 py-1.5 text-sm bg-white border border-emerald-300 rounded-lg text-center font-bold text-emerald-800 outline-hidden min-h-[44px]"
+                              className="w-full px-2 py-1.5 text-sm bg-white border border-emerald-300 rounded-lg text-center font-bold text-emerald-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--theme-main)]/40 focus-visible:border-[var(--theme-main)] min-h-[44px]"
                             />
                           </div>
                           <div>
-                            <label className="block text-[11px] font-bold text-rose-700 mb-0.5">
+                            <label className="block text-xs font-bold text-rose-700 mb-0.5">
                               ไม่ผ่าน / ต้องแก้ (Rejected)
                             </label>
                             <input
@@ -1811,7 +1782,7 @@ export default function ProductionHubView({
                                 updated[idx].acceptedQty = Math.max(0, line.pendingQty - val);
                                 setFormInspectionLines(updated);
                               }}
-                              className="w-full px-2 py-1.5 text-sm bg-white border border-rose-300 rounded-lg text-center font-bold text-rose-800 outline-hidden min-h-[44px]"
+                              className="w-full px-2 py-1.5 text-sm bg-white border border-rose-300 rounded-lg text-center font-bold text-rose-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--theme-main)]/40 focus-visible:border-[var(--theme-main)] min-h-[44px]"
                             />
                           </div>
                         </div>
@@ -1974,7 +1945,7 @@ export default function ProductionHubView({
                   value={formReason}
                   onChange={(e) => setFormReason(e.target.value)}
                   placeholder="ระบุเหตุผล..."
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--theme-main)]/40 focus-visible:border-[var(--theme-main)]"
                 />
 
                 <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">

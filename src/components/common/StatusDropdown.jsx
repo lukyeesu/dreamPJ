@@ -1,4 +1,4 @@
-import React, { useState, useRef, useLayoutEffect, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useLayoutEffect, useEffect, useCallback, useId } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
 
@@ -42,6 +42,7 @@ export default function StatusDropdown({
   const [coords, setCoords] = useState(null);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
 
+  const listboxId = useId();
   const triggerRef = useRef(null);
   const dropdownRef = useRef(null);
 
@@ -215,6 +216,7 @@ export default function StatusDropdown({
 
     if (e.key === 'ArrowDown') {
       e.preventDefault();
+      if (normalizedOptions.length === 0) return;
       setHighlightedIndex((prev) => {
         const next = prev + 1;
         return next >= normalizedOptions.length ? 0 : next;
@@ -224,6 +226,7 @@ export default function StatusDropdown({
 
     if (e.key === 'ArrowUp') {
       e.preventDefault();
+      if (normalizedOptions.length === 0) return;
       setHighlightedIndex((prev) => {
         const next = prev - 1;
         return next < 0 ? normalizedOptions.length - 1 : next;
@@ -231,7 +234,19 @@ export default function StatusDropdown({
       return;
     }
 
-    if (e.key === 'Enter') {
+    if (e.key === 'Home') {
+      e.preventDefault();
+      if (normalizedOptions.length > 0) setHighlightedIndex(0);
+      return;
+    }
+
+    if (e.key === 'End') {
+      e.preventDefault();
+      if (normalizedOptions.length > 0) setHighlightedIndex(normalizedOptions.length - 1);
+      return;
+    }
+
+    if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       if (highlightedIndex >= 0 && highlightedIndex < normalizedOptions.length) {
         handleSelect(normalizedOptions[highlightedIndex].value);
@@ -276,6 +291,12 @@ export default function StatusDropdown({
         aria-label={ariaLabel || placeholder}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
+        aria-controls={isOpen ? listboxId : undefined}
+        aria-activedescendant={
+          isOpen && highlightedIndex >= 0 && highlightedIndex < normalizedOptions.length
+            ? `${listboxId}-opt-${highlightedIndex}`
+            : undefined
+        }
         onClick={toggleDropdown}
         onKeyDown={handleKeyDown}
         className={`w-full flex items-center justify-between gap-2 border transition-colors duration-150 outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500/20 focus-visible:border-indigo-500 ${sizeClasses} ${
@@ -294,6 +315,7 @@ export default function StatusDropdown({
             <>
               {showDot && selectedOption?.color && (
                 <span
+                  aria-hidden="true"
                   className={`w-2 h-2 rounded-full shrink-0 ${selectedOption.dotColor}`}
                 />
               )}
@@ -306,6 +328,7 @@ export default function StatusDropdown({
           )}
         </span>
         <ChevronDown
+          aria-hidden="true"
           className={`w-4 h-4 shrink-0 transition-transform duration-150 ${
             isOpen ? 'rotate-180 text-indigo-600' : 'text-slate-400'
           }`}
@@ -318,6 +341,7 @@ export default function StatusDropdown({
         createPortal(
           <div
             ref={dropdownRef}
+            id={listboxId}
             style={{
               position: coords.position,
               zIndex: coords.zIndex,
@@ -347,6 +371,7 @@ export default function StatusDropdown({
                   return (
                     <button
                       key={`${opt.value}-${idx}`}
+                      id={`${listboxId}-opt-${idx}`}
                       type="button"
                       role="option"
                       aria-selected={isSelected}
@@ -365,13 +390,14 @@ export default function StatusDropdown({
                       <span className="flex items-center gap-2 min-w-0 flex-1">
                         {showDot && opt.color && (
                           <span
+                            aria-hidden="true"
                             className={`w-2 h-2 rounded-full shrink-0 ${opt.dotColor}`}
                           />
                         )}
                         <span className="text-sm font-semibold truncate">{opt.label}</span>
                       </span>
                       {isSelected && (
-                        <Check className="w-4 h-4 shrink-0 text-indigo-600" />
+                        <Check aria-hidden="true" className="w-4 h-4 shrink-0 text-indigo-600" />
                       )}
                     </button>
                   );

@@ -164,6 +164,8 @@ function HelperAvatar({ staff, sizeClass = 'w-9 h-9 text-xs' }) {
         <img
           src={resolvedSrc}
           alt={getStaffDisplayName(staff)}
+          loading="lazy"
+          decoding="async"
           className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-150 ${
             loaded ? 'opacity-100' : 'opacity-0'
           }`}
@@ -1347,44 +1349,44 @@ function HelperPayrollView({
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 pt-1">
           {/* 1. ทั้งหมด */}
           <div className="rounded-xl border border-slate-200/90 bg-slate-50/70 p-3.5">
-            <div className="text-[11px] font-bold text-slate-500">ทั้งหมด</div>
+            <div className="text-xs font-bold text-slate-500">ทั้งหมด</div>
             <div className="mt-1 text-lg sm:text-xl font-black text-slate-900 tabular-nums tracking-tight">
               ฿{formatCurrency(boardTotals.totalEarned)}
             </div>
-            <div className="mt-0.5 text-[11px] font-semibold text-slate-500">
+            <div className="mt-0.5 text-xs font-semibold text-slate-500 tabular-nums">
               {activeHelperSummaries.length} คนมีรายการ
             </div>
           </div>
 
           {/* 2. รายวัน */}
           <div className="rounded-xl border border-indigo-200/70 bg-indigo-50/40 p-3.5">
-            <div className="text-[11px] font-bold text-indigo-600">รายวัน</div>
+            <div className="text-xs font-bold text-indigo-600">รายวัน</div>
             <div className="mt-1 text-lg sm:text-xl font-black text-indigo-950 tabular-nums tracking-tight">
               ฿{formatCurrency(boardTotals.totalDaily)}
             </div>
-            <div className="mt-0.5 text-[11px] font-semibold text-indigo-700/80">
+            <div className="mt-0.5 text-xs font-semibold text-indigo-700/80 tabular-nums">
               {boardTotals.totalDailyCount} วัน
             </div>
           </div>
 
           {/* 3. รายโปรเจกต์ */}
           <div className="rounded-xl border border-sky-200/70 bg-sky-50/40 p-3.5">
-            <div className="text-[11px] font-bold text-sky-600">รายโปรเจกต์</div>
+            <div className="text-xs font-bold text-sky-600">รายโปรเจกต์</div>
             <div className="mt-1 text-lg sm:text-xl font-black text-sky-950 tabular-nums tracking-tight">
               ฿{formatCurrency(boardTotals.totalProject)}
             </div>
-            <div className="mt-0.5 text-[11px] font-semibold text-sky-700/80">
+            <div className="mt-0.5 text-xs font-semibold text-sky-700/80 tabular-nums">
               {boardTotals.totalProjectCount} งาน
             </div>
           </div>
 
           {/* 4. จ่ายแล้ว */}
           <div className="rounded-xl border border-emerald-200/70 bg-emerald-50/40 p-3.5">
-            <div className="text-[11px] font-bold text-emerald-700">จ่ายแล้ว</div>
+            <div className="text-xs font-bold text-emerald-700">จ่ายแล้ว</div>
             <div className="mt-1 text-lg sm:text-xl font-black text-emerald-900 tabular-nums tracking-tight">
               ฿{formatCurrency(boardTotals.totalPaidOut)}
             </div>
-            <div className="mt-0.5 text-[11px] font-semibold text-emerald-700/80">
+            <div className="mt-0.5 text-xs font-semibold text-emerald-700/80">
               จ่ายแยก / เบิก / เคลียร์
             </div>
           </div>
@@ -1398,7 +1400,7 @@ function HelperPayrollView({
             }`}
           >
             <div
-              className={`text-[11px] font-bold ${
+              className={`text-xs font-bold ${
                 boardTotals.totalPayable > 0 ? 'text-amber-700' : 'text-emerald-700'
               }`}
             >
@@ -1413,7 +1415,7 @@ function HelperPayrollView({
                 ? `฿${formatCurrency(boardTotals.totalPayable)}`
                 : 'เคลียร์ครบ ✓'}
             </div>
-            <div className="mt-0.5 text-[11px] font-semibold">
+            <div className="mt-0.5 text-xs font-semibold">
               {boardTotals.totalOverAdvance > 0 ? (
                 <span className="text-violet-700 tabular-nums">
                   เบิกเกินสะสม -฿{formatCurrency(boardTotals.totalOverAdvance)}
@@ -1505,9 +1507,9 @@ function HelperPayrollView({
           <>
             {/* Desktop ERP Table */}
             <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+              <table className="w-full min-w-[920px] text-left border-collapse">
                 <thead>
-                  <tr className="bg-slate-50/90 border-b border-slate-200/80 text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">
+                  <tr className="bg-slate-50/90 border-b border-slate-200/80 text-xs font-bold text-slate-600 tracking-normal">
                     <th className="py-3 px-4">พนักงาน / ตำแหน่ง</th>
                     <th className="py-3 px-3 text-right">เรท/วัน</th>
                     <th className="py-3 px-3 text-right">เหมาทั้งวัน</th>
@@ -1544,23 +1546,23 @@ function HelperPayrollView({
                           </div>
                         </td>
                         <td className="py-3.5 px-3 text-right tabular-nums text-xs font-semibold text-slate-600">
-                          {defWage > 0 ? `฿${formatCurrency(defWage)}` : <span className="text-slate-300">-</span>}
+                          {defWage > 0 ? `฿${formatCurrency(defWage)}` : <span className="text-slate-400">-</span>}
                         </td>
                         <td className="py-3.5 px-3 text-right tabular-nums">
                           <div className="font-bold text-slate-800">฿{formatCurrency(statement.dailyTotal)}</div>
-                          <div className="text-[11px] text-slate-500">{statement.dailyCount} วัน</div>
+                          <div className="text-xs text-slate-500">{statement.dailyCount} วัน</div>
                         </td>
                         <td className="py-3.5 px-3 text-right tabular-nums">
                           <div className="font-bold text-slate-800">฿{formatCurrency(statement.projectTotal)}</div>
-                          <div className="text-[11px] text-slate-500">{statement.projectCount} งาน</div>
+                          <div className="text-xs text-slate-500">{statement.projectCount} งาน</div>
                         </td>
                         <td className="py-3.5 px-3 text-right tabular-nums">
-                          <div className={`font-bold ${deducted > 0 ? 'text-rose-600' : 'text-slate-400'}`}>
+                          <div className={`font-bold ${deducted > 0 ? 'text-rose-600' : 'text-slate-500'}`}>
                             {deducted > 0 ? `-฿${formatCurrency(deducted)}` : '฿0'}
                           </div>
                           {statement.priorCarryOver !== 0 && (
                             <div
-                              className={`text-[10px] font-bold ${
+                              className={`text-xs font-bold ${
                                 statement.priorCarryOver > 0 ? 'text-amber-700' : 'text-violet-700'
                               }`}
                             >
@@ -1698,7 +1700,7 @@ function HelperPayrollView({
             onClick={() => setIsDetailModalOpen(false)}
           />
           <div
-            className="bg-white w-full max-w-5xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 relative z-10 overflow-hidden flex flex-col max-h-[92vh]"
+            className="bg-white w-full max-w-5xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 relative z-10 overflow-hidden flex flex-col max-h-[92dvh]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Sticky Modal Header */}
@@ -2056,7 +2058,7 @@ function HelperPayrollView({
                           <button
                             type="button"
                             onClick={() => handleToggleSelectItem(ev)}
-                            className="mt-0.5 text-slate-400 hover:text-indigo-600 transition shrink-0 cursor-pointer"
+                            className="-ml-2 -mt-1 p-2 min-w-10 min-h-10 flex items-center justify-center rounded-xl text-slate-400 hover:text-indigo-600 hover:bg-indigo-50/70 transition shrink-0 cursor-pointer"
                             aria-label="เลือกรายการนี้เพื่อออกใบเบิกจ่าย"
                             title="ติ๊กเลือกเพื่อรวมออกใบเบิกจ่าย"
                           >
@@ -2075,13 +2077,13 @@ function HelperPayrollView({
                             </span>
 
                             <span
-                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold border ${typeBadgeClass}`}
+                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold border ${typeBadgeClass}`}
                             >
                               {typeBadgeLabel}
                             </span>
 
                             {isVoucherRow && ev.voucherNo && (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-slate-100 text-slate-800 border border-slate-300">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-mono font-bold bg-slate-100 text-slate-800 border border-slate-300">
                                 {ev.voucherNo}
                               </span>
                             )}
@@ -2091,21 +2093,21 @@ function HelperPayrollView({
                                 <button
                                   type="button"
                                   onClick={() => onOpenProjectModal(matchedProject)}
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 transition cursor-pointer"
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-mono font-bold bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 transition cursor-pointer"
                                   title="คลิกเปิดดูรายละเอียดโปรเจกต์"
                                 >
                                   <span>[{ev.projectId}]</span>
                                   <ExternalLink className="w-3 h-3" />
                                 </button>
                               ) : (
-                                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-mono font-bold bg-slate-100 text-slate-700 border border-slate-200">
                                   [{ev.projectId}]
                                 </span>
                               )
                             )}
 
                             {ev.hasSameDayMix && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
                                 ⚡ วันเดียว 2 รูปแบบ
                               </span>
                             )}
@@ -2220,7 +2222,7 @@ function HelperPayrollView({
             </div>
 
             {/* Sticky Modal Footer */}
-            <div className="px-4 py-3 sm:px-6 sm:py-4 border-t border-slate-100 bg-white flex items-center justify-between gap-3 shrink-0">
+            <div className="px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:px-6 sm:py-4 sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] border-t border-slate-100 bg-white flex items-center justify-between gap-3 shrink-0">
               <button
                 type="button"
                 onClick={() => setIsDetailModalOpen(false)}
@@ -2254,7 +2256,7 @@ function HelperPayrollView({
               onClick={!isSavingDaily ? () => setIsDailyModalOpen(false) : undefined}
             />
             <div
-              className="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-100 relative z-10 overflow-hidden flex flex-col max-h-[90vh]"
+              className="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-100 relative z-10 overflow-hidden flex flex-col max-h-[90dvh]"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="px-5 py-4 sm:px-6 border-b border-slate-100 flex items-center justify-between bg-white">
@@ -2669,7 +2671,7 @@ function HelperPayrollView({
               }
             />
             <div
-              className="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-100 relative z-10 overflow-hidden flex flex-col max-h-[92vh]"
+              className="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-100 relative z-10 overflow-hidden flex flex-col max-h-[92dvh]"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="px-5 py-4 sm:px-6 border-b border-slate-100 flex items-center justify-between">
@@ -2751,7 +2753,7 @@ function HelperPayrollView({
                           ? 'ยอดรวมตามรายการที่เลือก'
                           : 'ยอดโอนสุทธิที่ต้องเคลียร์'}
                       </div>
-                      <div className="text-[11px] text-emerald-700 font-medium mt-0.5">
+                      <div className="text-xs text-emerald-700 font-medium mt-0.5">
                         ปิดรายการค่าจ้าง {settleContext.itemsToSettle.length} รายการ
                       </div>
                     </div>
@@ -2888,6 +2890,8 @@ function HelperPayrollView({
                             processImageUrl(watchedSettleSlipUrl)
                           }
                           alt="ตัวอย่างสลิปโอนเงิน"
+                          loading="lazy"
+                          decoding="async"
                           referrerPolicy="no-referrer"
                           className="w-16 h-20 object-cover rounded-xl border border-slate-200 bg-white shrink-0"
                         />
@@ -2978,7 +2982,7 @@ function HelperPayrollView({
               onClick={() => setSlipPreviewUrl(null)}
             />
             <div
-              className="relative z-10 max-w-2xl w-full bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]"
+              className="relative z-10 max-w-2xl w-full bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90dvh]"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
@@ -2999,8 +3003,10 @@ function HelperPayrollView({
                 <img
                   src={processImageUrl(slipPreviewUrl)}
                   alt="หลักฐานการโอนเงิน"
+                  loading="lazy"
+                  decoding="async"
                   referrerPolicy="no-referrer"
-                  className="max-h-[72vh] w-auto object-contain rounded-2xl border border-slate-200 bg-white shadow-sm"
+                  className="max-h-[72dvh] w-auto object-contain rounded-2xl border border-slate-200 bg-white shadow-sm"
                 />
               </div>
             </div>

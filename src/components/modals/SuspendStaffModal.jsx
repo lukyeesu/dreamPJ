@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useId } from 'react';
 import StatusDropdown from '../common/StatusDropdown';
 import {
   ShieldAlert,
@@ -12,6 +12,7 @@ import {
   UserX,
   UserCheck
 } from 'lucide-react';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 
 const PRESETS = [
   { label: '15 นาที', value: 15, unit: 'minutes' },
@@ -41,10 +42,17 @@ export default function SuspendStaffModal({
   onConfirmUnban,
   isProcessing = false
 }) {
+  const titleId = useId();
+  const reasonId = useId();
+  const dialogRef = useRef(null);
   const [selectedPreset, setSelectedPreset] = useState('24 ชั่วโมง');
   const [customValue, setCustomValue] = useState(1);
   const [customUnit, setCustomUnit] = useState('hours');
   const [reason, setReason] = useState('');
+
+  useFocusTrap(dialogRef, Boolean(isOpen && staff), (e) => {
+    if (!e.defaultPrevented) onClose?.();
+  });
 
   // Check if target is current logged-in user
   const isSelf = useMemo(() => {
@@ -134,20 +142,27 @@ export default function SuspendStaffModal({
 
   return (
     <div className="fixed inset-0 z-[260] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn">
-      <div className="bg-white w-full max-w-lg rounded-3xl p-6 sm:p-7 shadow-2xl border border-slate-100 space-y-5 animate-scaleUp max-h-[90vh] overflow-y-auto">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="bg-white w-full max-w-lg rounded-3xl p-6 sm:p-7 shadow-2xl border border-slate-100 space-y-5 animate-scaleUp max-h-[92dvh] overflow-y-auto"
+      >
         {/* Header */}
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
               isCurrentlyBanned ? 'bg-amber-50 text-amber-600' : 'bg-rose-50 text-rose-600'
             }`}>
-              {isCurrentlyBanned ? <ShieldAlert className="w-6 h-6" /> : <UserX className="w-6 h-6" />}
+              {isCurrentlyBanned ? <ShieldAlert className="w-6 h-6" aria-hidden="true" /> : <UserX className="w-6 h-6" aria-hidden="true" />}
             </div>
             <div>
-              <h3 className="text-lg font-black text-slate-900">
+              <h2 id={titleId} className="text-lg font-black text-slate-900">
                 {isCurrentlyBanned ? 'จัดการสถานะระงับผู้ใช้' : 'ระงับการใช้งานพนักงาน'}
-              </h3>
-              <p className="text-xs text-slate-400">
+              </h2>
+              <p className="text-xs text-slate-500">
                 เตะผู้ใช้ออกจากระบบทันที และบล็อกการเข้าสู่ระบบ
               </p>
             </div>
@@ -155,9 +170,10 @@ export default function SuspendStaffModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition cursor-pointer"
+            aria-label="ปิดหน้าต่าง"
+            className="p-2 text-slate-500 hover:text-slate-700 rounded-full hover:bg-slate-100 transition active:scale-95 cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
@@ -172,7 +188,7 @@ export default function SuspendStaffModal({
                 <span>{staff.name || staff.username}</span>
                 {staff.nickname && <span className="text-xs text-slate-500">({staff.nickname})</span>}
               </div>
-              <div className="text-xs text-slate-400 font-mono">
+              <div className="text-xs text-slate-500 font-mono">
                 รหัส: {staff.id || staff.staff_code} • @{staff.username}
               </div>
             </div>
@@ -216,9 +232,9 @@ export default function SuspendStaffModal({
               type="button"
               disabled={isProcessing}
               onClick={handleApplyUnban}
-              className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs sm:text-sm transition shadow-sm flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white rounded-xl font-bold text-xs sm:text-sm transition shadow-sm flex items-center justify-center gap-2 cursor-pointer"
             >
-              <UserCheck className="w-4 h-4" />
+              <UserCheck className="w-4 h-4" aria-hidden="true" />
               <span>ปลดระงับการใช้งานทันที (ให้เข้าสู่ระบบได้)</span>
             </button>
           </div>
@@ -284,10 +300,11 @@ export default function SuspendStaffModal({
 
             {/* Reason input */}
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
+              <label htmlFor={reasonId} className="block text-xs font-bold text-slate-700 mb-1">
                 ระบุเหตุผลการระงับ (จะแสดงให้พนักงานเห็นในหน้าจอแจ้งเตือน)
               </label>
               <input
+                id={reasonId}
                 type="text"
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
@@ -301,7 +318,7 @@ export default function SuspendStaffModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs sm:text-sm transition cursor-pointer"
+                className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 active:scale-[0.98] text-slate-700 font-bold rounded-xl text-xs sm:text-sm transition cursor-pointer"
               >
                 ยกเลิก
               </button>
@@ -309,9 +326,9 @@ export default function SuspendStaffModal({
                 type="button"
                 disabled={isProcessing || isSelf}
                 onClick={handleApplySuspend}
-                className="flex-1 py-3 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-bold rounded-xl text-xs sm:text-sm transition shadow-md shadow-rose-200 flex items-center justify-center gap-2 cursor-pointer"
+                className="flex-1 py-3 bg-rose-600 hover:bg-rose-700 active:scale-[0.98] disabled:opacity-50 text-white font-bold rounded-xl text-xs sm:text-sm transition shadow-md shadow-rose-200 flex items-center justify-center gap-2 cursor-pointer"
               >
-                <UserX className="w-4 h-4" />
+                <UserX className="w-4 h-4" aria-hidden="true" />
                 <span>ยืนยันระงับ & เตะออก</span>
               </button>
             </div>

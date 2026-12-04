@@ -2,10 +2,10 @@
 
 export const themeColors = {
   violet: { 
-    label: 'Violet (ธีมหลัก #8B5CF6)', 
-    main: '#8b5cf6', hover: '#7c3aed', light: '#f5f3ff', textLight: '#8b5cf6',
-    gradientFrom: '#8b5cf6', gradientTo: '#7c3aed',
-    shadow: 'rgba(139, 92, 246, 0.35)' 
+    label: 'Violet (ธีมหลัก)', 
+    main: '#7c3aed', hover: '#6d28d9', light: '#f5f3ff', textLight: '#7c3aed',
+    gradientFrom: '#7c3aed', gradientTo: '#6d28d9',
+    shadow: 'rgba(124, 58, 237, 0.30)' 
   },
   rose: { 
     label: 'Rose', 
@@ -15,15 +15,15 @@ export const themeColors = {
   },
   emerald: { 
     label: 'Emerald', 
-    main: '#059669', hover: '#047857', light: '#ecfdf5', textLight: '#10b981',
-    gradientFrom: '#059669', gradientTo: '#14b8a6',
-    shadow: 'rgba(5, 150, 105, 0.25)' 
+    main: '#047857', hover: '#065f46', light: '#ecfdf5', textLight: '#047857',
+    gradientFrom: '#047857', gradientTo: '#0f766e',
+    shadow: 'rgba(4, 120, 87, 0.25)' 
   },
   amber: { 
     label: 'Amber', 
-    main: '#d97706', hover: '#b45309', light: '#fffbeb', textLight: '#f59e0b',
-    gradientFrom: '#d97706', gradientTo: '#ea580c',
-    shadow: 'rgba(217, 119, 6, 0.25)' 
+    main: '#b45309', hover: '#92400e', light: '#fffbeb', textLight: '#b45309',
+    gradientFrom: '#b45309', gradientTo: '#c2410c',
+    shadow: 'rgba(180, 83, 9, 0.25)' 
   },
   slate: { 
     label: 'Slate', 
@@ -41,13 +41,13 @@ export const themeColors = {
     label: 'Indigo', 
     main: '#4f46e5', hover: '#4338ca', light: '#eef2ff', textLight: '#6366f1',
     gradientFrom: '#4f46e5', gradientTo: '#7c3aed',
-    shadow: 'rgba(79, 70, 229, 0.25)'
+    shadow: 'rgba(79, 70, 229, 0.25)' 
   },
   rainbow: { 
     label: 'Rainbow', 
-    main: '#8b5cf6', hover: '#7c3aed', light: '#faf5ff', textLight: '#8b5cf6',
+    main: '#7c3aed', hover: '#6d28d9', light: '#faf5ff', textLight: '#7c3aed',
     gradientFrom: '#ec4899', gradientTo: '#3b82f6',
-    shadow: 'rgba(139, 92, 246, 0.25)',
+    shadow: 'rgba(124, 58, 237, 0.25)',
     isRainbow: true
   }
 };
@@ -64,9 +64,9 @@ export const colorPresets = [
 ];
 
 export const systemStatusTypes = [
-  { value: 'completed', label: 'งานเสร็จสิ้น', color: 'text-emerald-600 bg-emerald-50' },
-  { value: 'active', label: 'กำลังดำเนินการ', color: 'text-blue-600 bg-blue-50' },
-  { value: 'pending', label: 'รอดำเนินการ', color: 'text-amber-600 bg-amber-50' },
-  { value: 'cancelled', label: 'ยกเลิก/มีปัญหา', color: 'text-rose-600 bg-rose-50' },
-  { value: 'declined', label: 'ลูกค้าไม่อนุมัติ', color: 'text-gray-600 bg-gray-50' }
+  { value: 'completed', label: 'งานเสร็จสิ้น', color: 'text-emerald-800 bg-emerald-50' },
+  { value: 'active', label: 'กำลังดำเนินการ', color: 'text-blue-700 bg-blue-50' },
+  { value: 'pending', label: 'รอดำเนินการ', color: 'text-amber-800 bg-amber-50' },
+  { value: 'cancelled', label: 'ยกเลิก/มีปัญหา', color: 'text-rose-700 bg-rose-50' },
+  { value: 'declined', label: 'ลูกค้าไม่อนุมัติ', color: 'text-slate-700 bg-slate-100' }
 ];

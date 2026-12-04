@@ -674,7 +674,7 @@ export default function PersonPicker({
                         <div className="flex items-center gap-1.5 truncate">
                           <span className="text-sm font-bold text-slate-800 truncate">{person.name}</span>
                           {person.code && (
-                            <span className="text-[10px] bg-slate-100 text-slate-500 px-1 py-0.2 rounded font-mono shrink-0">
+                            <span className="text-xs bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-mono shrink-0">
                               {person.code}
                             </span>
                           )}

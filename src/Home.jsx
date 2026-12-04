@@ -11,7 +11,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Image as ImageIcon,
-  X,
   LogIn,
   LogOut,
   RefreshCw,
@@ -20,7 +19,9 @@ import {
 } from 'lucide-react';
 import ModernDateTimePicker from './components/common/ModernDateTimePicker';
 import Toast from './components/common/Toast';
+import ImageViewer from './components/common/ImageViewer';
 import { processImageUrl } from './utils/formatters';
+import { sanitizeUserError } from './utils/sanitizeUserError';
 import {
   loadMyOwnPayrollBundleLocalFirst,
   mergeProjectWageItems,
@@ -106,7 +107,8 @@ const Home = ({ userProfile = null, activities = [], shopInfo = {}, isActive = t
 
   const [bundle, setBundle] = useState({ ledgerEntries: [], remoteProjectWages: [] });
   const [attendanceRows, setAttendanceRows] = useState([]);
-  const [isSyncing, setIsSyncing] = useState(false);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(() => Boolean(isActive && myStaffId));
   const [clockBusy, setClockBusy] = useState(false);
   const [headerSlotEl, setHeaderSlotEl] = useState(null);
 
@@ -150,6 +152,7 @@ const Home = ({ userProfile = null, activities = [], shopInfo = {}, isActive = t
         ]);
       } finally {
         setIsSyncing(false);
+        setHasLoaded(true);
       }
     },
     [myStaffId, selectedYearMonth, todayStr]
@@ -238,7 +241,7 @@ const Home = ({ userProfile = null, activities = [], shopInfo = {}, isActive = t
     } catch (err) {
       setToast({
         type: 'error',
-        message: err?.message || 'ไม่สามารถบันทึกเวลาเข้างานได้ กรุณาลองใหม่'
+        message: sanitizeUserError(err, 'ไม่สามารถบันทึกเวลาเข้างานได้ กรุณาลองใหม่')
       });
     } finally {
       setClockBusy(false);
@@ -265,14 +268,14 @@ const Home = ({ userProfile = null, activities = [], shopInfo = {}, isActive = t
     } catch (err) {
       setToast({
         type: 'error',
-        message: err?.message || 'ไม่สามารถบันทึกเวลาออกงานได้ กรุณาลองใหม่'
+        message: sanitizeUserError(err, 'ไม่สามารถบันทึกเวลาออกงานได้ กรุณาลองใหม่')
       });
     } finally {
       setClockBusy(false);
     }
   };
 
-  const timeline = statement.timeline || [];
+  const timeline = useMemo(() => statement.timeline || [], [statement.timeline]);
 
   const counts = useMemo(() => {
     let unpaid = 0;
@@ -381,17 +384,26 @@ const Home = ({ userProfile = null, activities = [], shopInfo = {}, isActive = t
         )
       : null;
 
+  const showInitialSkeleton = !hasLoaded && isSyncing;
+
   return (
     <div className="min-h-full bg-slate-50/70 pb-28 md:pb-12">
       {headerAttendancePortal}
 
       <div className="w-full px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-6 space-y-4">
         {/* ROW 1: Full-Width Hero Wallet Card */}
-        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 via-violet-600 to-purple-700 text-white shadow-[0_14px_40px_-12px_rgba(79,70,229,0.5)] ring-1 ring-white/20 p-5 sm:p-7">
+        <section
+          className="relative overflow-hidden rounded-3xl ring-1 ring-white/20 p-5 sm:p-7"
+          style={{
+            background: 'var(--theme-logo-bg)',
+            color: 'var(--theme-on-main)',
+            boxShadow: '0 14px 40px -12px var(--theme-shadow)'
+          }}
+        >
           {/* Decorative Glass Circles */}
           <div className="pointer-events-none absolute -top-16 -right-12 w-56 h-56 rounded-full bg-white/10 blur-2xl" />
-          <div className="pointer-events-none absolute -bottom-20 -left-14 w-64 h-64 rounded-full bg-fuchsia-400/20 blur-3xl" />
-          <div className="pointer-events-none absolute top-1/2 right-12 w-24 h-24 rounded-full border border-white/10 bg-white/5" />
+          <div className="pointer-events-none absolute -bottom-20 -left-14 w-64 h-64 rounded-full bg-white/10 blur-3xl" />
+          <div className="pointer-events-none absolute top-1/2 right-12 w-24 h-24 rounded-full border border-current/10 bg-white/5" />
 
           <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
             {/* Left: Greeting + Staff Info + Hero Balance */}
@@ -399,16 +411,16 @@ const Home = ({ userProfile = null, activities = [], shopInfo = {}, isActive = t
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h1 className="text-lg sm:text-xl font-bold tracking-tight truncate">
+                    <h2 className="text-lg sm:text-xl font-bold tracking-tight truncate">
                       สวัสดี, {displayName}
-                    </h1>
+                    </h2>
                     {myStaffId && (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white/15 border border-white/20 text-white/95 backdrop-blur-sm">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-white/15 border border-current/20 backdrop-blur-sm">
                         {myStaffId}
                       </span>
                     )}
                   </div>
-                  <p className="text-xs sm:text-sm text-indigo-100/90 mt-0.5 flex items-center gap-1.5">
+                  <p className="text-xs sm:text-sm opacity-85 mt-0.5 flex items-center gap-1.5">
                     <span>{roleLabel}</span>
                     {shopInfo?.name ? (
                       <>
@@ -426,16 +438,19 @@ const Home = ({ userProfile = null, activities = [], shopInfo = {}, isActive = t
                     onClick={() => refreshData(true)}
                     disabled={isSyncing}
                     title="รีเฟรชข้อมูล"
-                    className="p-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white transition active:scale-95 disabled:opacity-60"
+                    aria-label="รีเฟรชข้อมูล"
+                    className="min-w-11 min-h-11 inline-flex items-center justify-center rounded-xl bg-white/15 hover:bg-white/25 border border-current/20 transition active:scale-95 disabled:opacity-60 cursor-pointer"
                   >
-                    <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
+                    <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} aria-hidden="true" />
                   </button>
                   <button
                     type="button"
                     onClick={() => setHideAmounts((v) => !v)}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-xs font-semibold text-white backdrop-blur-sm transition active:scale-95"
+                    aria-label={hideAmounts ? 'แสดงยอดเงิน' : 'ซ่อนยอดเงิน'}
+                    aria-pressed={hideAmounts}
+                    className="min-w-11 min-h-11 inline-flex items-center justify-center gap-1.5 px-3 rounded-xl bg-white/15 hover:bg-white/25 border border-current/20 text-xs font-semibold backdrop-blur-sm transition active:scale-95 cursor-pointer"
                   >
-                    {hideAmounts ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                    {hideAmounts ? <Eye className="w-4 h-4" aria-hidden="true" /> : <EyeOff className="w-4 h-4" aria-hidden="true" />}
                     <span className="hidden sm:inline">
                       {hideAmounts ? 'แสดงยอด' : 'ซ่อนยอด'}
                     </span>
@@ -444,86 +459,125 @@ const Home = ({ userProfile = null, activities = [], shopInfo = {}, isActive = t
               </div>
 
               <div>
-                <p className="text-xs sm:text-sm font-medium text-indigo-100/90">
-                  {heroLabel}
-                </p>
-                <div className="mt-1 flex items-baseline gap-2.5 flex-wrap">
-                  <span className="text-3xl sm:text-5xl font-extrabold tracking-tight tabular-nums leading-none">
-                    {formatMoney(statement.closingBalance)}
-                  </span>
-                </div>
-
-                {statement.priorCarryOver !== 0 && (
-                  <div className="mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-xs font-medium text-white/95 backdrop-blur-sm">
-                    <Sparkles className="w-3.5 h-3.5 text-amber-200 shrink-0" />
-                    <span>
-                      {statement.priorCarryOver > 0
-                        ? `ยอดยกมาจากงวดก่อน ${formatMoney(statement.priorCarryOver, { signed: true })}`
-                        : `เบิกล่วงหน้ายกมาหัก ${formatMoney(statement.priorCarryOver, { signed: true })}`}
-                    </span>
+                {showInitialSkeleton ? (
+                  <div className="space-y-2.5 animate-pulse" aria-busy="true" aria-label="กำลังโหลดยอดค่าจ้าง">
+                    <div className="h-4 w-44 rounded-lg bg-current/20" />
+                    <div className="h-10 sm:h-12 w-48 sm:w-64 rounded-xl bg-current/25" />
                   </div>
+                ) : (
+                  <>
+                    <p className="text-xs sm:text-sm font-medium opacity-85">
+                      {heroLabel}
+                    </p>
+                    <div className="mt-1 flex items-baseline gap-2.5 flex-wrap">
+                      <span className="text-3xl sm:text-5xl font-extrabold tracking-tight tabular-nums leading-none">
+                        {formatMoney(statement.closingBalance)}
+                      </span>
+                    </div>
+
+                    {statement.priorCarryOver !== 0 && (
+                      <div className="mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 border border-current/20 text-xs font-medium backdrop-blur-sm">
+                        <Sparkles className="w-3.5 h-3.5 opacity-90 shrink-0" aria-hidden="true" />
+                        <span>
+                          {statement.priorCarryOver > 0
+                            ? `ยอดยกมาจากงวดก่อน ${formatMoney(statement.priorCarryOver, { signed: true })}`
+                            : `เบิกล่วงหน้ายกมาหัก ${formatMoney(statement.priorCarryOver, { signed: true })}`}
+                        </span>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             </div>
 
             {/* Right: Desktop Utility Buttons + 3-Column Mini-Summary Strip */}
-            <div className="lg:min-w-[440px] xl:min-w-[520px] flex flex-col gap-3">
+            <div className="lg:w-[380px] xl:w-[480px] shrink-0 flex flex-col gap-3">
               <div className="hidden lg:flex items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => refreshData(true)}
                   disabled={isSyncing}
                   title="รีเฟรชข้อมูล"
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-xs font-semibold text-white backdrop-blur-sm transition active:scale-95 disabled:opacity-60"
+                  aria-label="รีเฟรชข้อมูล"
+                  className="min-h-11 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-current/20 text-xs font-semibold backdrop-blur-sm transition active:scale-95 disabled:opacity-60 cursor-pointer"
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+                  <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} aria-hidden="true" />
                   <span>รีเฟรช</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setHideAmounts((v) => !v)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-xs font-semibold text-white backdrop-blur-sm transition active:scale-95"
+                  aria-label={hideAmounts ? 'แสดงยอดเงิน' : 'ซ่อนยอดเงิน'}
+                  aria-pressed={hideAmounts}
+                  className="min-h-11 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-current/20 text-xs font-semibold backdrop-blur-sm transition active:scale-95 cursor-pointer"
                 >
-                  {hideAmounts ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                  {hideAmounts ? <Eye className="w-3.5 h-3.5" aria-hidden="true" /> : <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />}
                   <span>{hideAmounts ? 'แสดงยอด' : 'ซ่อนยอด'}</span>
                 </button>
               </div>
 
-              <div className="grid grid-cols-3 divide-x divide-white/15 rounded-2xl bg-white/12 border border-white/15 backdrop-blur-md">
+              <div className="grid grid-cols-3 divide-x divide-current/15 rounded-2xl bg-white/12 border border-current/15 backdrop-blur-md">
                 <div className="px-2.5 sm:px-4 py-3 text-center sm:text-left">
-                  <p className="text-[11px] sm:text-xs text-indigo-100/85 font-medium truncate">
+                  <p className="text-xs opacity-85 font-medium truncate">
                     เหมาทั้งวัน
                   </p>
-                  <p className="text-xs sm:text-sm font-bold tabular-nums mt-0.5 truncate">
-                    {formatMoney(statement.dailyTotal)}
-                  </p>
-                  <p className="text-[10px] sm:text-[11px] text-indigo-100/75 mt-0.5">
-                    {statement.dailyCount} วัน
-                  </p>
+                  {showInitialSkeleton ? (
+                    <div className="mt-1.5 space-y-1.5 animate-pulse">
+                      <div className="h-4 w-16 rounded bg-current/20 mx-auto sm:mx-0" />
+                      <div className="h-3 w-10 rounded bg-current/15 mx-auto sm:mx-0" />
+                    </div>
+                  ) : (
+                    <>
+                      <p className="text-xs sm:text-sm font-bold tabular-nums mt-0.5 truncate">
+                        {formatMoney(statement.dailyTotal)}
+                      </p>
+                      <p className="text-xs opacity-75 mt-0.5 tabular-nums">
+                        {statement.dailyCount} วัน
+                      </p>
+                    </>
+                  )}
                 </div>
 
                 <div className="px-2.5 sm:px-4 py-3 text-center sm:text-left">
-                  <p className="text-[11px] sm:text-xs text-indigo-100/85 font-medium truncate">
+                  <p className="text-xs opacity-85 font-medium truncate">
                     รายโปรเจกต์
                   </p>
-                  <p className="text-xs sm:text-sm font-bold tabular-nums mt-0.5 truncate">
-                    {formatMoney(statement.projectTotal)}
-                  </p>
-                  <p className="text-[10px] sm:text-[11px] text-indigo-100/75 mt-0.5">
-                    {statement.projectCount} งาน
-                  </p>
+                  {showInitialSkeleton ? (
+                    <div className="mt-1.5 space-y-1.5 animate-pulse">
+                      <div className="h-4 w-16 rounded bg-current/20 mx-auto sm:mx-0" />
+                      <div className="h-3 w-10 rounded bg-current/15 mx-auto sm:mx-0" />
+                    </div>
+                  ) : (
+                    <>
+                      <p className="text-xs sm:text-sm font-bold tabular-nums mt-0.5 truncate">
+                        {formatMoney(statement.projectTotal)}
+                      </p>
+                      <p className="text-xs opacity-75 mt-0.5 tabular-nums">
+                        {statement.projectCount} งาน
+                      </p>
+                    </>
+                  )}
                 </div>
 
                 <div className="px-2.5 sm:px-4 py-3 text-center sm:text-left">
-                  <p className="text-[11px] sm:text-xs text-indigo-100/85 font-medium truncate">
+                  <p className="text-xs opacity-85 font-medium truncate">
                     รับ/เบิกไปแล้ว
                   </p>
-                  <p className="text-xs sm:text-sm font-bold tabular-nums mt-0.5 truncate">
-                    {formatMoney(totalReceivedOrAdvanced, { negative: true })}
-                  </p>
-                  <p className="text-[10px] sm:text-[11px] text-indigo-100/75 mt-0.5">
-                    {statement.paidDirectlyCount + statement.advanceCount + statement.settlementCount} รายการ
-                  </p>
+                  {showInitialSkeleton ? (
+                    <div className="mt-1.5 space-y-1.5 animate-pulse">
+                      <div className="h-4 w-16 rounded bg-current/20 mx-auto sm:mx-0" />
+                      <div className="h-3 w-12 rounded bg-current/15 mx-auto sm:mx-0" />
+                    </div>
+                  ) : (
+                    <>
+                      <p className="text-xs sm:text-sm font-bold tabular-nums mt-0.5 truncate">
+                        {formatMoney(totalReceivedOrAdvanced, { negative: true })}
+                      </p>
+                      <p className="text-xs opacity-75 mt-0.5 tabular-nums">
+                        {statement.paidDirectlyCount + statement.advanceCount + statement.settlementCount} รายการ
+                      </p>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -603,7 +657,7 @@ const Home = ({ userProfile = null, activities = [], shopInfo = {}, isActive = t
                   key={tab.id}
                   type="button"
                   onClick={() => setStatusFilter(tab.id)}
-                  className={`px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap transition border ${
+                  className={`px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap transition active:scale-[0.98] cursor-pointer border ${
                     active
                       ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
                       : 'bg-white text-slate-600 border-slate-200/90 hover:border-slate-300 hover:text-slate-900'
@@ -621,9 +675,10 @@ const Home = ({ userProfile = null, activities = [], shopInfo = {}, isActive = t
               type="button"
               onClick={() => shiftMonth(-1)}
               title="เดือนก่อนหน้า"
-              className="p-2 rounded-xl bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition shrink-0"
+              aria-label="เดือนก่อนหน้า"
+              className="min-w-11 min-h-11 inline-flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 active:scale-[0.98] transition shrink-0 cursor-pointer"
             >
-              <ChevronLeft className="w-4 h-4" />
+              <ChevronLeft className="w-4 h-4" aria-hidden="true" />
             </button>
             <div className="flex-1 sm:w-44">
               <ModernDateTimePicker
@@ -639,9 +694,10 @@ const Home = ({ userProfile = null, activities = [], shopInfo = {}, isActive = t
               type="button"
               onClick={() => shiftMonth(1)}
               title="เดือนถัดไป"
-              className="p-2 rounded-xl bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition shrink-0"
+              aria-label="เดือนถัดไป"
+              className="min-w-11 min-h-11 inline-flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 active:scale-[0.98] transition shrink-0 cursor-pointer"
             >
-              <ChevronRight className="w-4 h-4" />
+              <ChevronRight className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
         </section>
@@ -652,20 +708,38 @@ const Home = ({ userProfile = null, activities = [], shopInfo = {}, isActive = t
             <h2 className="text-sm font-bold text-slate-800">
               รายการเคลื่อนไหวค่าจ้าง
             </h2>
-            <span className="text-xs font-semibold text-slate-400">
-              {filteredTimeline.length} รายการ
+            <span className="text-xs font-semibold text-slate-500 tabular-nums">
+              {showInitialSkeleton ? 'กำลังโหลด...' : `${filteredTimeline.length} รายการ`}
             </span>
           </div>
 
-          {filteredTimeline.length === 0 ? (
+          {showInitialSkeleton ? (
+            <div className="divide-y divide-slate-100" aria-busy="true" aria-label="กำลังโหลดรายการเคลื่อนไหวค่าจ้าง">
+              {[0, 1, 2, 3].map((idx) => (
+                <div key={idx} className="px-4 sm:px-6 py-4 flex items-start justify-between gap-3 animate-pulse">
+                  <div className="flex items-start gap-3 sm:gap-3.5 flex-1 min-w-0">
+                    <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-slate-200/80 shrink-0 mt-0.5" />
+                    <div className="flex-1 space-y-2 py-0.5">
+                      <div className="h-4 w-44 sm:w-56 rounded-lg bg-slate-200/80" />
+                      <div className="h-3 w-28 sm:w-36 rounded-md bg-slate-100" />
+                    </div>
+                  </div>
+                  <div className="shrink-0 flex flex-col items-end gap-2">
+                    <div className="h-4 w-16 rounded-lg bg-slate-200/80" />
+                    <div className="h-5 w-14 rounded-full bg-slate-100" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : filteredTimeline.length === 0 ? (
             <div className="py-14 px-6 text-center">
               <div className="w-14 h-14 mx-auto rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3">
-                <Receipt className="w-7 h-7" />
+                <Receipt className="w-7 h-7" aria-hidden="true" />
               </div>
               <p className="text-sm font-bold text-slate-700">
                 ยังไม่มีรายการค่าจ้างในงวดนี้
               </p>
-              <p className="text-xs text-slate-400 mt-1">
+              <p className="text-xs text-slate-500 mt-1">
                 {statusFilter !== 'all'
                   ? 'ลองเปลี่ยนตัวกรองด้านบนเพื่อดูรายการประเภทอื่น'
                   : 'เมื่อมีการบันทึกค่าแรงหรือโอนเงิน รายการจะแสดงที่นี่อัตโนมัติ'}
@@ -736,7 +810,7 @@ const Home = ({ userProfile = null, activities = [], shopInfo = {}, isActive = t
                             {title}
                           </p>
                           {ev.voucherNo && (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200/80 tabular-nums">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200/80 tabular-nums">
                               {ev.voucherNo}
                             </span>
                           )}
@@ -749,7 +823,7 @@ const Home = ({ userProfile = null, activities = [], shopInfo = {}, isActive = t
                         )}
 
                         <div className="mt-1.5 flex items-center gap-2 flex-wrap">
-                          <span className="text-[11px] font-medium text-slate-400">
+                          <span className="text-xs font-medium text-slate-500">
                             {formatThaiDate(ev.date, 'short')}
                           </span>
 
@@ -767,9 +841,9 @@ const Home = ({ userProfile = null, activities = [], shopInfo = {}, isActive = t
                                   }`
                                 })
                               }
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold transition"
+                              className="inline-flex items-center gap-1.5 min-h-9 px-3 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition active:scale-[0.98] cursor-pointer"
                             >
-                              <ImageIcon className="w-3 h-3" />
+                              <ImageIcon className="w-3.5 h-3.5" aria-hidden="true" />
                               <span>ดูสลิป</span>
                             </button>
                           )}
@@ -785,20 +859,20 @@ const Home = ({ userProfile = null, activities = [], shopInfo = {}, isActive = t
 
                       {isWork ? (
                         ev.payoutStatus === 'paid' ? (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/70">
                             รับแล้ว
                           </span>
                         ) : (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200/80">
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200/80">
                             รอรับเงิน
                           </span>
                         )
                       ) : isSettlement ? (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/70">
                           เคลียร์ยอดแล้ว
                         </span>
                       ) : (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-violet-50 text-violet-700 border border-violet-200/70">
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-violet-50 text-violet-700 border border-violet-200/70">
                           เบิกล่วงหน้า
                         </span>
                       )}
@@ -812,42 +886,18 @@ const Home = ({ userProfile = null, activities = [], shopInfo = {}, isActive = t
       </div>
 
       {/* Slip Image Lightbox Modal */}
-      {slipLightbox &&
-        createPortal(
-          <div
-            onClick={() => setSlipLightbox(null)}
-            className="fixed inset-0 z-[200] bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4 backdrop-animate-in"
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="relative w-full max-w-md bg-white rounded-3xl overflow-hidden shadow-2xl border border-white/20 modal-animate-in"
-            >
-              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-slate-900 truncate">
-                    {slipLightbox.title}
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">{slipLightbox.subtitle}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSlipLightbox(null)}
-                  className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition shrink-0"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-              <div className="p-4 bg-slate-50 flex items-center justify-center max-h-[72vh] overflow-auto">
-                <img
-                  src={slipLightbox.url}
-                  alt={slipLightbox.title}
-                  className="max-w-full max-h-[65vh] rounded-2xl object-contain shadow-sm"
-                />
-              </div>
-            </div>
-          </div>,
-          document.body
-        )}
+      {slipLightbox && (
+        <ImageViewer
+          images={[slipLightbox.url]}
+          initialIndex={0}
+          title={
+            slipLightbox.subtitle
+              ? `สลิป · ${slipLightbox.title} (${slipLightbox.subtitle})`
+              : `สลิป · ${slipLightbox.title}`
+          }
+          onClose={() => setSlipLightbox(null)}
+        />
+      )}
 
       {/* Toast Notification */}
       {toast && (

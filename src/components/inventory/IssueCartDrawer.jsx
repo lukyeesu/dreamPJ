@@ -721,7 +721,7 @@ export default function IssueCartDrawer({
                     value={workTitle}
                     onChange={(e) => setWorkTitle(e.target.value)}
                     placeholder="ชื่องานผลิต เช่น ช่อดอกไม้รับปริญญา 10 ช่อ"
-                    className="w-full px-2.5 py-1.5 text-sm bg-white border border-slate-200 rounded-lg outline-hidden min-h-[44px]"
+                    className="w-full px-2.5 py-1.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--theme-main)]/40 focus-visible:border-[var(--theme-main)] min-h-[44px]"
                   />
 
                   <div className="space-y-1.5">
@@ -736,7 +736,7 @@ export default function IssueCartDrawer({
                             setWorkLines(updated);
                           }}
                           placeholder="รายละเอียดชิ้นงาน"
-                          className="flex-1 px-2 py-1 text-sm bg-white border border-slate-200 rounded-lg outline-hidden min-h-[44px]"
+                          className="flex-1 px-2 py-1 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--theme-main)]/40 focus-visible:border-[var(--theme-main)] min-h-[44px]"
                         />
                         <input
                           type="number"
@@ -747,7 +747,7 @@ export default function IssueCartDrawer({
                             updated[idx].requiredQty = e.target.value;
                             setWorkLines(updated);
                           }}
-                          className="w-14 px-1.5 py-1 text-sm bg-white border border-slate-200 rounded-lg text-center outline-hidden min-h-[44px]"
+                          className="w-14 px-1.5 py-1 text-sm bg-white border border-slate-200 rounded-lg text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--theme-main)]/40 focus-visible:border-[var(--theme-main)] min-h-[44px]"
                         />
                         <input
                           type="text"
@@ -757,7 +757,7 @@ export default function IssueCartDrawer({
                             updated[idx].unit = e.target.value;
                             setWorkLines(updated);
                           }}
-                          className="w-12 px-1.5 py-1 text-sm bg-white border border-slate-200 rounded-lg text-center outline-hidden min-h-[44px]"
+                          className="w-12 px-1.5 py-1 text-sm bg-white border border-slate-200 rounded-lg text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--theme-main)]/40 focus-visible:border-[var(--theme-main)] min-h-[44px]"
                         />
                       </div>
                     ))}

@@ -468,7 +468,7 @@ export default function GameBackpackGrid({
   };
 
   return (
-    <div className="space-y-4 pb-24 md:pb-4">
+    <div className="space-y-4 pb-6 md:pb-4">
       {/* ===================================================================== */}
       {/* 1. HEADER-INTEGRATED SEARCH & CATEGORY FILTER PORTAL                   */}
       {/* ===================================================================== */}
@@ -519,7 +519,7 @@ export default function GameBackpackGrid({
                   <Icon className="w-3.5 h-3.5 shrink-0" />
                   <span>{tab.label}</span>
                   <span
-                    className={`px-1.5 py-0.2 rounded-full text-[11px] tabular-nums ${
+                    className={`px-1.5 py-0.5 rounded-full text-xs tabular-nums ${
                       active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
                     }`}
                   >
@@ -621,11 +621,11 @@ export default function GameBackpackGrid({
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-bold text-sm text-slate-900 truncate">{bag.title}</span>
                       {bag.hasAnyGreyedOut ? (
-                        <span className="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[11px] font-bold">
+                        <span className="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-xs font-bold">
                           มีของไม่ว่าง {bag.greyedOutCount} ชิ้น
                         </span>
                       ) : (
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
                           พร้อมออกงาน
                         </span>
                       )}
@@ -943,7 +943,7 @@ export default function GameBackpackGrid({
             <h3 className="text-sm font-extrabold text-slate-800 tracking-tight whitespace-nowrap">
               {title}
             </h3>
-            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-bold tabular-nums">
+            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-bold tabular-nums">
               {count}
             </span>
             <div className="h-px flex-1 bg-slate-200/80" />
@@ -1006,7 +1006,7 @@ export default function GameBackpackGrid({
                     <button
                       type="button"
                       onClick={() => onOpenAddUnit?.(item)}
-                      className="px-1.5 py-1 rounded-lg bg-slate-100/90 hover:bg-violet-100 text-slate-700 hover:text-violet-800 text-[10px] font-bold transition cursor-pointer"
+                      className="px-1.5 py-1 rounded-lg bg-slate-100/90 hover:bg-violet-100 text-slate-700 hover:text-violet-800 text-xs font-bold transition cursor-pointer"
                         title="เพิ่มรหัสประจำชิ้น เช่น SC-001"
                       >
                         +รหัส
@@ -1051,7 +1051,7 @@ export default function GameBackpackGrid({
                     {item.name}
                   </h4>
 
-                  <div className="mt-1 flex flex-wrap items-center justify-center gap-1 text-[11px] text-slate-500">
+                  <div className="mt-1 flex flex-wrap items-center justify-center gap-1 text-xs text-slate-500">
                     {catName && <span>{catName}</span>}
                     {item.storage_location && (
                       <span>{catName ? `· ${item.storage_location}` : item.storage_location}</span>
@@ -1059,7 +1059,7 @@ export default function GameBackpackGrid({
                   </div>
 
                   {recentAdded > 0 && (
-                    <span className="mt-1 text-[11px] font-bold text-emerald-700">
+                    <span className="mt-1 text-xs font-bold text-emerald-700">
                       เพิ่งเติม +{recentAdded} {item.unit || 'ชิ้น'}
                     </span>
                   )}
@@ -1074,14 +1074,15 @@ export default function GameBackpackGrid({
                     <div className="w-full flex items-center justify-between bg-white rounded-xl p-1 border border-violet-300">
                       <button
                         type="button"
-                        onClick={() => {
+                        onClick={(e) => {
+                          e.stopPropagation();
                           if (isTool) {
                             onTapPickItem?.(item);
                           } else {
                             onUpdateBagItemQty?.(item.id, Number(picked.quantity) - 1);
                           }
                         }}
-                        className="w-7 h-7 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-800 cursor-pointer"
+                        className="w-9 h-9 sm:w-8 sm:h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-800 cursor-pointer"
                       >
                         <Minus className="w-3.5 h-3.5" />
                       </button>
@@ -1093,10 +1094,11 @@ export default function GameBackpackGrid({
                       {!isTool ? (
                         <button
                           type="button"
-                          onClick={() =>
-                            onUpdateBagItemQty?.(item.id, Math.min(availableQty, Number(picked.quantity) + 1))
-                          }
-                          className="w-7 h-7 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-800 cursor-pointer"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onUpdateBagItemQty?.(item.id, Math.min(availableQty, Number(picked.quantity) + 1));
+                          }}
+                          className="w-9 h-9 sm:w-8 sm:h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-800 cursor-pointer"
                         >
                           <Plus className="w-3.5 h-3.5" />
                         </button>
@@ -1106,7 +1108,7 @@ export default function GameBackpackGrid({
                     </div>
                   ) : (
                     <>
-                      <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">
+                      <span className="text-xs font-semibold text-slate-500 whitespace-nowrap">
                         {!canBorrowTools ? 'ดูอย่างเดียว' : isOut ? 'ของหมด' : 'แตะเพื่อหยิบ'}
                       </span>
                       {!isTool ? (
@@ -1129,7 +1131,7 @@ export default function GameBackpackGrid({
                         <button
                           type="button"
                           onClick={() => onOpenPrintItem?.(item)}
-                          className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition cursor-pointer"
+                          className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer"
                         >
                           QR
                         </button>
@@ -1184,12 +1186,12 @@ export default function GameBackpackGrid({
                             ฿{(bn.availableCount * bn.denomination).toLocaleString()}
                           </div>
                           {bn.foldingCount > 0 && (
-                            <div className="mt-1 text-[11px] font-semibold text-slate-700">
+                            <div className="mt-1 text-xs font-semibold text-slate-700">
                               กำลังพับอยู่ {bn.foldingCount} ใบ
                             </div>
                           )}
                           {recentAdded > 0 && (
-                            <div className="mt-1 text-[11px] font-bold text-emerald-700">
+                            <div className="mt-1 text-xs font-bold text-emerald-700">
                               เพิ่งเติม +{recentAdded} ใบ
                             </div>
                           )}
@@ -1203,10 +1205,11 @@ export default function GameBackpackGrid({
                             <div className="w-full flex items-center justify-between bg-white rounded-xl p-1 border border-violet-300">
                               <button
                                 type="button"
-                                onClick={() =>
-                                  onUpdateCashLine?.(bn.denomination, Math.max(0, Number(pickedCash.noteCount) - 10))
-                                }
-                                className="w-7 h-7 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-800 cursor-pointer"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onUpdateCashLine?.(bn.denomination, Math.max(0, Number(pickedCash.noteCount) - 10));
+                                }}
+                                className="w-9 h-9 sm:w-8 sm:h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-800 cursor-pointer"
                               >
                                 <Minus className="w-3.5 h-3.5" />
                               </button>
@@ -1215,20 +1218,21 @@ export default function GameBackpackGrid({
                               </span>
                               <button
                                 type="button"
-                                onClick={() =>
+                                onClick={(e) => {
+                                  e.stopPropagation();
                                   onUpdateCashLine?.(
                                     bn.denomination,
                                     Math.min(bn.availableCount, Number(pickedCash.noteCount) + 10)
-                                  )
-                                }
-                                className="w-7 h-7 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-800 cursor-pointer"
+                                  );
+                                }}
+                                className="w-9 h-9 sm:w-8 sm:h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-800 cursor-pointer"
                               >
                                 <Plus className="w-3.5 h-3.5" />
                               </button>
                             </div>
                           ) : (
                             <>
-                              <span className="text-[11px] font-semibold text-slate-600">
+                              <span className="text-xs font-semibold text-slate-600">
                                 {bn.availableCount > 0 ? 'แตะเพื่อหยิบ' : 'หมดคลัง'}
                               </span>
                               <button

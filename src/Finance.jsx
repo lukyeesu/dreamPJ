@@ -61,6 +61,8 @@ import Toast from './components/common/Toast';
 import ConfirmDialog from './components/common/ConfirmDialog';
 import StatusDropdown from './components/common/StatusDropdown';
 import { useModalCloseGuard } from './hooks/useModalCloseGuard';
+import { useMediaQuery } from './hooks/useMediaQuery';
+import { sanitizeUserError } from './utils/sanitizeUserError';
 import HelperPayrollView from './components/finance/HelperPayrollView';
 import { loadHelperPayrollBundleLocalFirst } from './services/helperPayrollService';
 import { useForm } from 'react-hook-form';
@@ -698,12 +700,8 @@ function Finance({
     });
   };
 
-  const [isMobileScreen, setIsMobileScreen] = useState(() => typeof window !== 'undefined' ? window.innerWidth < 768 : false);
-  useEffect(() => {
-    const handleResize = () => setIsMobileScreen(window.innerWidth < 768);
-    window.addEventListener('resize', handleResize, { passive: true });
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
+  const isDesktop = useMediaQuery('(min-width: 768px)');
+  const isMobileScreen = !isDesktop;
 
   const {
     requestClose: requestCloseEditTxModal,
@@ -1504,7 +1502,7 @@ function Finance({
       setIsEditTxModalOpen(false);
       showToast('บันทึกการแก้ไขเรียบร้อย', 'success');
     } catch (err) {
-      showToast('บันทึกการแก้ไขไม่สำเร็จ: ' + err.message, 'error');
+      showToast('บันทึกการแก้ไขไม่สำเร็จ: ' + sanitizeUserError(err, 'กรุณาลองใหม่อีกครั้ง'), 'error');
     } finally {
       setIsTxSaving(false);
     }
@@ -1560,7 +1558,7 @@ function Finance({
           if (onSaveActivity) onSaveActivity(clone);
           showToast(willVoid ? 'ยกเลิกรายการเรียบร้อย' : 'กู้คืนรายการเรียบร้อย', 'success');
         } catch (err) {
-          showToast('ยกเลิกรายการไม่สำเร็จ: ' + err.message, 'error');
+          showToast('ยกเลิกรายการไม่สำเร็จ: ' + sanitizeUserError(err, 'กรุณาลองใหม่อีกครั้ง'), 'error');
         } finally {
           setConfirmDialog(prev => ({ ...prev, isOpen: false }));
         }
@@ -1610,7 +1608,7 @@ function Finance({
           if (onSaveActivity) onSaveActivity(clone);
           showToast('ลบรายการเรียบร้อย', 'success');
         } catch (err) {
-          showToast('ลบรายการไม่สำเร็จ: ' + err.message, 'error');
+          showToast('ลบรายการไม่สำเร็จ: ' + sanitizeUserError(err, 'กรุณาลองใหม่อีกครั้ง'), 'error');
         } finally {
           setConfirmDialog(prev => ({ ...prev, isOpen: false }));
         }
@@ -1756,14 +1754,14 @@ function Finance({
       setIsAddTxModalOpen(false);
       resetTxForm(getDefaultNewTxForm());
       if (stockSyncWarning) {
-        showToast(`บันทึกรายจ่ายแล้ว แต่เติมของเข้าคลังไม่สำเร็จบางรายการ (${stockSyncWarning})`, 'warning');
+        showToast(`บันทึกรายจ่ายแล้ว แต่เติมของเข้าคลังไม่สำเร็จบางรายการ (${sanitizeUserError(stockSyncWarning, 'กรุณาตรวจสอบคลังพัสดุ')})`, 'warning');
       } else if (syncedStockCount > 0) {
         showToast(`บันทึกรายจ่าย ${validItems.length} รายการ และเติมของเข้ากระเป๋าคลังอัตโนมัติ ${syncedStockCount} รายการ เรียบร้อย`, 'success');
       } else {
         showToast(`บันทึก${formData.type === 'income' ? 'รายรับ' : 'รายจ่าย'} ${validItems.length} รายการ เรียบร้อย`, 'success');
       }
     } catch (err) {
-      showToast('เพิ่มรายการไม่สำเร็จ: ' + err.message, 'error');
+      showToast('เพิ่มรายการไม่สำเร็จ: ' + sanitizeUserError(err, 'กรุณาลองใหม่อีกครั้ง'), 'error');
     } finally {
       setIsTxSaving(false);
     }
@@ -2787,7 +2785,7 @@ function Finance({
   };
 
   return (
-    <div className="w-full flex flex-col gap-6 px-4 sm:px-8 lg:px-10 pt-4 pb-24 md:pb-10 font-sans">
+    <div className="w-full flex flex-col gap-6 px-4 sm:px-6 lg:px-8 pt-4 pb-6 md:pb-8 font-sans">
       {/* =========================================================================
           PRINT-ONLY STYLES & HEADER
          ========================================================================= */}
@@ -2860,19 +2858,20 @@ function Finance({
           TOP TOOLBAR & CONTROLS (Screen Only)
          ========================================================================= */}
       <div className="no-print flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pb-1">
-        {/* View Mode Toggle: Clean segmented control (Full-width 5-column grid on mobile, inline-flex on desktop) */}
-        <div className="grid grid-cols-5 sm:flex items-center w-full sm:w-auto bg-slate-100 p-1 rounded-2xl border border-slate-200/90 shadow-2xs gap-1">
+        {/* View Mode Toggle: Clean scrollable segmented control on mobile, inline-flex on desktop */}
+        <div className="flex items-center overflow-x-auto no-scrollbar w-full sm:w-auto bg-slate-100 p-1 rounded-2xl border border-slate-200/90 shadow-2xs gap-1">
           {/* 1. Feed / รายรับ-รายจ่าย */}
           <button
+            type="button"
             onClick={() => handleViewModeChange('feed')}
-            className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2 sm:py-1.5 px-1 sm:px-3 rounded-xl sm:rounded-lg text-[11px] sm:text-sm font-bold transition-all cursor-pointer select-none group ${
+            className={`shrink-0 whitespace-nowrap flex items-center justify-center gap-1.5 py-2 sm:py-1.5 px-3 rounded-xl sm:rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer select-none group ${
               viewMode === 'feed'
                 ? 'bg-white text-emerald-700 shadow-xs ring-1 ring-black/5'
-                : 'text-slate-500 hover:text-slate-800 hover:bg-slate-200/50'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
             }`}
           >
             <LayoutList className={`w-4 h-4 shrink-0 transition-colors ${viewMode === 'feed' ? 'text-emerald-600' : 'text-slate-400 group-hover:text-slate-600'}`} />
-            <span className="leading-tight text-center">
+            <span className="leading-snug">
               <span className="hidden sm:inline">รายรับ-รายจ่าย</span>
               <span className="sm:hidden">รายรับ-จ่าย</span>
             </span>
@@ -2880,15 +2879,16 @@ function Finance({
 
           {/* 2. Sheet / ตารางบัญชี */}
           <button
+            type="button"
             onClick={() => handleViewModeChange('sheet')}
-            className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2 sm:py-1.5 px-1 sm:px-3 rounded-xl sm:rounded-lg text-[11px] sm:text-sm font-bold transition-all cursor-pointer select-none group ${
+            className={`shrink-0 whitespace-nowrap flex items-center justify-center gap-1.5 py-2 sm:py-1.5 px-3 rounded-xl sm:rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer select-none group ${
               viewMode === 'sheet'
                 ? 'bg-white text-indigo-700 shadow-xs ring-1 ring-black/5'
-                : 'text-slate-500 hover:text-slate-800 hover:bg-slate-200/50'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
             }`}
           >
             <TableIcon className={`w-4 h-4 shrink-0 transition-colors ${viewMode === 'sheet' ? 'text-indigo-600' : 'text-slate-400 group-hover:text-slate-600'}`} />
-            <span className="leading-tight text-center">
+            <span className="leading-snug">
               <span className="hidden sm:inline">ตารางบัญชี (พิมพ์)</span>
               <span className="sm:hidden">ตารางบัญชี</span>
             </span>
@@ -2896,41 +2896,44 @@ function Finance({
 
           {/* 3. Dashboard / การ์ดสรุป */}
           <button
+            type="button"
             onClick={() => handleViewModeChange('dashboard')}
-            className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2 sm:py-1.5 px-1 sm:px-3 rounded-xl sm:rounded-lg text-[11px] sm:text-sm font-bold transition-all cursor-pointer select-none group ${
+            className={`shrink-0 whitespace-nowrap flex items-center justify-center gap-1.5 py-2 sm:py-1.5 px-3 rounded-xl sm:rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer select-none group ${
               viewMode === 'dashboard'
                 ? 'bg-white text-sky-700 shadow-xs ring-1 ring-black/5'
-                : 'text-slate-500 hover:text-slate-800 hover:bg-slate-200/50'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
             }`}
           >
             <BarChart2 className={`w-4 h-4 shrink-0 transition-colors ${viewMode === 'dashboard' ? 'text-sky-600' : 'text-slate-400 group-hover:text-slate-600'}`} />
-            <span className="leading-tight text-center">การ์ดสรุป</span>
+            <span className="leading-snug">การ์ดสรุป</span>
           </button>
 
           {/* 4. Slips / ตารางสลิป */}
           <button
+            type="button"
             onClick={() => handleViewModeChange('slips')}
-            className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2 sm:py-1.5 px-1 sm:px-3 rounded-xl sm:rounded-lg text-[11px] sm:text-sm font-bold transition-all cursor-pointer select-none group ${
+            className={`shrink-0 whitespace-nowrap flex items-center justify-center gap-1.5 py-2 sm:py-1.5 px-3 rounded-xl sm:rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer select-none group ${
               viewMode === 'slips'
                 ? 'bg-white text-amber-700 shadow-xs ring-1 ring-black/5'
-                : 'text-slate-500 hover:text-slate-800 hover:bg-slate-200/50'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
             }`}
           >
             <Receipt className={`w-4 h-4 shrink-0 transition-colors ${viewMode === 'slips' ? 'text-amber-600' : 'text-slate-400 group-hover:text-slate-600'}`} />
-            <span className="leading-tight text-center">ตารางสลิป</span>
+            <span className="leading-snug">ตารางสลิป</span>
           </button>
 
           {/* 5. Helper Payroll / ค่าจ้างทีมงาน */}
           <button
+            type="button"
             onClick={() => handleViewModeChange('payroll')}
-            className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2 sm:py-1.5 px-1 sm:px-3 rounded-xl sm:rounded-lg text-[11px] sm:text-sm font-bold transition-all cursor-pointer select-none group ${
+            className={`shrink-0 whitespace-nowrap flex items-center justify-center gap-1.5 py-2 sm:py-1.5 px-3 rounded-xl sm:rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer select-none group ${
               viewMode === 'payroll'
                 ? 'bg-white text-violet-700 shadow-xs ring-1 ring-black/5'
-                : 'text-slate-500 hover:text-slate-800 hover:bg-slate-200/50'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
             }`}
           >
             <Users className={`w-4 h-4 shrink-0 transition-colors ${viewMode === 'payroll' ? 'text-violet-600' : 'text-slate-400 group-hover:text-slate-600'}`} />
-            <span className="leading-tight text-center">ค่าจ้างทีมงาน</span>
+            <span className="leading-snug">ค่าจ้างทีมงาน</span>
           </button>
         </div>
 
@@ -2963,7 +2966,7 @@ function Finance({
       {/* =========================================================================
           FINANCIAL KPI CARDS (Adaptive, Balanced, Fully Responsive)
          ========================================================================= */}
-      <div className="no-print grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3.5 lg:gap-4">
+      <div className="no-print grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3.5 lg:gap-4">
         {/* Card 1: เงินสนับสนุนศิลปิน */}
         <div className="bg-white p-3 sm:p-4 lg:p-5 rounded-2xl sm:rounded-3xl border border-slate-100 shadow-[0_2px_12px_rgb(0,0,0,0.03)] hover:shadow-md transition flex flex-col justify-between group">
           <div className="flex items-center justify-between mb-1.5 sm:mb-2">
@@ -2972,22 +2975,13 @@ function Finance({
               <Gift className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
           </div>
-          <div className="my-1.5 sm:my-2 flex flex-col justify-center">
-            {(() => {
-              const formatted = formatCurrency(financialSummary.totalSupport);
-              const len = formatted.length;
-              const sizeClass = len >= 13
-                ? 'text-base sm:text-xl md:text-base lg:text-xl xl:text-2xl 2xl:text-3xl'
-                : len >= 9
-                  ? 'text-lg sm:text-2xl md:text-lg lg:text-2xl xl:text-3xl 2xl:text-4xl'
-                  : 'text-xl sm:text-3xl md:text-xl lg:text-3xl xl:text-4xl 2xl:text-5xl';
-              return (
-                <div className="flex items-baseline font-black tracking-tight text-indigo-700 truncate tabular-nums">
-                  <span className="text-xs sm:text-sm font-bold opacity-60 mr-0.5 select-none shrink-0">฿</span>
-                  <span className={`${sizeClass} truncate`}>{formatted}</span>
-                </div>
-              );
-            })()}
+          <div className="my-1.5 sm:my-2 flex flex-col justify-center overflow-x-auto no-scrollbar">
+            <div className="flex items-baseline font-black tracking-tight text-indigo-700 tabular-nums whitespace-nowrap">
+              <span className="text-xs sm:text-sm font-bold opacity-60 mr-0.5 select-none shrink-0">฿</span>
+              <span className="text-[clamp(1.125rem,2vw,2rem)] tabular-nums whitespace-nowrap">
+                {formatCurrency(financialSummary.totalSupport)}
+              </span>
+            </div>
           </div>
           <div className="flex items-center justify-between mt-1.5 pt-2 sm:mt-2 sm:pt-2.5 border-t border-slate-100 text-xs sm:text-sm text-slate-700 font-semibold">
             <span className="text-xs sm:text-sm text-slate-700 font-semibold whitespace-nowrap">ส่งต่อศิลปิน</span>
@@ -3005,26 +2999,17 @@ function Finance({
               <DollarSign className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
           </div>
-          <div className="my-1.5 sm:my-2 flex flex-col justify-center">
-            {(() => {
-              const formatted = formatCurrency(financialSummary.totalRevenue);
-              const len = formatted.length;
-              const sizeClass = len >= 13
-                ? 'text-base sm:text-xl md:text-base lg:text-xl xl:text-2xl 2xl:text-3xl'
-                : len >= 9
-                  ? 'text-lg sm:text-2xl md:text-lg lg:text-2xl xl:text-3xl 2xl:text-4xl'
-                  : 'text-xl sm:text-3xl md:text-xl lg:text-3xl xl:text-4xl 2xl:text-5xl';
-              return (
-                <div className="flex items-baseline font-black tracking-tight text-slate-900 truncate tabular-nums">
-                  <span className="text-xs sm:text-sm font-bold opacity-60 mr-0.5 select-none shrink-0">฿</span>
-                  <span className={`${sizeClass} truncate`}>{formatted}</span>
-                </div>
-              );
-            })()}
+          <div className="my-1.5 sm:my-2 flex flex-col justify-center overflow-x-auto no-scrollbar">
+            <div className="flex items-baseline font-black tracking-tight text-slate-900 tabular-nums whitespace-nowrap">
+              <span className="text-xs sm:text-sm font-bold opacity-60 mr-0.5 select-none shrink-0">฿</span>
+              <span className="text-[clamp(1.125rem,2vw,2rem)] tabular-nums whitespace-nowrap">
+                {formatCurrency(financialSummary.totalRevenue)}
+              </span>
+            </div>
           </div>
           <div className="flex items-center justify-between mt-1.5 pt-2 sm:mt-2 sm:pt-2.5 border-t border-slate-100 text-xs sm:text-sm text-slate-600 font-medium">
             <span className="text-xs sm:text-sm text-slate-600 font-semibold whitespace-nowrap" title={`ยอดจ้างรวม: ฿${formatCurrency(financialSummary.totalQuotation)}`}>ยอดจ้างรวม</span>
-            <span className="inline-flex items-center font-bold text-xs sm:text-sm text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-100/60 shrink-0">
+            <span className="inline-flex items-center font-bold text-xs sm:text-sm text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-100/60 shrink-0 tabular-nums">
               {financialSummary.projectCount} งาน
             </span>
           </div>
@@ -3038,31 +3023,22 @@ function Finance({
               <TrendingDown className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
           </div>
-          <div className="my-1.5 sm:my-2 flex flex-col justify-center">
-            {(() => {
-              const formatted = formatCurrency(financialSummary.totalExpenses);
-              const len = formatted.length;
-              const sizeClass = len >= 13
-                ? 'text-base sm:text-xl md:text-base lg:text-xl xl:text-2xl 2xl:text-3xl'
-                : len >= 9
-                  ? 'text-lg sm:text-2xl md:text-lg lg:text-2xl xl:text-3xl 2xl:text-4xl'
-                  : 'text-xl sm:text-3xl md:text-xl lg:text-3xl xl:text-4xl 2xl:text-5xl';
-              return (
-                <div className="flex items-baseline font-black tracking-tight text-rose-600 truncate tabular-nums">
-                  <span className="text-xs sm:text-sm font-bold opacity-60 mr-0.5 select-none shrink-0">฿</span>
-                  <span className={`${sizeClass} truncate`}>{formatted}</span>
-                </div>
-              );
-            })()}
+          <div className="my-1.5 sm:my-2 flex flex-col justify-center overflow-x-auto no-scrollbar">
+            <div className="flex items-baseline font-black tracking-tight text-rose-600 tabular-nums whitespace-nowrap">
+              <span className="text-xs sm:text-sm font-bold opacity-60 mr-0.5 select-none shrink-0">฿</span>
+              <span className="text-[clamp(1.125rem,2vw,2rem)] tabular-nums whitespace-nowrap">
+                {formatCurrency(financialSummary.totalExpenses)}
+              </span>
+            </div>
             {financialSummary.dailyWageTotal > 0 && (
-              <div className="mt-1 text-[11px] sm:text-xs font-bold text-rose-700/90 truncate tabular-nums">
+              <div className="mt-1 text-xs font-bold text-rose-700/90 truncate tabular-nums">
                 รวมค่าจ้างรายวัน ฿{formatCurrency(financialSummary.dailyWageTotal)}
               </div>
             )}
           </div>
           <div className="flex items-center justify-between mt-1.5 pt-2 sm:mt-2 sm:pt-2.5 border-t border-slate-100 text-xs sm:text-sm text-slate-600 font-medium">
             <span className="text-xs sm:text-sm text-slate-600 font-semibold whitespace-nowrap">ต้นทุนต่องาน</span>
-            <span className="inline-flex items-center font-bold text-xs sm:text-sm text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-100/60 shrink-0">
+            <span className="inline-flex items-center font-bold text-xs sm:text-sm text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-100/60 shrink-0 tabular-nums">
               {financialSummary.totalQuotation > 0
                 ? `${((financialSummary.totalExpenses / financialSummary.totalQuotation) * 100).toFixed(1)}%`
                 : '0%'}
@@ -3078,27 +3054,17 @@ function Finance({
               <TrendingUp className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
           </div>
-          <div className="my-1.5 sm:my-2 flex flex-col justify-center">
-            {(() => {
-              const formatted = formatCurrency(financialSummary.totalProfit);
-              const len = formatted.length;
-              const sizeClass = len >= 13
-                ? 'text-base sm:text-xl md:text-base lg:text-xl xl:text-2xl 2xl:text-3xl'
-                : len >= 9
-                  ? 'text-lg sm:text-2xl md:text-lg lg:text-2xl xl:text-3xl 2xl:text-4xl'
-                  : 'text-xl sm:text-3xl md:text-xl lg:text-3xl xl:text-4xl 2xl:text-5xl';
-              const colorClass = financialSummary.totalProfit >= 0 ? 'text-emerald-700' : 'text-rose-600';
-              return (
-                <div className={`flex items-baseline font-black tracking-tight ${colorClass} truncate tabular-nums`}>
-                  <span className="text-xs sm:text-sm font-bold opacity-60 mr-0.5 select-none shrink-0">฿</span>
-                  <span className={`${sizeClass} truncate`}>{formatted}</span>
-                </div>
-              );
-            })()}
+          <div className="my-1.5 sm:my-2 flex flex-col justify-center overflow-x-auto no-scrollbar">
+            <div className={`flex items-baseline font-black tracking-tight tabular-nums whitespace-nowrap ${financialSummary.totalProfit >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+              <span className="text-xs sm:text-sm font-bold opacity-60 mr-0.5 select-none shrink-0">฿</span>
+              <span className="text-[clamp(1.125rem,2vw,2rem)] tabular-nums whitespace-nowrap">
+                {formatCurrency(financialSummary.totalProfit)}
+              </span>
+            </div>
           </div>
           <div className="flex items-center justify-between mt-1.5 pt-2 sm:mt-2 sm:pt-2.5 border-t border-emerald-100/80 text-xs sm:text-sm font-bold text-emerald-800">
             <span className="text-xs sm:text-sm text-emerald-800 font-bold whitespace-nowrap">Margin สุทธิ</span>
-            <span className="inline-flex items-center gap-1 font-bold text-xs sm:text-sm text-emerald-800 bg-emerald-100/80 px-2 py-0.5 rounded-full border border-emerald-200/80 shrink-0">
+            <span className="inline-flex items-center gap-1 font-bold text-xs sm:text-sm text-emerald-800 bg-emerald-100/80 px-2 py-0.5 rounded-full border border-emerald-200/80 shrink-0 tabular-nums">
               <TrendingUp className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
               <span>{financialSummary.netMarginPercent}%</span>
             </span>
@@ -3170,12 +3136,13 @@ function Finance({
          ========================================================================= */}
       {viewMode === 'feed' && (
         <div className="space-y-4">
-          {/* Desktop View: Modern Financial Column Table (เหมือนหน้าแผนงาน คอลัมน์ชัดเจน โฟกัสเฉพาะตัวเลขการเงิน) */}
-          <div className="hidden md:block bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden">
+          {isDesktop ? (
+          /* Desktop View: Modern Financial Column Table (เหมือนหน้าแผนงาน คอลัมน์ชัดเจน โฟกัสเฉพาะตัวเลขการเงิน) */
+          <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden">
             <div className="overflow-x-auto custom-scrollbar">
               <table className="w-full min-w-[1050px] table-auto border-collapse">
                 <thead>
-                  <tr className="text-slate-400 text-xs font-bold border-b border-slate-200 bg-slate-50/80 select-none">
+                  <tr className="text-slate-600 text-xs font-bold border-b border-slate-200 bg-slate-50/80 select-none">
                     <th className="w-[13%] min-w-[125px] px-4 py-3.5 text-left">วันที่/เวลา</th>
                     <th className="w-[11%] min-w-[110px] px-4 py-3.5 text-left">เลขที่บิล</th>
                     <th className="w-[28%] min-w-[260px] px-4 py-3.5 text-left">รายละเอียด</th>
@@ -3189,9 +3156,19 @@ function Finance({
                 <tbody className="divide-y divide-slate-100 text-sm">
                   {visibleSheetData.length === 0 && dailyWageExpensesInScope.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="py-16 text-center text-slate-400">
+                      <td colSpan={8} className="py-16 text-center text-slate-500">
                         <LayoutList className="w-12 h-12 mx-auto mb-2 text-slate-300 opacity-80" />
-                        <p className="font-medium text-slate-500">ไม่พบข้อมูลโปรเจกต์การเงินตามเงื่อนไขที่เลือก</p>
+                        <p className="font-medium text-slate-600">ไม่พบข้อมูลโปรเจกต์การเงินตามเงื่อนไขที่เลือก</p>
+                        {(searchQuery.trim() || dateFilterMode !== 'month' || paymentStatusFilter !== 'all' || sortOrder !== 'desc') && (
+                          <button
+                            type="button"
+                            onClick={handleResetFilters}
+                            className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold border border-indigo-200 transition cursor-pointer"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>ล้างตัวกรอง</span>
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ) : (
@@ -3324,7 +3301,7 @@ function Finance({
                                       <span className="text-xs text-rose-700 font-bold">รายจ่ายจริง</span>
                                     </div>
                                   ) : (
-                                    <span className="text-slate-300 font-mono">฿0</span>
+                                    <span className="text-slate-500 font-mono">฿0</span>
                                   )}
                                 </td>
 
@@ -3498,13 +3475,23 @@ function Finance({
               </div>
             )}
           </div>
-
-          {/* Mobile View: Clean Financial Touch Cards (โฟกัสเฉพาะตัวเลขการเงิน 4 ลำดับ) */}
-          <div className="md:hidden flex flex-col gap-3.5">
+          ) : (
+          /* Mobile View: Clean Financial Touch Cards (โฟกัสเฉพาะตัวเลขการเงิน 4 ลำดับ) */
+          <div className="flex flex-col gap-3.5">
             {visibleSheetData.length === 0 && dailyWageExpensesInScope.length === 0 ? (
-              <div className="py-12 text-center bg-white rounded-2xl border border-dashed border-slate-200">
+              <div className="py-12 px-4 text-center bg-white rounded-2xl border border-dashed border-slate-200">
                 <LayoutList className="w-10 h-10 mx-auto mb-2 text-slate-300" />
-                <p className="text-slate-500 text-xs font-medium">ไม่พบข้อมูลโปรเจกต์ตามเงื่อนไข</p>
+                <p className="text-slate-600 text-xs font-medium">ไม่พบข้อมูลโปรเจกต์ตามเงื่อนไข</p>
+                {(searchQuery.trim() || dateFilterMode !== 'month' || paymentStatusFilter !== 'all' || sortOrder !== 'desc') && (
+                  <button
+                    type="button"
+                    onClick={handleResetFilters}
+                    className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold border border-indigo-200 transition cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>ล้างตัวกรอง</span>
+                  </button>
+                )}
               </div>
             ) : (
               <>
@@ -3697,6 +3684,7 @@ function Finance({
               </button>
             )}
           </div>
+          )}
         </div>
       )}
 
@@ -3738,6 +3726,7 @@ function Finance({
               <button
                 type="button"
                 onClick={requestCloseEditTxModal}
+                aria-label="ปิดหน้าต่าง"
                 className="p-2 hover:bg-slate-100 text-slate-400 hover:text-slate-600 rounded-xl transition-colors active:scale-95 cursor-pointer"
               >
                 <X className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -3857,8 +3846,8 @@ function Finance({
               <div className="flex items-center gap-3">
                 <div className={`p-2.5 sm:p-3 rounded-2xl shrink-0 shadow-sm ${
                   newTxFormData.type === 'income'
-                    ? 'bg-emerald-500 text-white shadow-emerald-200'
-                    : 'bg-rose-500 text-white shadow-rose-200'
+                    ? 'bg-emerald-700 text-white shadow-emerald-200'
+                    : 'bg-rose-600 text-white shadow-rose-200'
                 }`}>
                   {newTxFormData.type === 'income' ? (
                     <TrendingUp className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -3870,7 +3859,7 @@ function Finance({
                   <h3 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
                     เพิ่มรายการใหม่
                   </h3>
-                  <p className="text-xs font-black text-slate-400 tracking-wider uppercase mt-0.5">
+                  <p className="text-xs font-black text-slate-500 tracking-wider uppercase mt-0.5">
                     MANUAL TRANSACTION
                   </p>
                 </div>
@@ -3878,6 +3867,7 @@ function Finance({
               <button
                 type="button"
                 onClick={requestCloseAddTxModal}
+                aria-label="ปิดหน้าต่าง"
                 className="p-2 hover:bg-slate-100 text-slate-400 hover:text-slate-600 rounded-xl transition-colors active:scale-95 cursor-pointer"
                 title="ปิดหน้าต่าง"
               >
@@ -3900,7 +3890,7 @@ function Finance({
                     }`}
                   >
                     <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
-                      newTxFormData.type === 'income' ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-400'
+                      newTxFormData.type === 'income' ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-400'
                     }`}>
                       <TrendingUp className="w-4 h-4" />
                     </div>
@@ -3917,7 +3907,7 @@ function Finance({
                     }`}
                   >
                     <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
-                      newTxFormData.type === 'expense' ? 'bg-rose-500 text-white' : 'bg-slate-100 text-slate-400'
+                      newTxFormData.type === 'expense' ? 'bg-rose-600 text-white' : 'bg-slate-100 text-slate-400'
                     }`}>
                       <TrendingDown className="w-4 h-4" />
                     </div>
@@ -4056,12 +4046,12 @@ function Finance({
                       onClick={handleAddTxItem}
                       className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border text-xs font-black transition-all active:scale-95 cursor-pointer shadow-xs"
                       style={{
-                        backgroundColor: 'var(--theme-light, #f0f9ff)',
-                        borderColor: 'color-mix(in srgb, var(--theme-main, #0284c7) 30%, transparent)',
-                        color: 'var(--theme-main, #0284c7)'
+                        backgroundColor: 'var(--theme-light, #f5f3ff)',
+                        borderColor: 'color-mix(in srgb, var(--theme-ink, #4c1d95) 30%, transparent)',
+                        color: 'var(--theme-ink, #4c1d95)'
                       }}
                     >
-                      <Plus className="w-4 h-4" style={{ color: 'var(--theme-main, #0284c7)' }} />
+                      <Plus className="w-4 h-4" style={{ color: 'var(--theme-ink, #4c1d95)' }} />
                       <span>เพิ่มรายการ</span>
                     </button>
                   </div>
@@ -4392,9 +4382,9 @@ function Finance({
           {/* Printable Document Header (Shows clearly in Print & Screen) */}
           <div className="mb-4 text-center sm:text-left flex flex-col sm:flex-row justify-between items-center pb-3 border-b border-slate-200">
             <div>
-              <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+              <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
                 บันทึกข้อมูลกำไรขาดทุน
-              </h1>
+              </h2>
               <p className="text-xs text-slate-600 font-semibold mt-0.5">
                 {shopInfo.shopName || 'Flower2U'} {shopInfo.phone ? `| โทร. ${shopInfo.phone}` : ''}
               </p>
@@ -4414,6 +4404,7 @@ function Finance({
             <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200/80 shadow-xs">
               <button
                 type="button"
+                aria-pressed={tableDetailMode === 'compact'}
                 onClick={() => handleDetailModeChange('compact')}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   tableDetailMode === 'compact'
@@ -4425,6 +4416,7 @@ function Finance({
               </button>
               <button
                 type="button"
+                aria-pressed={tableDetailMode === 'detailed'}
                 onClick={() => handleDetailModeChange('detailed')}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   tableDetailMode === 'detailed'
@@ -5423,6 +5415,8 @@ function Finance({
                                       <img
                                         src={processImageUrl(slipSrc)}
                                         alt={`สลิปโอนเงิน ${slipIdx + 1}`}
+                                        loading="lazy"
+                                        decoding="async"
                                         className="h-full w-auto max-w-full object-contain transition-transform duration-200 group-hover:scale-102"
                                         referrerPolicy="no-referrer"
                                         onError={(e) => {

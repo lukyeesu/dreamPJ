@@ -16,39 +16,40 @@ export function ensureThemeStylesheet() {
     style.id = STYLE_ID;
     style.textContent = `
       :root {
-        --theme-main: #8b5cf6;
-        --theme-hover: #7c3aed;
+        --theme-main: #7c3aed;
+        --theme-hover: #6d28d9;
         --theme-light: #f5f3ff;
-        --theme-text-light: #8b5cf6;
-        --theme-shadow: rgba(139, 92, 246, 0.35);
-        --theme-gradient-from: #8b5cf6;
-        --theme-gradient-to: #7c3aed;
-        --theme-logo-bg: linear-gradient(135deg, #8b5cf6, #7c3aed);
-        --theme-gradient-image: linear-gradient(to right, #8b5cf6, #7c3aed);
+        --theme-text-light: #7c3aed;
+        --theme-shadow: rgba(124, 58, 237, 0.30);
+        --theme-gradient-from: #7c3aed;
+        --theme-gradient-to: #6d28d9;
+        --theme-logo-bg: linear-gradient(135deg, #7c3aed, #6d28d9);
+        --theme-gradient-image: linear-gradient(to right, #7c3aed, #6d28d9);
         --theme-gradient-fallback-bg: transparent;
-        --theme-on-main: #000000;
+        --theme-on-main: #ffffff;
         --theme-ink: #4c1d95;
       }
       
       /* Backgrounds */
       .bg-indigo-600, .bg-violet-600 { background-color: var(--theme-main) !important; }
+      .bg-indigo-600.text-white, .bg-violet-600.text-white, .theme-logo-bg.text-white, .theme-gradient.text-white { color: var(--theme-on-main) !important; }
       .hover\\:bg-indigo-700:hover, .hover\\:bg-violet-700:hover { background-color: var(--theme-hover) !important; }
       .bg-indigo-50, .bg-violet-50, .bg-violet-50\\/40, .bg-violet-50\\/50, .bg-violet-50\\/60, .bg-violet-50\\/70 { background-color: var(--theme-light) !important; }
-      .bg-indigo-100, .bg-violet-100, .bg-violet-100\\/70, .bg-violet-100\\/80 { background-color: var(--theme-light) !important; }
-      .hover\\:bg-violet-100:hover, .hover\\:bg-indigo-100:hover { background-color: var(--theme-light) !important; }
+      .bg-indigo-100, .bg-violet-100, .bg-violet-100\\/70, .bg-violet-100\\/80 { background-color: color-mix(in oklab, var(--theme-main) 12%, white) !important; }
+      .hover\\:bg-violet-100:hover, .hover\\:bg-indigo-100:hover { background-color: color-mix(in oklab, var(--theme-main) 12%, white) !important; }
       .hover\\:bg-violet-50\\/50:hover, .hover\\:bg-violet-50\\/40:hover, .hover\\:bg-violet-50\\/20:hover { background-color: var(--theme-light) !important; }
       
       /* Texts */
-      .text-indigo-600, .text-violet-600 { color: var(--theme-main) !important; }
+      .text-indigo-600, .text-violet-600, .text-indigo-500, .text-violet-500 { color: var(--theme-ink) !important; }
       .text-indigo-700, .text-violet-700, .text-indigo-800, .text-violet-800, .text-violet-900, .text-violet-950 { color: var(--theme-hover) !important; }
-      .text-indigo-500, .text-violet-500 { color: var(--theme-text-light) !important; }
       .hover\\:text-violet-700:hover, .hover\\:text-indigo-700:hover { color: var(--theme-hover) !important; }
-      .hover\\:text-violet-600:hover, .hover\\:text-indigo-600:hover { color: var(--theme-main) !important; }
+      .hover\\:text-violet-600:hover, .hover\\:text-indigo-600:hover { color: var(--theme-ink) !important; }
       
       /* Borders */
-      .border-indigo-100, .border-indigo-200, .border-violet-100, .border-violet-100\\/60, .border-violet-100\\/80, .border-violet-100\\/90, .border-violet-200, .border-violet-200\\/60, .border-violet-200\\/80 { border-color: var(--theme-light) !important; }
+      .border-indigo-100, .border-violet-100, .border-violet-100\\/60, .border-violet-100\\/80, .border-violet-100\\/90 { border-color: color-mix(in oklab, var(--theme-main) 14%, white) !important; }
+      .border-indigo-200, .border-violet-200, .border-violet-200\\/60, .border-violet-200\\/80 { border-color: color-mix(in oklab, var(--theme-main) 24%, white) !important; }
       .border-indigo-600, .border-violet-600, .border-violet-500, .border-violet-400 { border-color: var(--theme-main) !important; }
-      .hover\\:border-indigo-300:hover, .hover\\:border-violet-300:hover { border-color: var(--theme-text-light) !important; opacity: 0.8; }
+      .hover\\:border-indigo-300:hover, .hover\\:border-violet-300:hover { border-color: color-mix(in oklab, var(--theme-main) 52%, white) !important; }
       .focus-within\\:border-violet-400:focus-within { border-color: var(--theme-main) !important; }
 
       /* Focus & Accents */
@@ -129,7 +130,7 @@ export function getContrastYIQ(hexcolor) {
 export function computeThemeInk(mainColor) {
   let channels = parseHexColor(mainColor);
   if (!channels) return '#0f172a';
-  while (1.05 / (luminance(channels) + 0.05) < 4.5) {
+  while (1.05 / (luminance(channels) + 0.05) < 5.0) {
     channels = channels.map(channel => Math.floor(channel * 0.9));
   }
   return '#' + channels.map(channel => channel.toString(16).padStart(2, '0')).join('');

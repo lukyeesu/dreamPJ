@@ -135,6 +135,12 @@ export default function HeaderFilterPortal({
   }, [isPageActive, hasFilters, isFilterOpen, activeFilterCount, isDirty]);
 
   useEffect(() => {
+    if (!isPageActive || (!isMobileSearchOpen && !isFilterOpen) || typeof window === 'undefined') return;
+    const EventCtor = window.CustomEvent || CustomEvent;
+    window.dispatchEvent(new EventCtor('f2u:mobile-chrome-reveal'));
+  }, [isPageActive, isMobileSearchOpen, isFilterOpen]);
+
+  useEffect(() => {
     if (isMobileSearchOpen && mobileInputRef.current) {
       mobileInputRef.current.focus();
     }
@@ -249,7 +255,7 @@ export default function HeaderFilterPortal({
                 <SlidersHorizontal aria-hidden="true" className="w-[18px] h-[18px] stroke-[2]" />
                 {activeFilterCount > 0 && (
                   <span
-                    className={`absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-extrabold flex items-center justify-center tabular-nums ring-2 ring-white ${
+                    className={`absolute -top-0.5 -right-0.5 min-w-5 h-5 px-1 rounded-full text-xs leading-none font-extrabold flex items-center justify-center tabular-nums ring-2 ring-white ${
                       isFilterOpen ? 'bg-violet-500 text-white' : 'bg-violet-600 text-white'
                     }`}
                   >
@@ -271,7 +277,7 @@ export default function HeaderFilterPortal({
           <button
             type="button"
             onClick={() => setIsMobileSearchOpen(true)}
-            className={`relative min-w-9 min-h-9 w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center transition-colors active:scale-95 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 ${
+            className={`relative min-w-10 min-h-10 w-10 h-10 rounded-full flex items-center justify-center transition-colors active:scale-95 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 ${
               hasActiveSearch || activeFilterCount > 0 || isFilterOpen
                 ? 'bg-violet-50 text-violet-700'
                 : 'text-slate-900 hover:bg-slate-100'
@@ -281,7 +287,7 @@ export default function HeaderFilterPortal({
           >
             <Search aria-hidden="true" className="w-[20px] h-[20px] stroke-[2]" />
             {activeFilterCount > 0 ? (
-              <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-violet-600 text-white text-[10px] font-extrabold flex items-center justify-center tabular-nums ring-2 ring-white">
+              <span className="absolute -top-0.5 -right-0.5 min-w-5 h-5 px-1 rounded-full bg-violet-600 text-white text-xs leading-none font-extrabold flex items-center justify-center tabular-nums ring-2 ring-white">
                 {activeFilterCount}
               </span>
             ) : (
@@ -301,7 +307,7 @@ export default function HeaderFilterPortal({
           <button
             type="button"
             onClick={() => setIsFilterOpen((v) => !v)}
-            className={`lg:hidden relative min-w-9 min-h-9 w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center transition-colors active:scale-95 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 ${
+            className={`lg:hidden relative min-w-10 min-h-10 w-10 h-10 rounded-full flex items-center justify-center transition-colors active:scale-95 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 ${
               isFilterOpen
                 ? 'bg-slate-900 text-white'
                 : activeFilterCount > 0
@@ -315,7 +321,7 @@ export default function HeaderFilterPortal({
             <SlidersHorizontal aria-hidden="true" className="w-[19px] h-[19px] stroke-[2]" />
             {activeFilterCount > 0 && (
               <span
-                className={`absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-extrabold flex items-center justify-center tabular-nums ring-2 ring-white ${
+                className={`absolute -top-0.5 -right-0.5 min-w-5 h-5 px-1 rounded-full text-xs leading-none font-extrabold flex items-center justify-center tabular-nums ring-2 ring-white ${
                   isFilterOpen ? 'bg-violet-500 text-white' : 'bg-violet-600 text-white'
                 }`}
               >
@@ -331,21 +337,21 @@ export default function HeaderFilterPortal({
   const mobileOverlayNode =
     isMobileSearchOpen && targets.mobileOverlay
       ? createPortal(
-          <div className="lg:hidden absolute inset-0 bg-white px-4 pt-[calc(16px+env(safe-area-inset-top,0px))] pb-4 flex items-center gap-2 z-40 animate-in fade-in duration-150">
+          <div className="lg:hidden absolute inset-0 bg-white px-3 pt-[calc(4px+env(safe-area-inset-top,0px))] pb-1 md:px-4 md:pt-[calc(16px+env(safe-area-inset-top,0px))] md:pb-4 flex items-center gap-1.5 md:gap-2 z-40 animate-in fade-in duration-150">
             <button
               type="button"
               onClick={() => {
                 setIsMobileSearchOpen(false);
                 setIsFilterOpen(false);
               }}
-              className="w-10 h-10 -ml-1.5 rounded-full text-slate-900 hover:bg-slate-100 flex items-center justify-center shrink-0 active:scale-95 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
+              className="w-9 h-9 md:w-10 md:h-10 -ml-1 rounded-full text-slate-900 hover:bg-slate-100 flex items-center justify-center shrink-0 active:scale-95 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
               title="กลับ"
               aria-label="ปิดแถบค้นหา"
             >
               <ArrowLeft aria-hidden="true" className="w-5 h-5 stroke-[2.2]" />
             </button>
 
-            <div className="relative flex-1 min-w-0 h-10 bg-slate-100 focus-within:bg-white border border-transparent focus-within:border-slate-300 focus-within:ring-2 focus-within:ring-violet-500/20 rounded-full flex items-center transition-colors">
+            <div className="relative flex-1 min-w-0 h-9 md:h-10 bg-slate-100 focus-within:bg-white border border-transparent focus-within:border-slate-300 focus-within:ring-2 focus-within:ring-violet-500/20 rounded-full flex items-center transition-colors">
               <Search
                 aria-hidden="true"
                 className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -379,7 +385,7 @@ export default function HeaderFilterPortal({
               <button
                 type="button"
                 onClick={() => setIsFilterOpen((v) => !v)}
-                className={`relative w-10 h-10 rounded-full flex items-center justify-center shrink-0 active:scale-95 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 ${
+                className={`relative w-9 h-9 md:w-10 md:h-10 rounded-full flex items-center justify-center shrink-0 active:scale-95 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 ${
                   isFilterOpen
                     ? 'bg-slate-900 text-white'
                     : activeFilterCount > 0
@@ -391,7 +397,7 @@ export default function HeaderFilterPortal({
               >
                 <SlidersHorizontal aria-hidden="true" className="w-5 h-5 stroke-[2]" />
                 {activeFilterCount > 0 && (
-                  <span className="absolute top-0.5 right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-violet-600 text-white text-[10px] font-extrabold flex items-center justify-center tabular-nums ring-2 ring-white">
+                  <span className="absolute top-0.5 right-0.5 min-w-5 h-5 px-1 rounded-full bg-violet-600 text-white text-xs leading-none font-extrabold flex items-center justify-center tabular-nums ring-2 ring-white">
                     {activeFilterCount}
                   </span>
                 )}

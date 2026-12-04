@@ -235,7 +235,7 @@ const SETTINGS_CATEGORIES = [
   { id: 'shop', label: 'ข้อมูลร้าน & แบรนด์', icon: StoreIcon, desc: 'โลโก้ ชื่อร้าน ข้อมูลติดต่อ โซเชียล และธีมสี' },
   { id: 'integrations', label: 'การเชื่อมต่อ & บอท', icon: Bot, desc: 'Google Drive, LINE Bot, Telegram' },
   { id: 'options', label: 'ตัวเลือกระบบ', icon: Sliders, desc: 'หมวดหมู่งาน หมวดหมู่ค่าใช้จ่าย และสถานะงาน' },
-  { id: 'database', label: 'ฐานข้อมูล & ซิงค์', icon: Database, desc: 'สถานะ Supabase แคชในเครื่อง และการสำรอง' }
+  { id: 'database', label: 'ฐานข้อมูล & ซิงค์', icon: Database, desc: 'สถานะการเชื่อมต่อ แคชในเครื่อง และการสำรองข้อมูล' }
 ];
 
 const DRIVE_FOLDER_TYPES = [
@@ -476,7 +476,7 @@ const SortableListManager = ({
 
         {/* Color preview row */}
         <div className="flex items-center gap-1.5 flex-wrap pt-1">
-          <span className="text-xs text-slate-400 font-bold uppercase tracking-wider mr-1">สีพรีเซ็ต:</span>
+          <span className="text-xs text-slate-500 font-bold tracking-normal mr-1">สีพรีเซ็ต:</span>
           {colorPresets.map(preset => (
             <button
               key={preset.name}
@@ -1019,9 +1019,9 @@ function Settings({
       <div className="flex flex-col lg:flex-row gap-6 items-start">
         
         {/* Left Column: Categorized Navigation (Sticky on Desktop) */}
-        <aside className="w-full lg:w-64 xl:w-72 shrink-0 lg:sticky lg:top-16 self-start space-y-4">
+        <aside className="w-full lg:w-64 xl:w-72 shrink-0 lg:sticky lg:top-4 self-start space-y-4">
           <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-sm p-2 sm:p-3 overflow-hidden">
-            <div className="text-xs font-extrabold text-slate-400 uppercase tracking-wider px-3 py-2 hidden lg:block">
+            <div className="text-xs font-extrabold text-slate-500 tracking-normal px-3 py-2 hidden lg:block">
               หมวดหมู่การตั้งค่า
             </div>
             
@@ -1058,7 +1058,7 @@ function Settings({
         </aside>
 
         {/* Right Column: Active Category Content */}
-        <main className="flex-1 w-full min-w-0 space-y-6">
+        <section aria-label="รายละเอียดการตั้งค่า" className="flex-1 w-full min-w-0 space-y-6">
 
           {/* ============================================================ */}
           {/* TAB: ROLES & PERMISSIONS MATRIX */}
@@ -1072,9 +1072,9 @@ function Settings({
                     <Shield className="w-6 h-6" />
                   </div>
                   <div>
-                    <h3 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
+                    <h2 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
                       ตารางสิทธิ์การใช้งานของแต่ละตำแหน่ง (Roles &amp; Permissions Matrix)
-                    </h3>
+                    </h2>
                     <p className="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
                       กำหนดการเข้าถึงหน้าจอและฟังก์ชันพิเศษของแต่ละตำแหน่งในร้านค้า เพิ่มบทบาทใหม่ หรือปรับแต่งสิทธิ์
                     </p>
@@ -1121,7 +1121,7 @@ function Settings({
                   <thead>
                     <tr className="bg-slate-50/90 border-b border-slate-200 text-slate-700">
                       <th className="py-3.5 px-5 font-extrabold min-w-[240px] sm:min-w-[280px] sticky left-0 z-20 bg-slate-50 border-r border-slate-200/80 shadow-[2px_0_5px_rgba(0,0,0,0.02)]">
-                        <span className="text-xs uppercase tracking-wider text-slate-600">ส่วนของระบบ / ฟังก์ชันการใช้งาน</span>
+                        <span className="text-xs font-bold text-slate-600 tracking-normal">ส่วนของระบบ / ฟังก์ชันการใช้งาน</span>
                       </th>
                       {Object.keys(permissionMatrix).map(roleKey => {
                         const r = permissionMatrix[roleKey] || DEFAULT_PERMISSION_MATRIX[roleKey] || {};
@@ -1155,7 +1155,7 @@ function Settings({
                   <tbody className="divide-y divide-slate-100">
                     {/* Section 1: Modules / Pages */}
                     <tr className="bg-slate-100/70 border-y border-slate-200/80">
-                      <td colSpan={Object.keys(permissionMatrix).length + 1} className="py-2.5 px-5 text-xs font-extrabold text-slate-600 uppercase tracking-wider">
+                      <td colSpan={Object.keys(permissionMatrix).length + 1} className="py-2.5 px-5 text-xs font-bold text-slate-600 tracking-normal">
                         <div className="flex items-center gap-2">
                           <Layers className="w-3.5 h-3.5 text-violet-600" />
                           <span>การเข้าถึงหน้าจอและเมนูนำทาง (Navigation Access)</span>
@@ -1195,7 +1195,7 @@ function Settings({
 
                     {/* Section 2: Special Actions */}
                     <tr className="bg-slate-100/70 border-y border-slate-200/80">
-                      <td colSpan={Object.keys(permissionMatrix).length + 1} className="py-2.5 px-5 text-xs font-extrabold text-slate-600 uppercase tracking-wider">
+                      <td colSpan={Object.keys(permissionMatrix).length + 1} className="py-2.5 px-5 text-xs font-bold text-slate-600 tracking-normal">
                         <div className="flex items-center gap-2">
                           <Lock className="w-3.5 h-3.5 text-violet-600" />
                           <span>สิทธิ์การทำรายการพิเศษ (Action Permissions)</span>
@@ -1251,20 +1251,21 @@ function Settings({
                   <div
                     className="fixed inset-0 bg-slate-900/60 backdrop-blur-md backdrop-animate-in"
                   />
-                  <div className="bg-white w-full max-w-lg rounded-2xl sm:rounded-[2rem] shadow-2xl border border-slate-100 overflow-hidden flex flex-col max-h-[90vh] relative z-10 modal-animate-in">
+                  <div className="bg-white w-full max-w-lg rounded-2xl sm:rounded-[2rem] shadow-2xl border border-slate-100 overflow-hidden flex flex-col max-h-[90dvh] relative z-10 modal-animate-in">
                     <div className="px-5 py-4 border-b border-slate-100 bg-white sticky top-0 z-20 flex items-center justify-between">
                       <div className="flex items-center gap-2.5">
                         <div className="p-2 bg-violet-50 text-violet-600 rounded-xl">
                           <UserPlus className="w-5 h-5" />
                         </div>
                         <div>
-                          <h4 className="text-base font-black text-slate-900">เพิ่มบทบาท / ตำแหน่งใหม่</h4>
+                          <h3 className="text-base font-black text-slate-900">เพิ่มบทบาท / ตำแหน่งใหม่</h3>
                           <p className="text-xs text-slate-500">สร้างตำแหน่งใหม่และกำหนดสิทธิ์เข้าถึงหน้าจอ</p>
                         </div>
                       </div>
                       <button
                         type="button"
                         onClick={requestCloseAddRoleModal}
+                        aria-label="ปิดหน้าต่าง"
                         className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer"
                       >
                         <X className="w-5 h-5" />
@@ -1490,10 +1491,10 @@ function Settings({
             <div className="space-y-6">
               {/* Shop Profile & Logo */}
               <div className="bg-white p-6 sm:p-8 rounded-2xl sm:rounded-[2rem] border border-slate-200/80 shadow-sm space-y-6">
-                <h3 className="text-xl font-black text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-4">
+                <h2 className="text-xl font-black text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-4">
                   <StoreIcon className="w-5 h-5 text-violet-600" />
                   <span>ข้อมูลร้านและช่องทางติดต่อ (Shop Branding)</span>
-                </h3>
+                </h2>
 
                 {/* Logo Uploader */}
                 {(() => {
@@ -1671,44 +1672,44 @@ function Settings({
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-2">ช่องทางโซเชียลมีเดีย</label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+                    <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus-within:ring-2 focus-within:ring-violet-500/20 focus-within:border-violet-400">
                       <Facebook className="w-4 h-4 text-blue-600 shrink-0" />
                       <input
                         type="text"
                         placeholder="Facebook Page"
                         value={shopInfo.facebook || ''}
                         onChange={(e) => setShopInfo({ ...shopInfo, facebook: e.target.value })}
-                        className="w-full bg-transparent text-xs font-medium focus:outline-none"
+                        className="w-full bg-transparent text-xs font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/40 rounded"
                       />
                     </div>
-                    <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+                    <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus-within:ring-2 focus-within:ring-violet-500/20 focus-within:border-violet-400">
                       <Instagram className="w-4 h-4 text-pink-600 shrink-0" />
                       <input
                         type="text"
                         placeholder="Instagram Account"
                         value={shopInfo.instagram || ''}
                         onChange={(e) => setShopInfo({ ...shopInfo, instagram: e.target.value })}
-                        className="w-full bg-transparent text-xs font-medium focus:outline-none"
+                        className="w-full bg-transparent text-xs font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/40 rounded"
                       />
                     </div>
-                    <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+                    <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus-within:ring-2 focus-within:ring-violet-500/20 focus-within:border-violet-400">
                       <Music2 className="w-4 h-4 text-slate-900 shrink-0" />
                       <input
                         type="text"
                         placeholder="TikTok"
                         value={shopInfo.tiktok || ''}
                         onChange={(e) => setShopInfo({ ...shopInfo, tiktok: e.target.value })}
-                        className="w-full bg-transparent text-xs font-medium focus:outline-none"
+                        className="w-full bg-transparent text-xs font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/40 rounded"
                       />
                     </div>
-                    <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+                    <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus-within:ring-2 focus-within:ring-violet-500/20 focus-within:border-violet-400">
                       <XIcon className="w-4 h-4 text-slate-800 shrink-0" />
                       <input
                         type="text"
                         placeholder="X / Twitter"
                         value={shopInfo.twitter || ''}
                         onChange={(e) => setShopInfo({ ...shopInfo, twitter: e.target.value })}
-                        className="w-full bg-transparent text-xs font-medium focus:outline-none"
+                        className="w-full bg-transparent text-xs font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/40 rounded"
                       />
                     </div>
                   </div>
@@ -1873,10 +1874,10 @@ function Settings({
               {/* Google Drive */}
               <div className="bg-white p-6 sm:p-8 rounded-2xl sm:rounded-[2rem] border border-slate-200/80 shadow-sm space-y-5">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-                  <h3 className="text-xl font-black text-slate-900 flex items-center gap-2">
+                  <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
                     <HardDrive className="w-5 h-5 text-blue-600" />
                     <span>โฟลเดอร์ Google Drive (จัดเก็บไฟล์)</span>
-                  </h3>
+                  </h2>
                   <button
                     type="button"
                     onClick={() => {
@@ -1994,10 +1995,10 @@ function Settings({
 
               {/* Chatbot AI (LINE & Telegram) */}
               <div className="bg-white p-6 sm:p-8 rounded-2xl sm:rounded-[2rem] border border-slate-200/80 shadow-sm space-y-6">
-                <h3 className="text-xl font-black text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-4">
+                <h2 className="text-xl font-black text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-4">
                   <Bot className="w-5 h-5 text-sky-600" />
                   <span>การเชื่อมต่อ LINE Bot &amp; Telegram Bot</span>
-                </h3>
+                </h2>
 
                 <div className="grid grid-cols-1 gap-6">
                   {/* LINE Bot */}
@@ -2132,35 +2133,35 @@ function Settings({
           {/* ============================================================ */}
           {activeCategory === 'database' && (
             <div className="bg-white p-6 sm:p-8 rounded-2xl sm:rounded-[2rem] border border-slate-200/80 shadow-sm space-y-6">
-              <h3 className="text-xl font-black text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-4">
+              <h2 className="text-xl font-black text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-4">
                 <Database className="w-5 h-5 text-violet-600" />
                 <span>สถานะฐานข้อมูลและแคช (Database &amp; Storage)</span>
-              </h3>
+              </h2>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-100">
-                  <span className="text-xs font-bold text-emerald-600 uppercase block">ฐานข้อมูลออฟไลน์</span>
-                  <span className="text-lg font-black text-emerald-950 block mt-1">IndexedDB Active</span>
-                  <p className="text-xs text-emerald-700 mt-1">จัดเก็บข้อมูลโปรเจกต์ คำนวณราคา และพัสดุในเครื่อง 0ms</p>
+                  <span className="text-xs font-bold text-emerald-700 tracking-normal block">ฐานข้อมูลออฟไลน์</span>
+                  <span className="text-lg font-black text-emerald-950 block mt-1">ข้อมูลในเครื่องพร้อมใช้งาน</span>
+                  <p className="text-xs text-emerald-700 mt-1">จัดเก็บข้อมูลโปรเจกต์ คำนวณราคา และพัสดุในเครื่องเพื่อเปิดใช้งานรวดเร็ว</p>
                 </div>
 
                 <div className="p-4 bg-violet-50 rounded-2xl border border-violet-100">
-                  <span className="text-xs font-bold text-violet-600 uppercase block">คลาวด์ซิงค์</span>
-                  <span className="text-lg font-black text-violet-950 block mt-1">Supabase Cloud</span>
-                  <p className="text-xs text-violet-700 mt-1">เชื่อมต่อตาราง staff_users, projects, quotations แบบ Realtime</p>
+                  <span className="text-xs font-bold text-violet-700 tracking-normal block">คลาวด์ซิงค์</span>
+                  <span className="text-lg font-black text-violet-950 block mt-1">เชื่อมต่อคลาวด์แล้ว</span>
+                  <p className="text-xs text-violet-700 mt-1">ซิงค์ข้อมูลงาน พนักงาน และใบเสนอราคาอัตโนมัติแบบเรียลไทม์</p>
                 </div>
 
                 <div className="p-4 bg-slate-100/70 rounded-2xl border border-slate-200/80">
-                  <span className="text-xs font-bold text-slate-600 uppercase block">ความปลอดภัย</span>
+                  <span className="text-xs font-bold text-slate-600 tracking-normal block">ความปลอดภัย</span>
                   <span className="text-lg font-black text-slate-900 block mt-1">Role-Based Guard</span>
                   <p className="text-xs text-slate-600 mt-1">ระบบจำกัดสิทธิ์หน้าจอตามตำแหน่งงาน 100%</p>
                 </div>
               </div>
 
               <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 space-y-2">
-                <h4 className="font-bold text-xs text-slate-700 uppercase">ล้างข้อมูลแคชชั่วคราว (Clear Local Cache)</h4>
-                <p className="text-xs text-slate-500">
-                  หากพบว่าข้อมูลในเครื่องไม่ตรงกับระบบคลาวด์ สามารถล้างแคชเพื่อดึงข้อมูลสดจาก Supabase ใหม่ได้
+                <h3 className="font-bold text-xs text-slate-700 tracking-normal">ล้างข้อมูลแคชชั่วคราว (Clear Local Cache)</h3>
+                <p className="text-xs text-slate-600">
+                  หากพบว่าข้อมูลในเครื่องไม่ตรงกับระบบคลาวด์ สามารถล้างแคชเพื่อดึงข้อมูลล่าสุดใหม่ได้
                 </p>
                 <div className="pt-2">
                   <button
@@ -2189,7 +2190,7 @@ function Settings({
             </div>
           )}
 
-        </main>
+        </section>
       </div>
 
       {/* Toast Notification */}

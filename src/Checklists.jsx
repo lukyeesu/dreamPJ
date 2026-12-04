@@ -65,6 +65,8 @@ const ChecklistDocumentCard = React.memo(function ChecklistDocumentCard({
             <img
               src={coverThumb}
               alt={doc.title || ''}
+              loading="lazy"
+              decoding="async"
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
             />
@@ -187,7 +189,7 @@ const ChecklistDocumentCard = React.memo(function ChecklistDocumentCard({
               e.stopPropagation();
               onDelete(doc);
             }}
-            className="w-9 h-9 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition-colors cursor-pointer"
+            className="min-w-11 min-h-11 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition-colors cursor-pointer"
             title="ลบลิสรายการนี้"
             aria-label="ลบลิสรายการนี้"
           >
@@ -582,7 +584,7 @@ export default function Checklists({
   ];
 
   return (
-    <div className="min-h-full bg-[#F8FAFC] pb-24 sm:pb-12">
+    <div className="min-h-full bg-[#F8FAFC] pb-8 md:pb-10">
       {/* Unified AppBar Search Integration */}
       <HeaderFilterPortal
         searchValue={searchQuery}
@@ -702,7 +704,7 @@ export default function Checklists({
                   <ChecklistCardSkeleton />
                 </div>
                 <div className="flex flex-col items-center justify-center py-6 gap-2.5 opacity-100 transition-opacity duration-300">
-                  <div className="p-2.5 bg-white rounded-full shadow-md border border-slate-100 animate-bounce">
+                  <div className="p-2.5 bg-white rounded-full shadow-md border border-slate-100">
                     <Loader2 className="w-5 h-5 text-violet-600 animate-spin" />
                   </div>
                   <span className="text-xs text-slate-500 font-bold animate-pulse">

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useId } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
@@ -21,8 +21,14 @@ import {
 import { processImageUrl } from '../../utils/formatters';
 import { ensureThemeStylesheet } from '../../utils/themeManager';
 import { resetPasswordFormSchema } from '../../schemas/miscFormsSchema';
+import { sanitizeUserError } from '../../utils/sanitizeUserError';
 
 export default function ResetPasswordView({ token, shopInfo = {}, onBackToLogin }) {
+  const newPasswordId = useId();
+  const newPasswordErrorId = useId();
+  const confirmPasswordId = useId();
+  const confirmPasswordErrorId = useId();
+
   const [status, setStatus] = useState('loading'); // 'loading' | 'invalid' | 'valid' | 'success'
   const [invalidReason, setInvalidReason] = useState('INVALID');
   const [staffInfo, setStaffInfo] = useState(null);
@@ -185,7 +191,9 @@ export default function ResetPasswordView({ token, shopInfo = {}, onBackToLogin 
           setStatus('invalid');
           return;
         }
-        setSubmitError(result.message || 'ไม่สามารถบันทึกรหัสผ่านใหม่ได้ กรุณาลองใหม่อีกครั้ง');
+        setSubmitError(
+          sanitizeUserError(result.message, 'ไม่สามารถบันทึกรหัสผ่านใหม่ได้ กรุณาลองใหม่อีกครั้ง')
+        );
         return;
       }
 
@@ -198,14 +206,16 @@ export default function ResetPasswordView({ token, shopInfo = {}, onBackToLogin 
         setStatus('invalid');
         return;
       }
-      setSubmitError(err?.message || 'ไม่สามารถบันทึกรหัสผ่านใหม่ได้ กรุณาลองใหม่อีกครั้ง');
+      setSubmitError(
+        sanitizeUserError(err, 'ไม่สามารถบันทึกรหัสผ่านใหม่ได้ กรุณาลองใหม่อีกครั้ง')
+      );
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="min-h-screen w-full bg-gradient-to-br from-slate-50 via-white to-violet-50/40 flex items-center justify-center px-4 py-12">
+    <div className="min-h-dvh w-full bg-gradient-to-br from-slate-50 via-white to-violet-50/40 flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md bg-white rounded-[2rem] shadow-[0_20px_60px_rgba(15,23,42,0.08)] border border-slate-100 px-6 sm:px-8 pt-14 pb-8 relative mt-6">
         {/* Floating Shop Logo */}
         <div className="absolute -top-11 left-1/2 -translate-x-1/2 w-22 h-22 rounded-full bg-white p-1.5 shadow-lg border border-slate-100 flex items-center justify-center overflow-hidden">
@@ -213,13 +223,16 @@ export default function ResetPasswordView({ token, shopInfo = {}, onBackToLogin 
             <img
               src={processImageUrl(shopInfo.logo)}
               alt={shopDisplayName || 'Logo'}
+              width="88"
+              height="88"
+              fetchPriority="high"
               referrerPolicy="no-referrer"
               onError={() => setLogoError(true)}
               className="w-full h-full rounded-full object-cover"
             />
           ) : (
             <div className="w-full h-full rounded-full theme-logo-bg text-white flex items-center justify-center">
-              <KeyRound className="w-8 h-8" />
+              <KeyRound className="w-8 h-8" aria-hidden="true" />
             </div>
           )}
         </div>
@@ -246,6 +259,7 @@ export default function ResetPasswordView({ token, shopInfo = {}, onBackToLogin 
         {status === 'invalid' && (
           <div className="mt-6 space-y-5">
             <div
+              role="alert"
               className={`rounded-2xl p-4 border text-left flex items-start gap-3 ${
                 invalidReason === 'EXPIRED'
                   ? 'bg-amber-50/90 border-amber-200/80 text-amber-900'
@@ -295,7 +309,7 @@ export default function ResetPasswordView({ token, shopInfo = {}, onBackToLogin 
                   <User className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-[11px] text-slate-500">บัญชีพนักงาน</div>
+                  <div className="text-xs text-slate-500">บัญชีพนักงาน</div>
                   <div className="text-sm font-extrabold text-slate-900 truncate">
                     {staffInfo.fullName || staffInfo.nickname || staffInfo.username || 'พนักงาน'}
                   </div>
@@ -308,9 +322,10 @@ export default function ResetPasswordView({ token, shopInfo = {}, onBackToLogin 
               </div>
 
               <div className="text-right shrink-0">
-                <div className="text-[11px] text-slate-500 flex items-center justify-end gap-1">
+                <div className="text-xs text-slate-500 flex items-center justify-end gap-1">
                   <Clock
                     className={`w-3 h-3 ${isUrgent ? 'text-rose-500' : 'text-amber-500'}`}
+                    aria-hidden="true"
                   />
                   <span>หมดอายุใน</span>
                 </div>
@@ -327,25 +342,28 @@ export default function ResetPasswordView({ token, shopInfo = {}, onBackToLogin 
             {/* Password Input 1 */}
             <div>
               <label
-                htmlFor="new-password-input"
+                htmlFor={newPasswordId}
                 className="block text-xs font-bold text-slate-800 mb-1.5"
               >
-                รหัสผ่านใหม่ <span className="text-rose-500">*</span>
+                รหัสผ่านใหม่ <span className="text-rose-600">*</span>
               </label>
               <div className="relative">
-                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
                 <input
-                  id="new-password-input"
+                  id={newPasswordId}
                   type={showPass ? 'text' : 'password'}
                   disabled={isSubmitting}
                   autoComplete="new-password"
+                  aria-required="true"
+                  aria-invalid={Boolean(errors.newPassword)}
+                  aria-describedby={errors.newPassword ? newPasswordErrorId : undefined}
                   {...register('newPassword', {
                     onChange: () => {
                       if (submitError) setSubmitError('');
                     }
                   })}
                   placeholder="กำหนดรหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร รวมตัวอักษรและตัวเลข)"
-                  className={`w-full h-11 pl-10 pr-10 rounded-xl bg-white border text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition disabled:opacity-60 ${
+                  className={`w-full h-11 pl-10 pr-12 rounded-xl bg-white border text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition disabled:opacity-60 ${
                     errors.newPassword
                       ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-500'
                       : 'border-slate-200 focus:ring-violet-500/20 focus:border-violet-500'
@@ -355,14 +373,15 @@ export default function ResetPasswordView({ token, shopInfo = {}, onBackToLogin 
                   type="button"
                   onClick={() => setShowPass((prev) => !prev)}
                   aria-label={showPass ? 'ซ่อนรหัสผ่านใหม่' : 'แสดงรหัสผ่านใหม่'}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 transition cursor-pointer"
+                  aria-pressed={showPass}
+                  className="absolute right-0.5 top-1/2 -translate-y-1/2 min-w-11 min-h-11 flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-700 transition cursor-pointer"
                 >
-                  {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  {showPass ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                 </button>
               </div>
               {errors.newPassword && (
-                <p className="text-rose-500 text-xs font-bold mt-1 flex items-center gap-1">
-                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                <p id={newPasswordErrorId} role="alert" className="text-rose-600 text-xs font-bold mt-1 flex items-center gap-1">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   {errors.newPassword.message}
                 </p>
               )}
@@ -371,25 +390,28 @@ export default function ResetPasswordView({ token, shopInfo = {}, onBackToLogin 
             {/* Password Input 2 */}
             <div>
               <label
-                htmlFor="confirm-password-input"
+                htmlFor={confirmPasswordId}
                 className="block text-xs font-bold text-slate-800 mb-1.5"
               >
-                ยืนยันรหัสผ่านใหม่อีกครั้ง (Re-check) <span className="text-rose-500">*</span>
+                ยืนยันรหัสผ่านใหม่อีกครั้ง (Re-check) <span className="text-rose-600">*</span>
               </label>
               <div className="relative">
-                <ShieldCheck className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <ShieldCheck className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
                 <input
-                  id="confirm-password-input"
+                  id={confirmPasswordId}
                   type={showConfirm ? 'text' : 'password'}
                   disabled={isSubmitting}
                   autoComplete="new-password"
+                  aria-required="true"
+                  aria-invalid={Boolean(errors.confirmPassword)}
+                  aria-describedby={errors.confirmPassword ? confirmPasswordErrorId : undefined}
                   {...register('confirmPassword', {
                     onChange: () => {
                       if (submitError) setSubmitError('');
                     }
                   })}
                   placeholder="พิมพ์รหัสผ่านเดิมอีกครั้งเพื่อยืนยัน"
-                  className={`w-full h-11 pl-10 pr-10 rounded-xl bg-white border text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition disabled:opacity-60 ${
+                  className={`w-full h-11 pl-10 pr-12 rounded-xl bg-white border text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition disabled:opacity-60 ${
                     errors.confirmPassword
                       ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-500'
                       : 'border-slate-200 focus:ring-violet-500/20 focus:border-violet-500'
@@ -399,14 +421,15 @@ export default function ResetPasswordView({ token, shopInfo = {}, onBackToLogin 
                   type="button"
                   onClick={() => setShowConfirm((prev) => !prev)}
                   aria-label={showConfirm ? 'ซ่อนยืนยันรหัสผ่าน' : 'แสดงยืนยันรหัสผ่าน'}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 transition cursor-pointer"
+                  aria-pressed={showConfirm}
+                  className="absolute right-0.5 top-1/2 -translate-y-1/2 min-w-11 min-h-11 flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-700 transition cursor-pointer"
                 >
-                  {showConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  {showConfirm ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                 </button>
               </div>
               {errors.confirmPassword && (
-                <p className="text-rose-500 text-xs font-bold mt-1 flex items-center gap-1">
-                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                <p id={confirmPasswordErrorId} role="alert" className="text-rose-600 text-xs font-bold mt-1 flex items-center gap-1">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   {errors.confirmPassword.message}
                 </p>
               )}
@@ -423,6 +446,7 @@ export default function ResetPasswordView({ token, shopInfo = {}, onBackToLogin 
                   className={`w-4 h-4 shrink-0 ${
                     isMinLength ? 'text-emerald-500' : 'text-slate-400'
                   }`}
+                  aria-hidden="true"
                 />
                 <span>ความยาวอย่างน้อย 8 ตัวอักษร (มีทั้งตัวอักษรและตัวเลข)</span>
               </div>
@@ -435,6 +459,7 @@ export default function ResetPasswordView({ token, shopInfo = {}, onBackToLogin 
                   className={`w-4 h-4 shrink-0 ${
                     isMatching ? 'text-emerald-500' : 'text-slate-400'
                   }`}
+                  aria-hidden="true"
                 />
                 <span>รหัสผ่านทั้งสองช่องต้องตรงกัน</span>
               </div>
@@ -442,8 +467,8 @@ export default function ResetPasswordView({ token, shopInfo = {}, onBackToLogin 
 
             {/* Inline Submit Error Banner */}
             {submitError ? (
-              <div className="rounded-xl bg-rose-50 border border-rose-100 p-3 text-xs font-bold text-rose-600 flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
+              <div role="alert" className="rounded-xl bg-rose-50 border border-rose-100 p-3 text-xs font-bold text-rose-600 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{submitError}</span>
               </div>
             ) : null}

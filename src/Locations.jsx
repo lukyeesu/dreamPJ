@@ -37,6 +37,7 @@ import Toast from './components/common/Toast';
 import StatusDropdown from './components/common/StatusDropdown';
 import { useStickyFilter } from './hooks/useStickyFilter';
 import { useModalCloseGuard } from './hooks/useModalCloseGuard';
+import { useMediaQuery } from './hooks/useMediaQuery';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { locationFormSchema } from './schemas/locationSchema';
@@ -189,6 +190,7 @@ function Locations({
   shopInfo
 }) {
   const { isFilterStuck, filterSentinelRef } = useStickyFilter();
+  const isDesktop = useMediaQuery('(min-width: 768px)');
   const venues = locations.length > 0 ? locations : venuesProp;
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedZone, setSelectedZone] = useState('all');
@@ -557,7 +559,7 @@ function Locations({
     const hubIcon = L.divIcon({
       className: 'hub-pin',
       html: `
-        <div class="relative group cursor-pointer animate-bounce">
+        <div class="relative group cursor-pointer">
           <div class="w-10 h-10 rounded-2xl bg-indigo-600 border-2 border-white text-white flex items-center justify-center shadow-xl font-black text-sm">
             🌸
           </div>
@@ -598,7 +600,7 @@ function Locations({
       const clickIcon = L.divIcon({
         className: 'user-click-pin',
         html: `
-          <div class="relative group cursor-pointer animate-bounce">
+          <div class="relative group cursor-pointer">
             <div class="w-9 h-9 rounded-2xl bg-rose-600 border-2 border-white text-white flex items-center justify-center shadow-xl font-black text-sm">
               📍
             </div>
@@ -1115,7 +1117,7 @@ function Locations({
             <span className="flex items-center gap-1.5 font-medium">
               💡 <span>คลิกจุดใดก็ได้บนแผนที่เพื่อดูพิกัด ละติจูด/ลองจิจูด และนำทางแบบ Google Maps</span>
             </span>
-            <span className="font-semibold text-slate-400">
+            <span className="font-semibold text-slate-500">
               รองรับการลาก ซูม และกดเลือกสถานที่
             </span>
           </div>
@@ -1150,12 +1152,13 @@ function Locations({
         </div>
       </HeaderFilterPortal>
 
-      {/* Desktop Table View */}
-      <div className="hidden md:block bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
+      {isDesktop ? (
+      /* Desktop Table View */
+      <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[1060px]">
             <thead>
-              <tr className="bg-slate-50/90 border-b border-slate-200/70 text-xs font-bold text-slate-600 uppercase tracking-wider select-none">
+              <tr className="bg-slate-50/90 border-b border-slate-200/70 text-xs font-bold text-slate-600 tracking-normal select-none">
                 <th className="py-4 px-5 min-w-[240px]">สถานที่จัดส่ง</th>
                 <th className="py-4 px-4 min-w-[100px] whitespace-nowrap">โซน</th>
                 <th className="py-4 px-4 min-w-[240px] max-w-[340px]">ประตู / จุดเทียบรถ (Loading Dock)</th>
@@ -1168,8 +1171,21 @@ function Locations({
             <tbody className="divide-y divide-slate-100 text-sm">
               {filteredVenues.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="py-12 text-center text-slate-400">
-                    ไม่พบสถานที่ที่ตรงกับการค้นหา
+                  <td colSpan="7" className="py-12 text-center text-slate-500">
+                    <p className="font-medium">ไม่พบสถานที่ที่ตรงกับการค้นหา</p>
+                    {(searchQuery.trim() || selectedZone !== 'all') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearchQuery('');
+                          setSelectedZone('all');
+                        }}
+                        className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold border border-indigo-200 transition cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>ล้างตัวกรอง</span>
+                      </button>
+                    )}
                   </td>
                 </tr>
               ) : (
@@ -1215,7 +1231,7 @@ function Locations({
                           </div>
                         </div>
                       ) : (
-                        <span className="text-slate-300 font-semibold pl-2">-</span>
+                        <span className="text-slate-500 font-semibold pl-2">-</span>
                       )}
                     </td>
 
@@ -1226,7 +1242,7 @@ function Locations({
                           <span>{venue.parking_height_limit}</span>
                         </span>
                       ) : (
-                        <span className="text-slate-300 font-semibold">-</span>
+                        <span className="text-slate-500 font-semibold">-</span>
                       )}
                     </td>
 
@@ -1242,7 +1258,7 @@ function Locations({
                           <span className="tracking-wide">{venue.dock_contact_phone}</span>
                         </a>
                       ) : (
-                        <span className="text-slate-300 font-semibold pl-2">-</span>
+                        <span className="text-slate-500 font-semibold pl-2">-</span>
                       )}
                     </td>
 
@@ -1253,7 +1269,7 @@ function Locations({
                           <span className="break-words leading-relaxed">{venue.delivery_tips}</span>
                         </div>
                       ) : (
-                        <span className="text-slate-300 font-semibold pl-2">-</span>
+                        <span className="text-slate-500 font-semibold pl-2">-</span>
                       )}
                     </td>
 
@@ -1296,12 +1312,25 @@ function Locations({
           </table>
         </div>
       </div>
-
-      {/* Mobile Cards View */}
-      <div className="md:hidden space-y-3">
+      ) : (
+      /* Mobile Cards View */
+      <div className="space-y-3">
         {filteredVenues.length === 0 ? (
-          <div className="bg-white p-8 rounded-2xl border border-slate-100 text-center text-slate-400">
-            ไม่พบสถานที่ที่ตรงกับการค้นหา
+          <div className="bg-white p-8 rounded-2xl border border-slate-100 text-center text-slate-500">
+            <p className="font-medium">ไม่พบสถานที่ที่ตรงกับการค้นหา</p>
+            {(searchQuery.trim() || selectedZone !== 'all') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setSelectedZone('all');
+                }}
+                className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold border border-indigo-200 transition cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>ล้างตัวกรอง</span>
+              </button>
+            )}
           </div>
         ) : (
           filteredVenues.map((venue, idx) => (
@@ -1339,7 +1368,7 @@ function Locations({
                     <span>จุดเทียบรถ:</span>
                   </div>
                   <div className="flex-1 font-medium text-slate-800 break-words leading-relaxed">
-                    {venue.gate_info ? venue.gate_info : <span className="text-slate-300">-</span>}
+                    {venue.gate_info ? venue.gate_info : <span className="text-slate-500">-</span>}
                   </div>
                 </div>
 
@@ -1355,7 +1384,7 @@ function Locations({
                         {venue.parking_height_limit}
                       </span>
                     ) : (
-                      <span className="text-slate-300">-</span>
+                      <span className="text-slate-500">-</span>
                     )}
                   </div>
                 </div>
@@ -1377,7 +1406,7 @@ function Locations({
                         <span>{venue.dock_contact_phone}</span>
                       </a>
                     ) : (
-                      <span className="text-slate-300">-</span>
+                      <span className="text-slate-500">-</span>
                     )}
                   </div>
                 </div>
@@ -1389,7 +1418,7 @@ function Locations({
                     <span>หมายเหตุ:</span>
                   </div>
                   <div className="flex-1 text-slate-600 break-words leading-relaxed">
-                    {venue.delivery_tips ? venue.delivery_tips : <span className="text-slate-300">-</span>}
+                    {venue.delivery_tips ? venue.delivery_tips : <span className="text-slate-500">-</span>}
                   </div>
                 </div>
               </div>
@@ -1418,7 +1447,7 @@ function Locations({
                     <span className="whitespace-nowrap">Google Maps</span>
                   </a>
                 ) : (
-                  <div className="flex items-center justify-center gap-1.5 py-2 px-2 bg-slate-100 text-slate-400 font-bold rounded-xl text-xs cursor-not-allowed">
+                  <div className="flex items-center justify-center gap-1.5 py-2 px-2 bg-slate-100 text-slate-500 font-bold rounded-xl text-xs cursor-not-allowed">
                     <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                     <span className="whitespace-nowrap">ไม่มีพิกัด</span>
                   </div>
@@ -1438,6 +1467,7 @@ function Locations({
           ))
         )}
       </div>
+      )}
 
       {/* Create / Edit Venue Modal */}
       {createCloseConfirmDialog}
@@ -1449,7 +1479,7 @@ function Locations({
           />
 
           <div
-            className="bg-white w-full max-w-2xl sm:rounded-[2.5rem] rounded-2xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[90vh] modal-animate-in"
+            className="bg-white w-full max-w-2xl sm:rounded-[2.5rem] rounded-2xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[90dvh] modal-animate-in"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Sticky Header */}
@@ -1477,6 +1507,7 @@ function Locations({
               <button
                 type="button"
                 onClick={requestCloseCreateModal}
+                aria-label="ปิดหน้าต่าง"
                 className="p-2 hover:bg-slate-100 text-slate-400 hover:text-slate-600 rounded-xl transition-colors active:scale-95 cursor-pointer"
               >
                 <X className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -1628,7 +1659,7 @@ function Locations({
           />
 
           <div
-            className="bg-white w-full max-w-xl sm:rounded-[2.5rem] rounded-2xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[90vh] modal-animate-in"
+            className="bg-white w-full max-w-xl sm:rounded-[2.5rem] rounded-2xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[90dvh] modal-animate-in"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
@@ -1649,6 +1680,7 @@ function Locations({
               <button
                 type="button"
                 onClick={requestCloseHubModal}
+                aria-label="ปิดหน้าต่าง"
                 className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
