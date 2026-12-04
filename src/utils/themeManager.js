@@ -32,7 +32,13 @@ export function ensureThemeStylesheet() {
       
       /* Backgrounds */
       .bg-indigo-600, .bg-violet-600 { background-color: var(--theme-main) !important; }
-      .bg-indigo-600.text-white, .bg-violet-600.text-white, .theme-logo-bg.text-white, .theme-gradient.text-white { color: var(--theme-on-main) !important; }
+      .bg-indigo-600.text-white,
+      .bg-violet-600.text-white,
+      .theme-logo-bg.text-white,
+      .theme-gradient.text-white,
+      .bg-gradient-to-r.from-violet-600.text-white,
+      .bg-gradient-to-r.from-indigo-600.text-white,
+      .from-violet-600.to-purple-600.text-white { color: var(--theme-on-main) !important; }
       .hover\\:bg-indigo-700:hover, .hover\\:bg-violet-700:hover { background-color: var(--theme-hover) !important; }
       .bg-indigo-50, .bg-violet-50, .bg-violet-50\\/40, .bg-violet-50\\/50, .bg-violet-50\\/60, .bg-violet-50\\/70 { background-color: var(--theme-light) !important; }
       .bg-indigo-100, .bg-violet-100, .bg-violet-100\\/70, .bg-violet-100\\/80 { background-color: color-mix(in oklab, var(--theme-main) 12%, white) !important; }
@@ -116,12 +122,22 @@ function luminance(channels) {
   return red * 0.2126 + green * 0.7152 + blue * 0.0722;
 }
 
-// Keep the exported name for existing callers; use WCAG luminance instead of YIQ.
+function apcaBgLuminance(channels) {
+  const [red, green, blue] = channels.map(channel => (channel / 255) ** 2.4);
+  return red * 0.2126729 + green * 0.7151522 + blue * 0.0721750;
+}
+
+// Keep the exported name for existing callers; use APCA perceptual polarity
+// so vibrant & medium-pastel tones keep crisp white text, while genuinely bright/pale
+// pastels switch to deep slate (#0f172a) for maximum readability.
 export function getContrastYIQ(hexcolor) {
   const channels = parseHexColor(hexcolor);
   if (!channels) return '#ffffff';
-  const value = luminance(channels);
-  return (value + 0.05) / 0.05 >= 1.05 / (value + 0.05) ? '#000000' : '#ffffff';
+  const bgY = apcaBgLuminance(channels);
+  const darkTextY = 0.008; // #0f172a
+  const lcWhite = Math.abs((bgY ** 0.65 - 1.0 ** 0.62) * 1.14) * 100;
+  const lcDark = Math.abs((bgY ** 0.56 - darkTextY ** 0.57) * 1.14) * 100;
+  return lcDark > lcWhite ? '#0f172a' : '#ffffff';
 }
 
 /**
@@ -158,7 +174,7 @@ export function computeThemeColors(themeColor, themeMode, customColorValue) {
     theme = themeColors[themeColor] || themeColors.violet;
   }
 
-  const onMain = getContrastYIQ(theme.main);
+  const onMain = theme.isRainbow ? '#ffffff' : getContrastYIQ(theme.main);
   const ink = computeThemeInk(theme.main);
   const enrichedTheme = {
     ...theme,
