@@ -79,14 +79,14 @@ function CashVaultModal({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-[110] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto"
+      className="fixed inset-0 z-[110] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && !isPending) {
           onClose();
         }
       }}
     >
-      <div className={`bg-white rounded-2xl ${maxWidth} w-full max-h-[calc(100dvh-1rem)] sm:max-h-[90vh] flex flex-col shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 min-w-0 overflow-hidden`}>
+      <div className={`bg-white rounded-2xl sm:rounded-3xl ${maxWidth} w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] flex flex-col shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 min-w-0 overflow-hidden`}>
         <header className="flex items-start justify-between border-b border-slate-100 p-4 sm:p-5 shrink-0">
           <div>
             <h4 className="text-base sm:text-lg font-bold text-slate-900">{title}</h4>
@@ -101,7 +101,7 @@ function CashVaultModal({
             <X className="w-5 h-5" />
           </button>
         </header>
-        <div className="flex-1 overflow-y-auto min-h-0 flex flex-col min-w-0">
+        <div className="flex-1 min-h-0 flex flex-col min-w-0 overflow-hidden">
           {children}
         </div>
       </div>
@@ -905,7 +905,7 @@ export default function CashVaultView({
               setDepositNotes('');
               setActiveDialog('deposit');
             }}
-            className="min-h-[44px] px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-sm sm:text-sm font-bold flex items-center gap-1.5 transition cursor-pointer"
+            className="min-h-[44px] px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-sm font-bold flex items-center gap-1.5 transition cursor-pointer"
           >
             <ArrowDownToLine className="w-4 h-4 text-emerald-600" />
             <span>ฝากเงินเข้าคลัง</span>
@@ -918,7 +918,7 @@ export default function CashVaultView({
               setOpeningNotes('');
               setActiveDialog('opening');
             }}
-            className="min-h-[44px] px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 rounded-xl text-sm sm:text-sm font-bold flex items-center gap-1.5 transition cursor-pointer"
+            className="min-h-[44px] px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 rounded-xl text-sm font-bold flex items-center gap-1.5 transition cursor-pointer"
           >
             <RotateCcw className="w-4 h-4 text-slate-600" />
             <span>นับยอดเปิดคลัง</span>
@@ -931,7 +931,7 @@ export default function CashVaultView({
               setReserveNotes('');
               setActiveDialog('reserve');
             }}
-            className="min-h-[44px] px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 rounded-xl text-sm sm:text-sm font-bold flex items-center gap-1.5 transition cursor-pointer"
+            className="min-h-[44px] px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 rounded-xl text-sm font-bold flex items-center gap-1.5 transition cursor-pointer"
           >
             <Lock className="w-4 h-4 text-amber-600" />
             <span>จองเงินให้งาน</span>
@@ -944,7 +944,7 @@ export default function CashVaultView({
               setReleaseNotes('');
               setActiveDialog('release');
             }}
-            className="min-h-[44px] px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 rounded-xl text-sm sm:text-sm font-bold flex items-center gap-1.5 transition cursor-pointer"
+            className="min-h-[44px] px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 rounded-xl text-sm font-bold flex items-center gap-1.5 transition cursor-pointer"
           >
             <Unlock className="w-4 h-4 text-blue-600" />
             <span>ปลดการจอง</span>
@@ -957,7 +957,7 @@ export default function CashVaultView({
               setAdjustReason('');
               setActiveDialog('adjust_count');
             }}
-            className="min-h-[44px] px-3.5 py-2 bg-purple-50 hover:bg-purple-100 text-purple-900 border border-purple-200 rounded-xl text-sm sm:text-sm font-bold flex items-center gap-1.5 transition cursor-pointer"
+            className="min-h-[44px] px-3.5 py-2 bg-purple-50 hover:bg-purple-100 text-purple-900 border border-purple-200 rounded-xl text-sm font-bold flex items-center gap-1.5 transition cursor-pointer"
             title="ปรับปรุงยอดนับจริงกรณีเงินเกิน/ขาด (มีบันทึกตรวจสอบ)"
           >
             <Sliders className="w-4 h-4 text-purple-600" />
@@ -971,7 +971,7 @@ export default function CashVaultView({
               setDeliverNotes('');
               setActiveDialog('deliver');
             }}
-            className="min-h-[44px] px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 rounded-xl text-sm sm:text-sm font-bold flex items-center gap-1.5 transition cursor-pointer"
+            className="min-h-[44px] px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 rounded-xl text-sm font-bold flex items-center gap-1.5 transition cursor-pointer"
           >
             <CheckCircle2 className="w-4 h-4 text-emerald-600" />
             <span>ส่งมอบเงินให้ลูกค้า</span>
@@ -984,7 +984,7 @@ export default function CashVaultView({
               setBatchNotes('');
               setActiveDialog('issue_batch');
             }}
-            className="min-h-[44px] px-4 py-2 bg-[var(--theme-main,#8b5cf6)] hover:bg-[var(--theme-hover,#7c3aed)] text-[var(--theme-on-main,#ffffff)] rounded-xl text-sm sm:text-sm font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+            className="min-h-[44px] px-4 py-2 bg-[var(--theme-main,#8b5cf6)] hover:bg-[var(--theme-hover,#7c3aed)] text-[var(--theme-on-main,#ffffff)] rounded-xl text-sm font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
           >
             <Send className="w-4 h-4" />
             <span>จ่ายให้ผู้ช่วยพับ/ใส่ซอง</span>
@@ -1361,7 +1361,7 @@ export default function CashVaultView({
         subtitle="บันทึกรับเงินที่ถอนจากธนาคารเข้าสู่ยอดคงคลัง"
         isPending={isSubmitting}
       >
-        <form onSubmit={handleDepositSubmit} className="flex flex-col flex-1 min-h-0">
+        <form onSubmit={handleDepositSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
           <div className="p-4 sm:p-5 space-y-3.5 flex-1 overflow-y-auto min-w-0">
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-1">ชนิดธนบัตร:</label>
@@ -1412,24 +1412,24 @@ export default function CashVaultView({
                 value={depositNotes}
                 onChange={(e) => setDepositNotes(e.target.value)}
                 placeholder="เช่น ถอนจากธนาคารกสิกรไทย..."
-                className="w-full min-h-[44px] px-3 bg-white border border-slate-200 rounded-xl text-sm sm:text-sm outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
+                className="w-full min-h-[44px] px-3 bg-white border border-slate-200 rounded-xl text-sm outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
               />
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 p-3 sm:p-4 border-t border-slate-100 bg-slate-50/60 shrink-0">
+          <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => setActiveDialog(null)}
               disabled={isSubmitting}
-              className="min-h-[44px] px-4 py-2 border border-slate-200 text-slate-600 rounded-xl text-sm sm:text-sm font-bold hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+              className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-white hover:bg-slate-50 text-slate-700 border border-slate-200"
             >
               ยกเลิก
             </button>
             <button
               type="submit"
               disabled={isSubmitting || !depositCount}
-              className="min-h-[44px] px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm sm:text-sm font-bold shadow-xs transition disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
+              className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-emerald-600 hover:bg-emerald-700 text-white border border-transparent shadow-xs"
             >
               {isSubmitting && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
               <span>{isSubmitting ? 'กำลังบันทึก...' : 'ยืนยันฝากเงิน'}</span>
@@ -1447,12 +1447,12 @@ export default function CashVaultView({
         maxWidth="max-w-lg"
         isPending={isSubmitting}
       >
-        <form onSubmit={handleOpeningSubmit} className="flex flex-col flex-1 min-h-0">
+        <form onSubmit={handleOpeningSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
           <div className="p-4 sm:p-5 space-y-3.5 flex-1 overflow-y-auto min-w-0">
             <div className="space-y-2">
               {SUPPORTED_DENOMINATIONS.map((d) => (
                 <div key={d} className="flex items-center justify-between gap-3 p-2.5 bg-slate-50 rounded-xl">
-                  <span className="font-bold text-sm sm:text-sm text-slate-700 min-w-[90px]">
+                  <span className="font-bold text-sm text-slate-700 min-w-[90px]">
                     ธนบัตร {d}฿:
                   </span>
                   <input
@@ -1463,7 +1463,7 @@ export default function CashVaultView({
                     placeholder="จำนวนใบ"
                     value={openingCounts[d]}
                     onChange={(e) => setOpeningCounts((prev) => ({ ...prev, [d]: e.target.value }))}
-                    className="w-28 min-h-[44px] px-2.5 bg-white border border-slate-200 rounded-lg text-right font-mono font-bold text-sm sm:text-sm outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
+                    className="w-28 min-h-[44px] px-2.5 bg-white border border-slate-200 rounded-lg text-right font-mono font-bold text-sm outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
                   />
                   <span className="text-sm font-mono font-semibold text-slate-500 min-w-[80px] text-right">
                     ฿{(d * (isStrictNonNegativeInt(openingCounts[d]) ? Number(openingCounts[d]) : 0)).toLocaleString()}
@@ -1480,24 +1480,24 @@ export default function CashVaultView({
                 value={openingNotes}
                 onChange={(e) => setOpeningNotes(e.target.value)}
                 placeholder="เช่น ยอดนับตรวจเปิดตู้ครั้งแรก..."
-                className="w-full min-h-[44px] px-3 bg-white border border-slate-200 rounded-xl text-sm sm:text-sm outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
+                className="w-full min-h-[44px] px-3 bg-white border border-slate-200 rounded-xl text-sm outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
               />
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 p-3 sm:p-4 border-t border-slate-100 bg-slate-50/60 shrink-0">
+          <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => setActiveDialog(null)}
               disabled={isSubmitting}
-              className="min-h-[44px] px-4 py-2 border border-slate-200 text-slate-600 rounded-xl text-sm sm:text-sm font-bold hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+              className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-white hover:bg-slate-50 text-slate-700 border border-slate-200"
             >
               ยกเลิก
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="min-h-[44px] px-5 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-sm sm:text-sm font-bold shadow-xs transition disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
+              className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-slate-800 hover:bg-slate-900 text-white border border-transparent shadow-xs"
             >
               {isSubmitting && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
               <span>{isSubmitting ? 'กำลังบันทึก...' : 'บันทึกยอดเปิดคลัง'}</span>
@@ -1514,7 +1514,7 @@ export default function CashVaultView({
         subtitle="กันยอดในตู้ไว้สำหรับงาน ไม่ให้งานอื่นเบิกซ้ำ"
         isPending={isSubmitting}
       >
-        <form onSubmit={handleReserveSubmit} className="flex flex-col flex-1 min-h-0">
+        <form onSubmit={handleReserveSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
           <div className="p-4 sm:p-5 space-y-3.5 flex-1 overflow-y-auto min-w-0">
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-1">
@@ -1586,24 +1586,24 @@ export default function CashVaultView({
                 value={reserveNotes}
                 onChange={(e) => setReserveNotes(e.target.value)}
                 placeholder="เช่น จองทำช่อเงินวันเกิด..."
-                className="w-full min-h-[44px] px-3 bg-white border border-slate-200 rounded-xl text-sm sm:text-sm outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
+                className="w-full min-h-[44px] px-3 bg-white border border-slate-200 rounded-xl text-sm outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
               />
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 p-3 sm:p-4 border-t border-slate-100 bg-slate-50/60 shrink-0">
+          <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => setActiveDialog(null)}
               disabled={isSubmitting}
-              className="min-h-[44px] px-4 py-2 border border-slate-200 text-slate-600 rounded-xl text-sm sm:text-sm font-bold hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+              className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-white hover:bg-slate-50 text-slate-700 border border-slate-200"
             >
               ยกเลิก
             </button>
             <button
               type="submit"
               disabled={isSubmitting || !reserveProjectId || !reserveCount}
-              className="min-h-[44px] px-5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-sm sm:text-sm font-bold shadow-xs transition disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
+              className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-amber-600 hover:bg-amber-700 text-white border border-transparent shadow-xs"
             >
               {isSubmitting && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
               <span>{isSubmitting ? 'กำลังบันทึก...' : 'ยืนยันจองเงิน'}</span>
@@ -1620,7 +1620,7 @@ export default function CashVaultView({
         subtitle="คืนยอดที่จองไว้ให้กลับเป็นเงินสดพร้อมเบิกสำหรับงานอื่น"
         isPending={isSubmitting}
       >
-        <form onSubmit={handleReleaseSubmit} className="flex flex-col flex-1 min-h-0">
+        <form onSubmit={handleReleaseSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
           <div className="p-4 sm:p-5 space-y-3.5 flex-1 overflow-y-auto min-w-0">
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-1">
@@ -1692,24 +1692,24 @@ export default function CashVaultView({
                 value={releaseNotes}
                 onChange={(e) => setReleaseNotes(e.target.value)}
                 placeholder="เช่น ลูกค้าเปลี่ยนแบบ ลดจำนวนเงิน..."
-                className="w-full min-h-[44px] px-3 bg-white border border-slate-200 rounded-xl text-sm sm:text-sm outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
+                className="w-full min-h-[44px] px-3 bg-white border border-slate-200 rounded-xl text-sm outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
               />
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 p-3 sm:p-4 border-t border-slate-100 bg-slate-50/60 shrink-0">
+          <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => setActiveDialog(null)}
               disabled={isSubmitting}
-              className="min-h-[44px] px-4 py-2 border border-slate-200 text-slate-600 rounded-xl text-sm sm:text-sm font-bold hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+              className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-white hover:bg-slate-50 text-slate-700 border border-slate-200"
             >
               ยกเลิก
             </button>
             <button
               type="submit"
               disabled={isSubmitting || !releaseProjectId || !releaseCount}
-              className="min-h-[44px] px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm sm:text-sm font-bold shadow-xs transition disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
+              className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-blue-600 hover:bg-blue-700 text-white border border-transparent shadow-xs"
             >
               {isSubmitting && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
               <span>{isSubmitting ? 'กำลังบันทึก...' : 'ยืนยันปลดการจอง'}</span>
@@ -1726,7 +1726,7 @@ export default function CashVaultView({
         subtitle="กำหนดเป้าหมายพร้อมเบิกและจุดแจ้งเตือนเงินใกล้หมด"
         isPending={isSubmitting}
       >
-        <form onSubmit={handleThresholdsSubmit} className="flex flex-col flex-1 min-h-0">
+        <form onSubmit={handleThresholdsSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
           <div className="p-4 sm:p-5 space-y-3.5 flex-1 overflow-y-auto min-w-0">
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-1">
@@ -1766,19 +1766,19 @@ export default function CashVaultView({
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 p-3 sm:p-4 border-t border-slate-100 bg-slate-50/60 shrink-0">
+          <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => setActiveDialog(null)}
               disabled={isSubmitting}
-              className="min-h-[44px] px-4 py-2 border border-slate-200 text-slate-600 rounded-xl text-sm sm:text-sm font-bold hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+              className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-white hover:bg-slate-50 text-slate-700 border border-slate-200"
             >
               ยกเลิก
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="min-h-[44px] px-5 py-2 bg-[var(--theme-main,#8b5cf6)] hover:bg-[var(--theme-hover,#7c3aed)] text-[var(--theme-on-main,#ffffff)] rounded-xl text-sm sm:text-sm font-bold shadow-xs transition disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
+              className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-[var(--theme-main,#8b5cf6)] hover:bg-[var(--theme-hover,#7c3aed)] text-[var(--theme-on-main,#ffffff)] border border-transparent shadow-xs"
             >
               {isSubmitting && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
               <span>{isSubmitting ? 'กำลังบันทึก...' : 'บันทึกเกณฑ์'}</span>
@@ -1795,7 +1795,7 @@ export default function CashVaultView({
         subtitle="แบ่งจ่ายเงินจริงให้ผู้ช่วยเตรียมชิ้นงาน (ตรวจสอบผ่าน PersonPicker)"
         isPending={isSubmitting}
       >
-        <form onSubmit={handleIssueBatchSubmit} className="flex flex-col flex-1 min-h-0">
+        <form onSubmit={handleIssueBatchSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
           <div className="p-4 sm:p-5 space-y-3.5 flex-1 overflow-y-auto min-w-0">
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-1">
@@ -1892,19 +1892,19 @@ export default function CashVaultView({
             </label>
           </div>
 
-          <div className="flex items-center justify-end gap-2 p-3 sm:p-4 border-t border-slate-100 bg-slate-50/60 shrink-0">
+          <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => setActiveDialog(null)}
               disabled={isSubmitting}
-              className="min-h-[44px] px-4 py-2 border border-slate-200 text-slate-600 rounded-xl text-sm sm:text-sm font-bold hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+              className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-white hover:bg-slate-50 text-slate-700 border border-slate-200"
             >
               ยกเลิก
             </button>
             <button
               type="submit"
               disabled={isSubmitting || !batchProjectId || !batchRecipientName.trim() || !batchCount}
-              className="min-h-[44px] px-5 py-2 bg-[var(--theme-main,#8b5cf6)] hover:bg-[var(--theme-hover,#7c3aed)] text-[var(--theme-on-main,#ffffff)] rounded-xl text-sm sm:text-sm font-bold shadow-xs transition disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
+              className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-[var(--theme-main,#8b5cf6)] hover:bg-[var(--theme-hover,#7c3aed)] text-[var(--theme-on-main,#ffffff)] border border-transparent shadow-xs"
             >
               {isSubmitting && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
               <span>{isSubmitting ? 'กำลังบันทึก...' : 'ยืนยันจ่ายเงิน'}</span>
@@ -1921,7 +1921,7 @@ export default function CashVaultView({
         subtitle={`ส่งต่อจาก: ${selectedBatchForHandover?.recipient_name} (ธนบัตร ${selectedBatchForHandover?.denomination} บาท)`}
         isPending={isSubmitting}
       >
-        <form onSubmit={handleHandoverBatchSubmit} className="flex flex-col flex-1 min-h-0">
+        <form onSubmit={handleHandoverBatchSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
           <div className="p-4 sm:p-5 space-y-3.5 flex-1 overflow-y-auto min-w-0">
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-1">
@@ -1984,24 +1984,24 @@ export default function CashVaultView({
                 value={handoverNotes}
                 onChange={(e) => setHandoverNotes(e.target.value)}
                 placeholder="เช่น มอบหมายให้ช่วยพับต่อ..."
-                className="w-full min-h-[44px] px-3 bg-white border border-slate-200 rounded-xl text-sm sm:text-sm outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
+                className="w-full min-h-[44px] px-3 bg-white border border-slate-200 rounded-xl text-sm outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
               />
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 p-3 sm:p-4 border-t border-slate-100 bg-slate-50/60 shrink-0">
+          <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => setActiveDialog(null)}
               disabled={isSubmitting}
-              className="min-h-[44px] px-4 py-2 border border-slate-200 text-slate-600 rounded-xl text-sm sm:text-sm font-bold hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+              className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-white hover:bg-slate-50 text-slate-700 border border-slate-200"
             >
               ยกเลิก
             </button>
             <button
               type="submit"
               disabled={isSubmitting || !handoverToRecipientName.trim() || !handoverCount || !handoverAccepted}
-              className="min-h-[44px] px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm sm:text-sm font-bold shadow-xs transition disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
+              className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-indigo-600 hover:bg-indigo-700 text-white border border-transparent shadow-xs"
             >
               {isSubmitting && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
               <span>{isSubmitting ? 'กำลังบันทึก...' : 'ยืนยันส่งต่อ'}</span>
@@ -2018,7 +2018,7 @@ export default function CashVaultView({
         subtitle={`รับจาก: ${selectedBatchForReceive?.recipient_name} (ธนบัตร ${selectedBatchForReceive?.denomination} บาท)`}
         isPending={isSubmitting}
       >
-        <form onSubmit={handleReceivePreparedSubmit} className="flex flex-col flex-1 min-h-0">
+        <form onSubmit={handleReceivePreparedSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
           <div className="p-4 sm:p-5 space-y-3.5 flex-1 overflow-y-auto min-w-0">
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-1">
@@ -2049,24 +2049,24 @@ export default function CashVaultView({
                 value={receiveNotes}
                 onChange={(e) => setReceiveNotes(e.target.value)}
                 placeholder="เช่น ตรวจนับครบตามจำนวน เรียบร้อย..."
-                className="w-full min-h-[44px] px-3 bg-white border border-slate-200 rounded-xl text-sm sm:text-sm outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
+                className="w-full min-h-[44px] px-3 bg-white border border-slate-200 rounded-xl text-sm outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
               />
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 p-3 sm:p-4 border-t border-slate-100 bg-slate-50/60 shrink-0">
+          <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => setActiveDialog(null)}
               disabled={isSubmitting}
-              className="min-h-[44px] px-4 py-2 border border-slate-200 text-slate-600 rounded-xl text-sm sm:text-sm font-bold hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+              className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-white hover:bg-slate-50 text-slate-700 border border-slate-200"
             >
               ยกเลิก
             </button>
             <button
               type="submit"
               disabled={isSubmitting || !preparedCount}
-              className="min-h-[44px] px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm sm:text-sm font-bold shadow-xs transition disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
+              className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-emerald-600 hover:bg-emerald-700 text-white border border-transparent shadow-xs"
             >
               {isSubmitting && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
               <span>{isSubmitting ? 'กำลังบันทึก...' : 'ยืนยันตรวจรับชุดงาน'}</span>
@@ -2083,7 +2083,7 @@ export default function CashVaultView({
         subtitle={`รับจาก: ${selectedBatchForReturn?.recipient_name} (ธนบัตร ${selectedBatchForReturn?.denomination} บาท)`}
         isPending={isSubmitting}
       >
-        <form onSubmit={handleReturnRawSubmit} className="flex flex-col flex-1 min-h-0">
+        <form onSubmit={handleReturnRawSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
           <div className="p-4 sm:p-5 space-y-3.5 flex-1 overflow-y-auto min-w-0">
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-1">
@@ -2136,24 +2136,24 @@ export default function CashVaultView({
                 value={returnRawNotes}
                 onChange={(e) => setReturnRawNotes(e.target.value)}
                 placeholder="ระบุเหตุผลที่คืนเงินสด..."
-                className="w-full min-h-[44px] px-3 bg-white border border-slate-200 rounded-xl text-sm sm:text-sm outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
+                className="w-full min-h-[44px] px-3 bg-white border border-slate-200 rounded-xl text-sm outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
               />
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 p-3 sm:p-4 border-t border-slate-100 bg-slate-50/60 shrink-0">
+          <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => setActiveDialog(null)}
               disabled={isSubmitting}
-              className="min-h-[44px] px-4 py-2 border border-slate-200 text-slate-600 rounded-xl text-sm sm:text-sm font-bold hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+              className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-white hover:bg-slate-50 text-slate-700 border border-slate-200"
             >
               ยกเลิก
             </button>
             <button
               type="submit"
               disabled={isSubmitting || !returnRawCount}
-              className="min-h-[44px] px-5 py-2 bg-[var(--theme-main,#8b5cf6)] hover:bg-[var(--theme-hover,#7c3aed)] text-[var(--theme-on-main,#ffffff)] rounded-xl text-sm sm:text-sm font-bold shadow-xs transition disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
+              className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-[var(--theme-main,#8b5cf6)] hover:bg-[var(--theme-hover,#7c3aed)] text-[var(--theme-on-main,#ffffff)] border border-transparent shadow-xs"
             >
               {isSubmitting && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
               <span>{isSubmitting ? 'กำลังบันทึก...' : 'ยืนยันรับคืนเข้าตู้'}</span>
@@ -2170,7 +2170,7 @@ export default function CashVaultView({
         subtitle="บันทึกส่งมอบชิ้นงานธนบัตร (Prepared Set) ออกจากร้านอย่างเป็นทางการ"
         isPending={isSubmitting}
       >
-        <form onSubmit={handleDeliverSubmit} className="flex flex-col flex-1 min-h-0">
+        <form onSubmit={handleDeliverSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
           <div className="p-4 sm:p-5 space-y-3.5 flex-1 overflow-y-auto min-w-0">
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-1">
@@ -2239,24 +2239,24 @@ export default function CashVaultView({
                 value={deliverNotes}
                 onChange={(e) => setDeliverNotes(e.target.value)}
                 placeholder="เช่น ส่งมอบชุดช่อดอกไม้ใส่ซองพร้อมใบเสร็จ..."
-                className="w-full min-h-[44px] px-3 bg-white border border-slate-200 rounded-xl text-sm sm:text-sm outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
+                className="w-full min-h-[44px] px-3 bg-white border border-slate-200 rounded-xl text-sm outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
               />
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 p-3 sm:p-4 border-t border-slate-100 bg-slate-50/60 shrink-0">
+          <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => setActiveDialog(null)}
               disabled={isSubmitting}
-              className="min-h-[44px] px-4 py-2 border border-slate-200 text-slate-600 rounded-xl text-sm sm:text-sm font-bold hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+              className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-white hover:bg-slate-50 text-slate-700 border border-slate-200"
             >
               ยกเลิก
             </button>
             <button
               type="submit"
               disabled={isSubmitting || !deliverCount}
-              className="min-h-[44px] px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm sm:text-sm font-bold shadow-xs transition disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
+              className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-emerald-600 hover:bg-emerald-700 text-white border border-transparent shadow-xs"
             >
               {isSubmitting && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
               <span>{isSubmitting ? 'กำลังบันทึก...' : 'ยืนยันส่งมอบลูกค้า'}</span>
@@ -2273,7 +2273,7 @@ export default function CashVaultView({
         subtitle="สำหรับแก้ไขยอดนับคลังกรณีพบเงินเกิน/ขาด โดยมีประวัติตรวจสอบ"
         isPending={isSubmitting}
       >
-        <form onSubmit={handleAdjustSubmit} className="flex flex-col flex-1 min-h-0">
+        <form onSubmit={handleAdjustSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
           <div className="p-4 sm:p-5 space-y-3.5 flex-1 overflow-y-auto min-w-0">
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-1">ชนิดธนบัตร:</label>
@@ -2326,24 +2326,24 @@ export default function CashVaultView({
                 value={adjustReason}
                 onChange={(e) => setAdjustReason(e.target.value)}
                 placeholder="เช่น พบธนบัตรตกหล่นหลังตู้ / ปรับยอดตามรายงานตรวจสอบประจำเดือน..."
-                className="w-full min-h-[44px] px-3 bg-white border border-slate-200 rounded-xl text-sm sm:text-sm outline-hidden focus:border-purple-600"
+                className="w-full min-h-[44px] px-3 bg-white border border-slate-200 rounded-xl text-sm outline-hidden focus:border-purple-600"
               />
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 p-3 sm:p-4 border-t border-slate-100 bg-slate-50/60 shrink-0">
+          <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => setActiveDialog(null)}
               disabled={isSubmitting}
-              className="min-h-[44px] px-4 py-2 border border-slate-200 text-slate-600 rounded-xl text-sm sm:text-sm font-bold hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+              className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-white hover:bg-slate-50 text-slate-700 border border-slate-200"
             >
               ยกเลิก
             </button>
             <button
               type="submit"
               disabled={isSubmitting || !adjustDelta || !adjustReason}
-              className="min-h-[44px] px-5 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-sm sm:text-sm font-bold shadow-xs transition disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
+              className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-purple-600 hover:bg-purple-700 text-white border border-transparent shadow-xs"
             >
               {isSubmitting && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
               <span>{isSubmitting ? 'กำลังบันทึก...' : 'ยืนยันปรับยอดนับจริง'}</span>

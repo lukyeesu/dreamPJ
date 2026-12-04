@@ -384,7 +384,7 @@ export default function IssueCartDrawer({
       aria-label="ตะกร้าเบิกพัสดุและเครื่องมือ"
       className={`${
         isHiddenMobile ? 'hidden lg:flex' : 'fixed inset-0 z-[110] lg:relative lg:inset-auto lg:z-auto flex'
-      } flex-col bg-white lg:border lg:border-slate-200 lg:rounded-2xl lg:shadow-xs overflow-hidden h-[100dvh] lg:h-full max-w-full pb-[env(safe-area-inset-bottom)]`}
+      } flex-col bg-white lg:border lg:border-slate-200 lg:rounded-2xl lg:shadow-xs overflow-hidden h-[100dvh] lg:h-full max-w-full`}
     >
       {/* Header */}
       <header className="p-4 border-b border-slate-200/90 bg-slate-50/60 flex items-center justify-between shrink-0">
@@ -864,7 +864,7 @@ export default function IssueCartDrawer({
 
       {/* Cart Footer & Action Button */}
       {cartItems.length > 0 && (
-        <footer className="p-4 border-t border-slate-200 bg-slate-50/80 space-y-2 shrink-0">
+        <footer className="px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white space-y-2 shrink-0">
           {submitError && <p role="alert" className="text-sm text-red-700">{submitError}</p>}
           {validationError && (
             <div className="flex items-start gap-1.5 p-2 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-sm font-semibold leading-relaxed">
@@ -877,18 +877,18 @@ export default function IssueCartDrawer({
             type="button"
             onClick={handleConfirm}
             disabled={Boolean(validationError) || isSubmitting}
-            className="w-full min-h-[44px] py-2.5 px-4 bg-[var(--theme-main,#8b5cf6)] hover:bg-[var(--theme-hover,#7c3aed)] active:bg-[var(--theme-hover,#7c3aed)] disabled:opacity-50 text-[var(--theme-on-main,#ffffff)] rounded-xl text-sm font-bold shadow-md shadow-violet-900/15 transition flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-[var(--theme-main,#8b5cf6)] hover:bg-[var(--theme-hover,#7c3aed)] text-[var(--theme-on-main,#ffffff)] border border-transparent shadow-xs"
           >
             {isSubmitting ? (
               <span>กำลังบันทึกข้อมูล...</span>
             ) : (
               <>
-                <span>
+                <span className="truncate">
                   {issueMode === 'production'
                     ? `ยืนยันเบิกให้ ${activeRecipientDisplay || 'ผู้รับ'}`
                     : `ยืนยันเปิดรอบ ${roundCode}`}
                 </span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-4 h-4 shrink-0" />
               </>
             )}
           </button>

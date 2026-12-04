@@ -844,7 +844,7 @@ function Artists({
           />
 
           <div
-            className="bg-white w-full max-w-2xl sm:rounded-[2.5rem] rounded-2xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[90dvh] modal-animate-in"
+            className="bg-white w-full max-w-2xl rounded-2xl sm:rounded-3xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[90dvh] modal-animate-in"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header (Sticky) */}
@@ -880,7 +880,7 @@ function Artists({
             </div>
 
             {/* Modal Form */}
-            <form onSubmit={handleSubmit(onSubmitArtist)} className="flex flex-col flex-1 overflow-hidden">
+            <form onSubmit={handleSubmit(onSubmitArtist)} className="flex flex-col flex-1 min-h-0 overflow-hidden">
               <div className="flex-1 overflow-y-auto p-5 sm:p-8 custom-scrollbar overscroll-contain">
                 <fieldset
                   disabled={isViewOnly}
@@ -1092,12 +1092,12 @@ function Artists({
                 </fieldset>
               </div>
 
-              {/* Modal Footer (Sticky at Bottom) */}
-              <div className="px-5 py-4 sm:px-8 sm:py-5 border-t border-slate-100 bg-white/95 backdrop-blur-xl sticky bottom-0 z-30 flex items-center justify-between gap-3 shrink-0">
+              {/* Modal Footer */}
+              <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
                 <button
                   type="button"
                   onClick={requestCloseModal}
-                  className="py-3 px-5 sm:px-6 rounded-2xl text-slate-600 bg-slate-100/80 hover:bg-slate-200 font-bold text-sm transition-colors active:scale-95 cursor-pointer"
+                  className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer"
                 >
                   {isViewOnly ? 'ปิด' : 'ยกเลิก'}
                 </button>
@@ -1106,9 +1106,9 @@ function Artists({
                     key="unlock-edit-btn"
                     type="button"
                     onClick={(e) => { e.preventDefault(); e.stopPropagation(); setIsViewOnly(false); }}
-                    className="py-3 px-7 sm:px-8 bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100 rounded-2xl font-bold text-sm shadow-sm flex items-center justify-center gap-2 active:scale-95 transition-colors cursor-pointer"
+                    className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200/80 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer"
                   >
-                    <Edit className="w-4 h-4" />
+                    <Edit className="w-4 h-4 shrink-0" />
                     <span>แก้ไข</span>
                   </button>
                 ) : (
@@ -1116,14 +1116,23 @@ function Artists({
                     key="submit-save-btn"
                     type="submit"
                     disabled={isSaving || isUploadingAvatar}
-                    className="py-3 px-7 sm:px-8 bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-2xl font-bold text-sm shadow-xl shadow-purple-200 hover:shadow-purple-300 hover:-translate-y-0.5 hover:scale-[1.01] transition-all duration-300 flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 cursor-pointer"
+                    className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white border border-transparent shadow-sm text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {(isSaving || isUploadingAvatar) ? (
-                      <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      <span className="w-4 h-4 shrink-0 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                     ) : (
-                      <CheckCircle2 className="w-4 h-4" />
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
                     )}
-                    <span>{isUploadingAvatar ? 'กำลังอัปโหลดรูป...' : isSaving ? 'กำลังบันทึก...' : 'บันทึกข้อมูลศิลปิน'}</span>
+                    {isUploadingAvatar ? (
+                      <span>กำลังอัปโหลดรูป...</span>
+                    ) : isSaving ? (
+                      <span>กำลังบันทึก...</span>
+                    ) : (
+                      <>
+                        <span className="sm:hidden">บันทึก</span>
+                        <span className="hidden sm:inline">บันทึกข้อมูลศิลปิน</span>
+                      </>
+                    )}
                   </button>
                 )}
               </div>
@@ -1142,7 +1151,7 @@ function Artists({
           />
 
           <div
-            className="bg-white w-full max-w-2xl sm:rounded-[2.5rem] rounded-2xl shadow-2xl relative z-10 border border-slate-100 overflow-hidden flex flex-col max-h-[90dvh] modal-animate-in"
+            className="bg-white w-full max-w-2xl rounded-2xl sm:rounded-3xl shadow-2xl relative z-10 border border-slate-100 overflow-hidden flex flex-col max-h-[90dvh] modal-animate-in"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header (Sticky) */}
@@ -1288,17 +1297,17 @@ function Artists({
 
             </div>
 
-            {/* Actions Sticky Footer */}
-            <div className="px-5 py-4 sm:px-8 sm:py-5 border-t border-slate-100 bg-white/95 backdrop-blur-xl sticky bottom-0 z-30 flex items-center justify-between gap-3 shrink-0">
+            {/* Actions Footer */}
+            <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
               <button
                 type="button"
                 onClick={() => {
                   setIsDetailModalOpen(false);
                   handleOpenCreateModal(selectedArtistForDetail, false);
                 }}
-                className="py-3 px-5 sm:px-6 rounded-2xl text-slate-700 bg-slate-100/80 hover:bg-slate-200 font-bold text-sm transition-all active:scale-95 cursor-pointer flex items-center gap-2"
+                className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer"
               >
-                <Edit className="w-4 h-4" />
+                <Edit className="w-4 h-4 shrink-0" />
                 <span>แก้ไขข้อมูล</span>
               </button>
 
@@ -1308,10 +1317,11 @@ function Artists({
                   setIsDetailModalOpen(false);
                   if (onFilterByArtist) onFilterByArtist(selectedArtistForDetail.name);
                 }}
-                className="py-3 px-6 sm:px-8 bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-2xl font-bold text-sm shadow-xl shadow-purple-200 hover:shadow-purple-300 hover:-translate-y-0.5 hover:scale-[1.01] transition-all duration-300 flex items-center justify-center gap-2 active:scale-95 cursor-pointer"
+                className="flex-1 sm:flex-none h-11 min-w-0 px-4 sm:px-5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white border border-transparent shadow-sm text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer"
               >
-                <span>ดูกิจกรรมงานของ {selectedArtistForDetail.name}</span>
-                <ExternalLink className="w-4 h-4" />
+                <span className="sm:hidden">ดูงานทั้งหมด</span>
+                <span className="hidden sm:inline truncate max-w-[260px]">ดูกิจกรรมงานของ {selectedArtistForDetail.name}</span>
+                <ExternalLink className="w-4 h-4 shrink-0" />
               </button>
             </div>
           </div>

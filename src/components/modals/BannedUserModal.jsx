@@ -66,7 +66,7 @@ export default function BannedUserModal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="bg-white w-full max-w-md rounded-3xl p-6 sm:p-7 shadow-2xl border border-rose-100 text-center space-y-5 animate-scaleUp"
+        className="bg-white w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-2xl sm:rounded-3xl p-6 sm:p-7 shadow-2xl border border-rose-100 text-center space-y-5 animate-scaleUp"
       >
         {/* Ban Icon Header */}
         <div className="mx-auto w-16 h-16 rounded-3xl bg-rose-50 text-rose-600 flex items-center justify-center ring-8 ring-rose-50/50 shadow-inner">
@@ -123,7 +123,7 @@ export default function BannedUserModal({
         <button
           type="button"
           onClick={onClose}
-          className="w-full py-3.5 bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white rounded-xl font-bold transition shadow-md cursor-pointer text-sm"
+          className="w-full h-11 px-5 bg-slate-900 hover:bg-slate-800 border border-transparent active:scale-[0.98] text-white rounded-xl font-bold text-sm transition shadow-sm cursor-pointer inline-flex items-center justify-center"
         >
           รับทราบ
         </button>

@@ -84,7 +84,7 @@ const ConfirmDialog = ({
         aria-labelledby={titleId}
         aria-describedby={message ? descId : undefined}
         tabIndex={-1}
-        className="bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 sm:p-7 w-full max-w-sm relative z-10 animate-in zoom-in-95 duration-200 outline-none"
+        className="bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 sm:p-7 w-full max-w-sm max-h-[90dvh] overflow-y-auto relative z-10 animate-in zoom-in-95 duration-200 outline-none"
       >
         <div className="flex flex-col items-center text-center gap-4">
           <div className={`p-4 rounded-2xl ${bgMap[type] || bgMap.danger}`}>
@@ -98,7 +98,7 @@ const ConfirmDialog = ({
               </p>
             )}
           </div>
-          <div className="flex gap-3 w-full mt-2">
+          <div className="flex items-center gap-2.5 w-full mt-2">
             {cancelText ? (
               <button
                 type="button"
@@ -106,7 +106,7 @@ const ConfirmDialog = ({
                 data-autofocus={type === 'danger' ? 'true' : undefined}
                 onClick={onCancel}
                 disabled={isLoading}
-                className="flex-1 min-h-11 py-2.5 px-4 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-sm font-bold transition-colors active:scale-[0.98] disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-1"
+                className="flex-1 h-11 px-4 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center transition-colors active:scale-[0.98] disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-1"
               >
                 {cancelText}
               </button>
@@ -115,7 +115,7 @@ const ConfirmDialog = ({
               type="button"
               onClick={onConfirm}
               disabled={isLoading}
-              className={`flex-1 min-h-11 py-2.5 px-4 rounded-xl text-sm font-bold transition-colors active:scale-[0.98] shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2 ${btnMap[type] || btnMap.danger}`}
+              className={`flex-1 h-11 px-4 rounded-xl border border-transparent text-sm font-bold whitespace-nowrap transition-colors active:scale-[0.98] shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 disabled:opacity-50 cursor-pointer inline-flex items-center justify-center gap-2 ${btnMap[type] || btnMap.danger}`}
             >
               {isLoading && (
                 <span aria-hidden="true" className="inline-block w-4 h-4 border-2 border-current/30 border-t-current rounded-full animate-spin" />

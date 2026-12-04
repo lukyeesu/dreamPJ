@@ -1227,10 +1227,10 @@ export default function ProductionHubView({
             role="dialog"
             aria-modal="true"
             aria-label="มอบหมายงานผลิตใหม่"
-            className="fixed inset-0 z-[110] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200"
+            className="fixed inset-0 z-[110] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200"
           >
-            <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden max-h-[calc(100dvh-1rem)] flex flex-col">
-              <header className="p-4 border-b border-slate-100 flex items-center justify-between">
+            <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 w-full max-w-md max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] flex flex-col overflow-hidden">
+              <header className="p-4 border-b border-slate-100 flex items-center justify-between shrink-0">
                 <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <Plus className="w-4 h-4 text-[var(--theme-main,#8b5cf6)]" />
                   <span>มอบหมายงานผลิตใหม่</span>
@@ -1245,7 +1245,8 @@ export default function ProductionHubView({
                 </button>
               </header>
 
-              <form onSubmit={handleAddAssignmentSubmit} className="p-4 overflow-y-auto space-y-3.5 flex-1">
+              <form onSubmit={handleAddAssignmentSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+                <div className="p-4 sm:p-5 overflow-y-auto space-y-3.5 flex-1 min-w-0">
                 <div>
                   <label className="block text-sm font-bold text-slate-700 mb-1">ชื่องานที่มอบหมาย *</label>
                   <input
@@ -1345,21 +1346,22 @@ export default function ProductionHubView({
                     ))}
                   </div>
                 </div>
+                </div>
 
-                <footer className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                <footer className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => setActiveModal(null)}
-                    className="px-3.5 py-2 text-sm font-bold text-slate-600 hover:bg-slate-100 rounded-xl min-h-[44px] cursor-pointer"
+                    className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-white hover:bg-slate-50 text-slate-700 border border-slate-200"
                   >
                     ยกเลิก
                   </button>
                   <button
                     type="submit"
                     disabled={isSubmittingAction}
-                    className="px-4 py-2 text-sm font-bold text-white bg-[var(--theme-main,#8b5cf6)] hover:bg-[var(--theme-hover,#7c3aed)] rounded-xl min-h-[44px] flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50"
+                    className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-[var(--theme-main,#8b5cf6)] hover:bg-[var(--theme-hover,#7c3aed)] text-[var(--theme-on-main,#ffffff)] border border-transparent shadow-xs"
                   >
-                    {isSubmittingAction ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+                    {isSubmittingAction ? <Loader2 className="w-4 h-4 animate-spin shrink-0" /> : null}
                     <span>สร้างงานมอบหมาย</span>
                   </button>
                 </footer>
@@ -1376,10 +1378,10 @@ export default function ProductionHubView({
             role="dialog"
             aria-modal="true"
             aria-label="แก้ไขรายละเอียดงาน"
-            className="fixed inset-0 z-[110] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200"
+            className="fixed inset-0 z-[110] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200"
           >
-            <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden max-h-[calc(100dvh-1rem)] flex flex-col">
-              <header className="p-4 border-b border-slate-100 flex items-center justify-between">
+            <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 w-full max-w-md max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] flex flex-col overflow-hidden">
+              <header className="p-4 border-b border-slate-100 flex items-center justify-between shrink-0">
                 <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <Edit2 className="w-4 h-4 text-slate-600" />
                   <span>แก้ไขรายละเอียดงาน</span>
@@ -1394,7 +1396,8 @@ export default function ProductionHubView({
                 </button>
               </header>
 
-              <form onSubmit={handleEditAssignmentSubmit} className="p-4 overflow-y-auto space-y-3.5 flex-1">
+              <form onSubmit={handleEditAssignmentSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+                <div className="p-4 sm:p-5 overflow-y-auto space-y-3.5 flex-1 min-w-0">
                 <div>
                   <label className="block text-sm font-bold text-slate-700 mb-1">ชื่องาน *</label>
                   <input
@@ -1454,21 +1457,22 @@ export default function ProductionHubView({
                     className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl outline-hidden focus:border-[var(--theme-main,#8b5cf6)] min-h-[44px]"
                   />
                 </div>
+                </div>
 
-                <footer className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                <footer className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => setActiveModal(null)}
-                    className="px-3.5 py-2 text-sm font-bold text-slate-600 hover:bg-slate-100 rounded-xl min-h-[44px] cursor-pointer"
+                    className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-white hover:bg-slate-50 text-slate-700 border border-slate-200"
                   >
                     ยกเลิก
                   </button>
                   <button
                     type="submit"
                     disabled={isSubmittingAction}
-                    className="px-4 py-2 text-sm font-bold text-white bg-[var(--theme-main,#8b5cf6)] hover:bg-[var(--theme-hover,#7c3aed)] rounded-xl min-h-[44px] flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50"
+                    className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-[var(--theme-main,#8b5cf6)] hover:bg-[var(--theme-hover,#7c3aed)] text-[var(--theme-on-main,#ffffff)] border border-transparent shadow-xs"
                   >
-                    {isSubmittingAction ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+                    {isSubmittingAction ? <Loader2 className="w-4 h-4 animate-spin shrink-0" /> : null}
                     <span>บันทึกการแก้ไข</span>
                   </button>
                 </footer>
@@ -1485,10 +1489,10 @@ export default function ProductionHubView({
             role="dialog"
             aria-modal="true"
             aria-label="แบ่งงานที่เหลือให้ผู้ช่วยคนอื่น"
-            className="fixed inset-0 z-[110] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200"
+            className="fixed inset-0 z-[110] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200"
           >
-            <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden max-h-[calc(100dvh-1rem)] flex flex-col">
-              <header className="p-4 border-b border-slate-100 flex items-center justify-between">
+            <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 w-full max-w-md max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] flex flex-col overflow-hidden">
+              <header className="p-4 border-b border-slate-100 flex items-center justify-between shrink-0">
                 <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <Split className="w-4 h-4 text-blue-600" />
                   <span>แบ่งงานที่เหลือให้ผู้ช่วยคนอื่น</span>
@@ -1503,7 +1507,8 @@ export default function ProductionHubView({
                 </button>
               </header>
 
-              <form onSubmit={handleSplitAssignmentSubmit} className="p-4 overflow-y-auto space-y-3.5 flex-1">
+              <form onSubmit={handleSplitAssignmentSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+                <div className="p-4 sm:p-5 overflow-y-auto space-y-3.5 flex-1 min-w-0">
                 <div className="p-2.5 bg-blue-50 border border-blue-200 rounded-xl text-sm text-blue-800 space-y-1">
                   <p className="font-bold">แบ่งจาก: {activeAssignment.responsible_name}</p>
                   <p className="text-[11px] text-blue-700">
@@ -1577,21 +1582,22 @@ export default function ProductionHubView({
                     className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl outline-hidden focus:border-[var(--theme-main,#8b5cf6)] min-h-[44px]"
                   />
                 </div>
+                </div>
 
-                <footer className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                <footer className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => setActiveModal(null)}
-                    className="px-3.5 py-2 text-sm font-bold text-slate-600 hover:bg-slate-100 rounded-xl min-h-[44px] cursor-pointer"
+                    className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-white hover:bg-slate-50 text-slate-700 border border-slate-200"
                   >
                     ยกเลิก
                   </button>
                   <button
                     type="submit"
                     disabled={isSubmittingAction}
-                    className="px-4 py-2 text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl min-h-[44px] flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50"
+                    className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-blue-600 hover:bg-blue-700 text-white border border-transparent shadow-xs"
                   >
-                    {isSubmittingAction ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+                    {isSubmittingAction ? <Loader2 className="w-4 h-4 animate-spin shrink-0" /> : null}
                     <span>ยืนยันการแบ่งงาน</span>
                   </button>
                 </footer>
@@ -1608,10 +1614,10 @@ export default function ProductionHubView({
             role="dialog"
             aria-modal="true"
             aria-label="บันทึกการส่งงาน"
-            className="fixed inset-0 z-[110] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200"
+            className="fixed inset-0 z-[110] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200"
           >
-            <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden max-h-[calc(100dvh-1rem)] flex flex-col">
-              <header className="p-4 border-b border-slate-100 flex items-center justify-between">
+            <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 w-full max-w-md max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] flex flex-col overflow-hidden">
+              <header className="p-4 border-b border-slate-100 flex items-center justify-between shrink-0">
                 <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <Send className="w-4 h-4 text-blue-600" />
                   <span>บันทึกการส่งงาน / ส่งชิ้นงานรอบใหม่</span>
@@ -1626,7 +1632,8 @@ export default function ProductionHubView({
                 </button>
               </header>
 
-              <form onSubmit={handleSubmitWork} className="p-4 overflow-y-auto space-y-3.5 flex-1">
+              <form onSubmit={handleSubmitWork} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+                <div className="p-4 sm:p-5 overflow-y-auto space-y-3.5 flex-1 min-w-0">
                 <div className="text-sm text-slate-600">
                   <span className="font-bold text-slate-800">งาน: {activeAssignment.title}</span>
                   <span className="block text-[11px] text-slate-500">
@@ -1676,21 +1683,22 @@ export default function ProductionHubView({
                     className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl outline-hidden focus:border-[var(--theme-main,#8b5cf6)] min-h-[44px]"
                   />
                 </div>
+                </div>
 
-                <footer className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                <footer className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => setActiveModal(null)}
-                    className="px-3.5 py-2 text-sm font-bold text-slate-600 hover:bg-slate-100 rounded-xl min-h-[44px] cursor-pointer"
+                    className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-white hover:bg-slate-50 text-slate-700 border border-slate-200"
                   >
                     ยกเลิก
                   </button>
                   <button
                     type="submit"
                     disabled={isSubmittingAction}
-                    className="px-4 py-2 text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl min-h-[44px] flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50"
+                    className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-blue-600 hover:bg-blue-700 text-white border border-transparent shadow-xs"
                   >
-                    {isSubmittingAction ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+                    {isSubmittingAction ? <Loader2 className="w-4 h-4 animate-spin shrink-0" /> : null}
                     <span>ยืนยันส่งงาน</span>
                   </button>
                 </footer>
@@ -1707,10 +1715,10 @@ export default function ProductionHubView({
             role="dialog"
             aria-modal="true"
             aria-label="ตรวจรับชิ้นงาน"
-            className="fixed inset-0 z-[110] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200"
+            className="fixed inset-0 z-[110] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200"
           >
-            <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden max-h-[calc(100dvh-1rem)] flex flex-col">
-              <header className="p-4 border-b border-slate-100 flex items-center justify-between">
+            <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 w-full max-w-md max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] flex flex-col overflow-hidden">
+              <header className="p-4 border-b border-slate-100 flex items-center justify-between shrink-0">
                 <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-emerald-600" />
                   <span>ตรวจรับชิ้นงาน (Staff Inspection)</span>
@@ -1725,7 +1733,8 @@ export default function ProductionHubView({
                 </button>
               </header>
 
-              <form onSubmit={handleInspectWork} className="p-4 overflow-y-auto space-y-3.5 flex-1">
+              <form onSubmit={handleInspectWork} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+                <div className="p-4 sm:p-5 overflow-y-auto space-y-3.5 flex-1 min-w-0">
                 <div className="p-2.5 bg-slate-50 rounded-xl text-sm space-y-1">
                   <span className="font-bold text-slate-800">ผู้ส่งงาน: {activeSubmission.submitted_by_name}</span>
                   {activeSubmission.note && <p className="text-slate-600 italic">"{activeSubmission.note}"</p>}
@@ -1801,21 +1810,22 @@ export default function ProductionHubView({
                     className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl outline-hidden focus:border-[var(--theme-main,#8b5cf6)] min-h-[44px]"
                   />
                 </div>
+                </div>
 
-                <footer className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                <footer className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => setActiveModal(null)}
-                    className="px-3.5 py-2 text-sm font-bold text-slate-600 hover:bg-slate-100 rounded-xl min-h-[44px] cursor-pointer"
+                    className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-white hover:bg-slate-50 text-slate-700 border border-slate-200"
                   >
                     ยกเลิก
                   </button>
                   <button
                     type="submit"
                     disabled={isSubmittingAction}
-                    className="px-4 py-2 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl min-h-[44px] flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50"
+                    className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-emerald-600 hover:bg-emerald-700 text-white border border-transparent shadow-xs"
                   >
-                    {isSubmittingAction ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+                    {isSubmittingAction ? <Loader2 className="w-4 h-4 animate-spin shrink-0" /> : null}
                     <span>บันทึกผลการตรวจ</span>
                   </button>
                 </footer>
@@ -1832,10 +1842,10 @@ export default function ProductionHubView({
             role="dialog"
             aria-modal="true"
             aria-label="ตรวจรับชุดธนบัตรพับเสร็จ"
-            className="fixed inset-0 z-[110] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200"
+            className="fixed inset-0 z-[110] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200"
           >
-            <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden max-h-[calc(100dvh-1rem)] flex flex-col">
-              <header className="p-4 border-b border-slate-100 flex items-center justify-between">
+            <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 w-full max-w-md max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] flex flex-col overflow-hidden">
+              <header className="p-4 border-b border-slate-100 flex items-center justify-between shrink-0">
                 <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <Banknote className="w-4 h-4 text-emerald-600" />
                   <span>ตรวจรับชุดธนบัตรพับเสร็จ (Cash Inspection)</span>
@@ -1850,7 +1860,8 @@ export default function ProductionHubView({
                 </button>
               </header>
 
-              <form onSubmit={handleInspectCash} className="p-4 overflow-y-auto space-y-3.5 flex-1">
+              <form onSubmit={handleInspectCash} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+                <div className="p-4 sm:p-5 overflow-y-auto space-y-3.5 flex-1 min-w-0">
                 <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-sm text-emerald-800 space-y-1">
                   <p className="font-bold">ชุดงาน: {activeAssignment.title}</p>
                   <p className="text-[11px]">ผู้พับ: {activeAssignment.responsible_name}</p>
@@ -1882,21 +1893,22 @@ export default function ProductionHubView({
                     className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl outline-hidden focus:border-emerald-500 min-h-[44px]"
                   />
                 </div>
+                </div>
 
-                <footer className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                <footer className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => setActiveModal(null)}
-                    className="px-3.5 py-2 text-sm font-bold text-slate-600 hover:bg-slate-100 rounded-xl min-h-[44px] cursor-pointer"
+                    className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-white hover:bg-slate-50 text-slate-700 border border-slate-200"
                   >
                     ยกเลิก
                   </button>
                   <button
                     type="submit"
                     disabled={isSubmittingAction}
-                    className="px-4 py-2 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl min-h-[44px] flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50"
+                    className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-emerald-600 hover:bg-emerald-700 text-white border border-transparent shadow-xs"
                   >
-                    {isSubmittingAction ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+                    {isSubmittingAction ? <Loader2 className="w-4 h-4 animate-spin shrink-0" /> : null}
                     <span>ตรวจรับเงินเข้าชุดงาน</span>
                   </button>
                 </footer>
@@ -1913,10 +1925,10 @@ export default function ProductionHubView({
             role="dialog"
             aria-modal="true"
             aria-label={pendingStatusAction.title}
-            className="fixed inset-0 z-[110] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200"
+            className="fixed inset-0 z-[110] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200"
           >
-            <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-sm overflow-hidden p-5 space-y-4 max-h-[calc(100dvh-1rem)] overflow-y-auto">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+            <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 w-full max-w-sm max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] flex flex-col overflow-hidden">
+              <header className="flex items-center justify-between p-4 border-b border-slate-100 shrink-0">
                 <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   {pendingStatusAction.status === 'cancelled' ? (
                     <XCircle className="w-4 h-4 text-slate-600" />
@@ -1935,43 +1947,45 @@ export default function ProductionHubView({
                 >
                   <X className="w-4 h-4" />
                 </button>
-              </div>
+              </header>
 
-              <form onSubmit={handleCustomReasonSubmit} className="space-y-3">
-                <p className="text-sm text-slate-600">{pendingStatusAction.promptText}</p>
-                <textarea
-                  required
-                  rows={3}
-                  value={formReason}
-                  onChange={(e) => setFormReason(e.target.value)}
-                  placeholder="ระบุเหตุผล..."
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--theme-main)]/40 focus-visible:border-[var(--theme-main)]"
-                />
+              <form onSubmit={handleCustomReasonSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+                <div className="p-4 sm:p-5 overflow-y-auto space-y-3 flex-1 min-w-0">
+                  <p className="text-sm text-slate-600">{pendingStatusAction.promptText}</p>
+                  <textarea
+                    required
+                    rows={3}
+                    value={formReason}
+                    onChange={(e) => setFormReason(e.target.value)}
+                    placeholder="ระบุเหตุผล..."
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--theme-main)]/40 focus-visible:border-[var(--theme-main)]"
+                  />
+                </div>
 
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <footer className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => {
                       setActiveModal(null);
                       setPendingStatusAction(null);
                     }}
-                    className="px-3.5 py-2 text-sm font-bold text-slate-600 hover:bg-slate-100 rounded-xl min-h-[44px] cursor-pointer"
+                    className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-white hover:bg-slate-50 text-slate-700 border border-slate-200"
                   >
                     ยกเลิก
                   </button>
                   <button
                     type="submit"
                     disabled={isSubmittingAction}
-                    className={`px-4 py-2 text-sm font-bold text-white rounded-xl min-h-[44px] flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50 ${
+                    className={`flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed text-white border border-transparent shadow-xs ${
                       pendingStatusAction.status === 'cancelled'
-                        ? 'bg-slate-700 hover:bg-slate-800'
+                        ? 'bg-slate-800 hover:bg-slate-900'
                         : 'bg-rose-600 hover:bg-rose-700'
                     }`}
                   >
-                    {isSubmittingAction ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+                    {isSubmittingAction ? <Loader2 className="w-4 h-4 animate-spin shrink-0" /> : null}
                     <span>ยืนยัน</span>
                   </button>
-                </div>
+                </footer>
               </form>
             </div>
           </div>

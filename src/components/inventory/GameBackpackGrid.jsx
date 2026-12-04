@@ -1311,157 +1311,175 @@ export default function GameBackpackGrid({
       {/* ===================================================================== */}
       {restockTarget && (
         <div
-          className="fixed inset-0 z-[110] bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[110] bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
           onClick={() => setRestockTarget(null)}
         >
-          <form
-            onSubmit={handleConfirmQuickRestock}
+          <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm bg-white border border-slate-200 rounded-2xl shadow-xl p-5 space-y-4"
+            className="w-full max-w-sm bg-white border border-slate-200 rounded-2xl sm:rounded-3xl shadow-2xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] flex flex-col overflow-hidden"
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-slate-900">
+            <header className="flex items-center justify-between p-4 sm:p-5 border-b border-slate-100 shrink-0">
+              <h3 className="text-base font-bold text-slate-900 truncate pr-2">
                 เติมเข้ากระเป๋า: {restockTarget.name}
               </h3>
               <button
                 type="button"
                 onClick={() => setRestockTarget(null)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
-            </div>
+            </header>
 
-            {restockTarget.kind === 'cash' && (
-              <div className="space-y-2">
-                <label className="block text-xs font-bold text-slate-700">เลือกชนิดธนบัตร</label>
-                <div className="grid grid-cols-5 gap-1.5">
-                  {BANKNOTE_SPECS.map((sp) => (
-                    <button
-                      key={sp.denomination}
-                      type="button"
-                      onClick={() =>
-                        setRestockTarget((prev) => ({
-                          ...prev,
-                          denomination: sp.denomination,
-                          name: sp.name
-                        }))
-                      }
-                      className={`py-1.5 rounded-lg text-xs font-bold border cursor-pointer tabular-nums ${
-                        restockTarget.denomination === sp.denomination
-                          ? 'bg-emerald-700 text-white border-emerald-700'
-                          : 'bg-slate-50 text-slate-700 border-slate-200'
-                      }`}
-                    >
-                      {sp.denomination}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
+            <form
+              onSubmit={handleConfirmQuickRestock}
+              className="flex flex-col flex-1 min-h-0 overflow-hidden"
+            >
+              <div className="p-4 sm:p-5 space-y-4 flex-1 overflow-y-auto min-w-0">
+                {restockTarget.kind === 'cash' && (
+                  <div className="space-y-2">
+                    <label className="block text-xs font-bold text-slate-700">เลือกชนิดธนบัตร</label>
+                    <div className="grid grid-cols-5 gap-1.5">
+                      {BANKNOTE_SPECS.map((sp) => (
+                        <button
+                          key={sp.denomination}
+                          type="button"
+                          onClick={() =>
+                            setRestockTarget((prev) => ({
+                              ...prev,
+                              denomination: sp.denomination,
+                              name: sp.name
+                            }))
+                          }
+                          className={`py-1.5 rounded-lg text-xs font-bold border cursor-pointer tabular-nums ${
+                            restockTarget.denomination === sp.denomination
+                              ? 'bg-emerald-700 text-white border-emerald-700'
+                              : 'bg-slate-50 text-slate-700 border-slate-200'
+                          }`}
+                        >
+                          {sp.denomination}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
-            <div className="space-y-2">
-              <label className="block text-xs font-bold text-slate-700">
-                จำนวนที่เติม ({restockTarget.unit || 'ชิ้น'})
-              </label>
-              <div className="flex gap-1.5">
-                {[5, 10, 20, 50, 100].map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => setRestockQty(preset)}
-                    className={`flex-1 py-1.5 rounded-lg text-xs font-bold border cursor-pointer tabular-nums ${
-                      Number(restockQty) === preset
-                        ? 'bg-violet-600 text-white border-violet-600'
-                        : 'bg-slate-50 text-slate-700 border-slate-200'
-                    }`}
-                  >
-                    +{preset}
-                  </button>
-                ))}
-              </div>
-              <input
-                type="number"
-                min="1"
-                required
-                value={restockQty}
-                onChange={(e) => setRestockQty(e.target.value)}
-                className="w-full px-3.5 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-900 tabular-nums focus:outline-none focus:border-violet-500"
-              />
-            </div>
-
-            {restockTarget.kind === 'item' ? (
-              <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-slate-700">
-                  ยอดซื้อรวม ฿ (กรอกเมื่อซื้อเข้าใหม่ — ระบบลงบิลหน้าการเงินให้อัตโนมัติ)
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  value={expenseTotalBaht}
-                  onChange={(e) => setExpenseTotalBaht(e.target.value)}
-                  placeholder="เว้นว่างได้หากแค่นับของเติมสต็อก"
-                  className="w-full px-3.5 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 tabular-nums focus:outline-none focus:border-violet-500"
-                />
-              </div>
-            ) : (
-              <div className="space-y-2">
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setCashSourceMode('bank_reserve')}
-                    className={`py-2 px-2.5 rounded-xl text-xs font-bold border cursor-pointer ${
-                      cashSourceMode === 'bank_reserve'
-                        ? 'bg-slate-900 text-white border-slate-900'
-                        : 'bg-slate-50 text-slate-700 border-slate-200'
-                    }`}
-                  >
-                    เบิกธนาคารสำรองร้าน
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCashSourceMode('project_support')}
-                    className={`py-2 px-2.5 rounded-xl text-xs font-bold border cursor-pointer ${
-                      cashSourceMode === 'project_support'
-                        ? 'bg-indigo-600 text-white border-indigo-600'
-                        : 'bg-slate-50 text-slate-700 border-slate-200'
-                    }`}
-                  >
-                    เงินสนับสนุนโปรเจกต์
-                  </button>
-                </div>
-                {cashSourceMode === 'project_support' && (
-                  <StatusDropdown
-                    value={cashProjectId}
-                    onChange={(val) => setCashProjectId(val)}
-                    placeholder="เลือกโปรเจกต์ที่จองธนบัตร..."
-                    showDot={false}
-                    size="sm"
-                    options={[
-                      { value: '', label: 'เลือกโปรเจกต์ที่จองธนบัตร...' },
-                      ...(activities || [])
-                        .filter((a) => a?.id && a.id !== 'SHOP-STOCK')
-                        .slice(0, 30)
-                        .map((a) => ({
-                          value: a.id,
-                          label: `${a.id} · ${a.name || a.customer}`
-                        }))
-                    ]}
-                    className="w-full"
+                <div className="space-y-2">
+                  <label className="block text-xs font-bold text-slate-700">
+                    จำนวนที่เติม ({restockTarget.unit || 'ชิ้น'})
+                  </label>
+                  <div className="flex gap-1.5">
+                    {[5, 10, 20, 50, 100].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setRestockQty(preset)}
+                        className={`flex-1 py-1.5 rounded-lg text-xs font-bold border cursor-pointer tabular-nums ${
+                          Number(restockQty) === preset
+                            ? 'bg-violet-600 text-white border-violet-600'
+                            : 'bg-slate-50 text-slate-700 border-slate-200'
+                        }`}
+                      >
+                        +{preset}
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    type="number"
+                    min="1"
+                    required
+                    value={restockQty}
+                    onChange={(e) => setRestockQty(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-900 tabular-nums focus:outline-none focus:border-violet-500"
                   />
+                </div>
+
+                {restockTarget.kind === 'item' ? (
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-bold text-slate-700">
+                      ยอดซื้อรวม ฿ (กรอกเมื่อซื้อเข้าใหม่ — ระบบลงบิลหน้าการเงินให้อัตโนมัติ)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      value={expenseTotalBaht}
+                      onChange={(e) => setExpenseTotalBaht(e.target.value)}
+                      placeholder="เว้นว่างได้หากแค่นับของเติมสต็อก"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 tabular-nums focus:outline-none focus:border-violet-500"
+                    />
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setCashSourceMode('bank_reserve')}
+                        className={`py-2 px-2.5 rounded-xl text-xs font-bold border cursor-pointer ${
+                          cashSourceMode === 'bank_reserve'
+                            ? 'bg-slate-900 text-white border-slate-900'
+                            : 'bg-slate-50 text-slate-700 border-slate-200'
+                        }`}
+                      >
+                        เบิกธนาคารสำรองร้าน
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCashSourceMode('project_support')}
+                        className={`py-2 px-2.5 rounded-xl text-xs font-bold border cursor-pointer ${
+                          cashSourceMode === 'project_support'
+                            ? 'bg-indigo-600 text-white border-indigo-600'
+                            : 'bg-slate-50 text-slate-700 border-slate-200'
+                        }`}
+                      >
+                        เงินสนับสนุนโปรเจกต์
+                      </button>
+                    </div>
+                    {cashSourceMode === 'project_support' && (
+                      <StatusDropdown
+                        value={cashProjectId}
+                        onChange={(val) => setCashProjectId(val)}
+                        placeholder="เลือกโปรเจกต์ที่จองธนบัตร..."
+                        showDot={false}
+                        size="sm"
+                        options={[
+                          { value: '', label: 'เลือกโปรเจกต์ที่จองธนบัตร...' },
+                          ...(activities || [])
+                            .filter((a) => a?.id && a.id !== 'SHOP-STOCK')
+                            .slice(0, 30)
+                            .map((a) => ({
+                              value: a.id,
+                              label: `${a.id} · ${a.name || a.customer}`
+                            }))
+                        ]}
+                        className="w-full"
+                      />
+                    )}
+                  </div>
                 )}
               </div>
-            )}
 
-            <button
-              type="submit"
-              disabled={isSubmittingRestock}
-              className="w-full min-h-[44px] py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white text-sm font-bold transition cursor-pointer"
-            >
-              {isSubmittingRestock ? 'กำลังบันทึก...' : 'ยืนยันเติมเข้าคลัง'}
-            </button>
-          </form>
+              <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setRestockTarget(null)}
+                  disabled={isSubmittingRestock}
+                  className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-white hover:bg-slate-50 text-slate-700 border border-slate-200"
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmittingRestock}
+                  className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-violet-600 hover:bg-violet-700 text-white border border-transparent shadow-xs"
+                >
+                  {isSubmittingRestock ? 'กำลังบันทึก...' : 'ยืนยันเติมเข้าคลัง'}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>

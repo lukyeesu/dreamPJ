@@ -638,7 +638,7 @@ ${moneyOrderDetails}${quotationDetails}
       >
         
         {/* Header */}
-        <div className="px-5 py-4 bg-white border-b border-slate-100 flex justify-between items-center print:hidden shrink-0 z-20 sticky top-0">
+        <div className="px-5 py-4 pt-[max(0.75rem,env(safe-area-inset-top))] sm:pt-4 bg-white border-b border-slate-100 flex justify-between items-center print:hidden shrink-0 z-20 sticky top-0">
           <div className="flex items-center gap-3">
             <div className="bg-indigo-50 p-2 rounded-xl text-indigo-600">
               <Share2 className="w-5 h-5" aria-hidden="true" />
@@ -887,37 +887,41 @@ ${moneyOrderDetails}${quotationDetails}
         </div>
 
         {/* Buttons Action Area */}
-        <div className="p-4 bg-white border-t border-slate-100 flex flex-col gap-3 print:hidden shrink-0 safe-area-bottom-modal">
-          <div className="grid grid-cols-2 gap-3">
+        <div className="px-4 py-3 sm:px-6 sm:py-3.5 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:pb-3.5 bg-white border-t border-slate-100 flex flex-col gap-2 print:hidden shrink-0">
+          <div className="grid grid-cols-2 gap-2">
             <button 
+              type="button"
               onClick={handleCopyLink}
-              className={`flex-1 py-3 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 ${isLinkCopied ? 'bg-blue-50 text-blue-600 border border-blue-100' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}`}
+              className={`h-11 px-2.5 sm:px-4 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer ${isLinkCopied ? 'bg-blue-50 text-blue-600 border border-blue-200/80' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'}`}
             >
-              {isLinkCopied ? <Check className="w-4 h-4" /> : <LinkIcon className="w-4 h-4" />}
+              {isLinkCopied ? <Check className="w-4 h-4 shrink-0" /> : <LinkIcon className="w-4 h-4 shrink-0" />}
               {isLinkCopied ? 'คัดลอกลิงก์' : 'ลิงก์ติดตามงาน'}
             </button>
             <button 
+              type="button"
               onClick={handleCopyQuoteLink}
-              className={`flex-1 py-3 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 ${isQuoteLinkCopied ? 'bg-purple-50 text-purple-600 border border-purple-100' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}`}
+              className={`h-11 px-2.5 sm:px-4 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer ${isQuoteLinkCopied ? 'bg-purple-50 text-purple-600 border border-purple-200/80' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'}`}
             >
-              {isQuoteLinkCopied ? <Check className="w-4 h-4" /> : <LinkIcon className="w-4 h-4" />}
+              {isQuoteLinkCopied ? <Check className="w-4 h-4 shrink-0" /> : <LinkIcon className="w-4 h-4 shrink-0" />}
               {isQuoteLinkCopied ? 'คัดลอกลิงก์' : 'ลิงก์เสนอราคา'}
             </button>
           </div>
           
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-2">
             <button 
+              type="button"
               onClick={handleCopyText}
-              className={`flex-1 py-3 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 ${isCopied ? 'bg-emerald-50 text-emerald-600 border border-emerald-100' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}`}
+              className={`h-11 px-2.5 sm:px-4 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer ${isCopied ? 'bg-emerald-50 text-emerald-600 border border-emerald-200/80' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'}`}
             >
-              {isCopied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-              {isCopied ? 'คัดลอกข้อความ' : 'คัดลอกข้อความ'}
+              {isCopied ? <Check className="w-4 h-4 shrink-0" /> : <Copy className="w-4 h-4 shrink-0" />}
+              {isCopied ? 'คัดลอกแล้ว!' : 'คัดลอกข้อความ'}
             </button>
             <button 
+              type="button"
               onClick={handlePrint}
-              className="flex-1 py-3 bg-indigo-600 text-white rounded-xl font-bold text-sm hover:bg-indigo-700 shadow-lg shadow-indigo-200 transition-all flex items-center justify-center gap-2"
+              className="h-11 px-2.5 sm:px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white border border-transparent font-bold text-xs sm:text-sm whitespace-nowrap shadow-sm inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer"
             >
-              <Printer className="w-4 h-4" />
+              <Printer className="w-4 h-4 shrink-0" />
               พิมพ์ / บันทึก PDF
             </button>
           </div>

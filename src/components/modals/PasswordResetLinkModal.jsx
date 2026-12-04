@@ -160,7 +160,7 @@ export default function PasswordResetLinkModal({ isOpen, onClose, resetData }) {
         aria-labelledby="password-reset-link-title"
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="bg-white rounded-[2rem] shadow-2xl border border-slate-100 max-w-md w-full p-6 sm:p-7 relative text-center modal-animate-in my-auto"
+        className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-100 max-w-md w-full p-6 sm:p-7 relative text-center modal-animate-in my-auto"
       >
         <button
           type="button"
@@ -251,22 +251,24 @@ export default function PasswordResetLinkModal({ isOpen, onClose, resetData }) {
           </div>
         </div>
 
-        <div className="mt-5 grid grid-cols-2 gap-3">
+        <div className="mt-5 flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => onClose?.()}
+            className="flex-1 h-11 px-3 sm:px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center transition-all active:scale-[0.98] cursor-pointer"
+          >
+            ปิดหน้าต่าง
+          </button>
           <a
             href={resetUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="h-11 rounded-xl theme-logo-bg hover:brightness-95 text-white font-bold text-sm flex items-center justify-center gap-1.5 transition active:scale-95"
+            className="flex-1 h-11 px-3 sm:px-4 rounded-xl theme-logo-bg hover:brightness-95 border border-transparent text-white text-sm font-bold whitespace-nowrap shadow-sm inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.98]"
           >
-            <ExternalLink className="w-4 h-4" /> เปิดในแท็บใหม่
+            <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="sm:hidden">เปิดลิงก์</span>
+            <span className="hidden sm:inline">เปิดในแท็บใหม่</span>
           </a>
-          <button
-            type="button"
-            onClick={() => onClose?.()}
-            className="h-11 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition active:scale-95 cursor-pointer"
-          >
-            ปิดหน้าต่าง
-          </button>
         </div>
       </div>
     </div>,

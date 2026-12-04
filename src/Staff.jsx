@@ -1826,7 +1826,7 @@ function Staff({
           />
 
           <div
-            className="bg-white w-full max-w-4xl sm:rounded-[2rem] rounded-2xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[92dvh] modal-animate-in"
+            className="bg-white w-full max-w-4xl rounded-2xl sm:rounded-3xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[92dvh] modal-animate-in"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header (Sticky) */}
@@ -1864,7 +1864,7 @@ function Staff({
             </div>
 
             {/* Modal Form */}
-            <form onSubmit={handleSubmit(onSubmitStaff)} className="flex flex-col flex-1 overflow-hidden">
+            <form onSubmit={handleSubmit(onSubmitStaff)} className="flex flex-col flex-1 min-h-0 overflow-hidden">
               <div className="flex-1 overflow-y-auto p-5 sm:p-8 space-y-6 custom-scrollbar overscroll-contain">
                 {/* Section 1: ข้อมูลพื้นฐาน & บัญชีเข้าสู่ระบบ */}
                 <div className="space-y-4">
@@ -2354,12 +2354,12 @@ function Staff({
                 </div>
               </div>
 
-              {/* Modal Footer (Sticky at Bottom) */}
-              <div className="px-5 py-4 sm:px-8 sm:py-5 border-t border-slate-100 bg-white/95 backdrop-blur-xl sticky bottom-0 z-30 flex items-center justify-between gap-3 shrink-0">
+              {/* Modal Footer */}
+              <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
                 <button
                   type="button"
                   onClick={requestCloseModal}
-                  className="py-3 px-6 sm:px-8 rounded-2xl text-slate-600 bg-slate-100/80 hover:bg-slate-200 font-bold text-sm transition-colors active:scale-95 cursor-pointer"
+                  className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer"
                 >
                   {isViewOnly ? 'ปิด' : 'ยกเลิก'}
                 </button>
@@ -2372,9 +2372,9 @@ function Staff({
                       e.stopPropagation();
                       setIsViewOnly(false);
                     }}
-                    className="py-3 px-7 sm:px-8 bg-indigo-50 text-indigo-600 border border-indigo-100 hover:bg-indigo-100 rounded-2xl font-bold text-sm shadow-sm flex items-center justify-center gap-2 active:scale-95 transition-colors cursor-pointer"
+                    className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer"
                   >
-                    <Edit className="w-4 h-4" />
+                    <Edit className="w-4 h-4 shrink-0" />
                     <span>แก้ไข</span>
                   </button>
                 ) : (
@@ -2382,14 +2382,23 @@ function Staff({
                     key="staff-save-submit-btn"
                     type="submit"
                     disabled={isSaving || isUploadingAvatar}
-                    className="py-3 px-7 sm:px-8 bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-2xl font-bold text-sm shadow-xl shadow-indigo-200 hover:shadow-indigo-300 hover:-translate-y-0.5 hover:scale-[1.01] transition-all duration-300 flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 cursor-pointer"
+                    className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white border border-transparent shadow-sm text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {(isSaving || isUploadingAvatar) ? (
-                      <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      <span className="w-4 h-4 shrink-0 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                     ) : (
-                      <Check className="w-4 h-4" />
+                      <Check className="w-4 h-4 shrink-0" />
                     )}
-                    <span>{isUploadingAvatar ? 'กำลังอัปโหลดรูป...' : isSaving ? 'กำลังบันทึก...' : (editingStaffId ? 'บันทึกการแก้ไข' : 'สร้างบัญชีพนักงาน')}</span>
+                    {isUploadingAvatar ? (
+                      <span>กำลังอัปโหลดรูป...</span>
+                    ) : isSaving ? (
+                      <span>กำลังบันทึก...</span>
+                    ) : (
+                      <>
+                        <span className="sm:hidden">บันทึก</span>
+                        <span className="hidden sm:inline">{editingStaffId ? 'บันทึกการแก้ไข' : 'สร้างบัญชีพนักงาน'}</span>
+                      </>
+                    )}
                   </button>
                 )}
               </div>
@@ -2445,7 +2454,7 @@ function Staff({
             <div
               className={`bg-white w-full ${
                 activeDetailTab === 'payroll' ? 'max-w-3xl' : 'max-w-2xl'
-              } sm:rounded-[2.5rem] rounded-2xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[90dvh] modal-animate-in transition-[max-width] duration-200`}
+              } rounded-2xl sm:rounded-3xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[90dvh] modal-animate-in transition-[max-width] duration-200`}
               onClick={(e) => e.stopPropagation()}
             >
               {/* Header (Sticky) */}
@@ -3443,14 +3452,15 @@ function Staff({
                 ) : null}
               </div>
 
-              {/* Actions (Sticky Footer) */}
-              <div className="px-5 py-4 sm:px-8 sm:py-5 border-t border-slate-100 bg-white/95 backdrop-blur-xl sticky bottom-0 z-30 flex items-center justify-between gap-3 shrink-0">
+              {/* Actions Footer */}
+              <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsDetailModalOpen(false)}
-                  className="py-3 px-6 rounded-2xl text-slate-600 bg-slate-100/80 hover:bg-slate-200 font-bold text-sm transition-all active:scale-95 cursor-pointer"
+                  className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer"
                 >
-                  ปิดหน้าต่าง
+                  <span className="sm:hidden">ปิด</span>
+                  <span className="hidden sm:inline">ปิดหน้าต่าง</span>
                 </button>
                 <button
                   type="button"
@@ -3458,10 +3468,11 @@ function Staff({
                     setIsDetailModalOpen(false);
                     handleOpenEditModal(selectedStaff, false);
                   }}
-                  className="py-3 px-7 sm:px-8 bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-2xl font-bold text-sm shadow-xl shadow-indigo-200 hover:shadow-indigo-300 hover:-translate-y-0.5 hover:scale-[1.01] transition-all duration-300 flex items-center justify-center gap-2 active:scale-95 cursor-pointer"
+                  className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white border border-transparent shadow-sm text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer"
                 >
-                  <Edit className="w-4 h-4" />
-                  <span>แก้ไขข้อมูลพนักงาน</span>
+                  <Edit className="w-4 h-4 shrink-0" />
+                  <span className="sm:hidden">แก้ไข</span>
+                  <span className="hidden sm:inline">แก้ไขข้อมูลพนักงาน</span>
                 </button>
               </div>
             </div>

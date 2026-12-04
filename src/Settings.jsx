@@ -1251,7 +1251,7 @@ function Settings({
                   <div
                     className="fixed inset-0 bg-slate-900/60 backdrop-blur-md backdrop-animate-in"
                   />
-                  <div className="bg-white w-full max-w-lg rounded-2xl sm:rounded-[2rem] shadow-2xl border border-slate-100 overflow-hidden flex flex-col max-h-[90dvh] relative z-10 modal-animate-in">
+                  <div className="bg-white w-full max-w-lg rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-100 overflow-hidden flex flex-col max-h-[90dvh] relative z-10 modal-animate-in">
                     <div className="px-5 py-4 border-b border-slate-100 bg-white sticky top-0 z-20 flex items-center justify-between">
                       <div className="flex items-center gap-2.5">
                         <div className="p-2 bg-violet-50 text-violet-600 rounded-xl">
@@ -1272,7 +1272,7 @@ function Settings({
                       </button>
                     </div>
 
-                    <form onSubmit={handleSubmitRole(handleCreateRole)} noValidate className="flex flex-col flex-1 overflow-hidden">
+                    <form onSubmit={handleSubmitRole(handleCreateRole)} noValidate className="flex flex-col flex-1 min-h-0 overflow-hidden">
                       <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 custom-scrollbar">
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                           <div className="sm:col-span-2">
@@ -1449,17 +1449,17 @@ function Settings({
                         </div>
                       </div>
 
-                      <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50/50 flex items-center justify-end gap-2.5">
+                      <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
                         <button
                           type="button"
                           onClick={requestCloseAddRoleModal}
-                          className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-200 transition cursor-pointer"
+                          className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer"
                         >
                           ยกเลิก
                         </button>
                         <button
                           type="submit"
-                          className="px-5 py-2 bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 text-white rounded-xl text-xs font-bold shadow-md shadow-violet-200/60 transition cursor-pointer active:scale-95"
+                          className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 text-white border border-transparent shadow-sm text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer"
                         >
                           สร้างบทบาทใหม่
                         </button>

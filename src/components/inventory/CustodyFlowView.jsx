@@ -456,7 +456,7 @@ export default function CustodyFlowView({
         <button
           type="button"
           onClick={() => setSubTab('tools')}
-          className={`min-h-[44px] px-3.5 py-2 rounded-xl text-sm sm:text-sm font-bold transition whitespace-nowrap cursor-pointer flex items-center ${
+          className={`min-h-[44px] px-3.5 py-2 rounded-xl text-sm font-bold transition whitespace-nowrap cursor-pointer flex items-center ${
             subTab === 'tools'
               ? 'bg-[var(--theme-main)] text-[var(--theme-on-main)] shadow-xs'
               : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
@@ -468,7 +468,7 @@ export default function CustodyFlowView({
         <button
           type="button"
           onClick={() => setSubTab('rounds')}
-          className={`min-h-[44px] px-3.5 py-2 rounded-xl text-sm sm:text-sm font-bold transition whitespace-nowrap cursor-pointer flex items-center ${
+          className={`min-h-[44px] px-3.5 py-2 rounded-xl text-sm font-bold transition whitespace-nowrap cursor-pointer flex items-center ${
             subTab === 'rounds'
               ? 'bg-[var(--theme-main)] text-[var(--theme-on-main)] shadow-xs'
               : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
@@ -480,7 +480,7 @@ export default function CustodyFlowView({
         <button
           type="button"
           onClick={() => setSubTab('material_return')}
-          className={`min-h-[44px] px-3.5 py-2 rounded-xl text-sm sm:text-sm font-bold transition whitespace-nowrap cursor-pointer flex items-center ${
+          className={`min-h-[44px] px-3.5 py-2 rounded-xl text-sm font-bold transition whitespace-nowrap cursor-pointer flex items-center ${
             subTab === 'material_return'
               ? 'bg-[var(--theme-main)] text-[var(--theme-on-main)] shadow-xs'
               : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
@@ -492,7 +492,7 @@ export default function CustodyFlowView({
         <button
           type="button"
           onClick={() => setSubTab('inspection')}
-          className={`min-h-[44px] px-3.5 py-2 rounded-xl text-sm sm:text-sm font-bold transition whitespace-nowrap cursor-pointer flex items-center ${
+          className={`min-h-[44px] px-3.5 py-2 rounded-xl text-sm font-bold transition whitespace-nowrap cursor-pointer flex items-center ${
             subTab === 'inspection'
               ? 'bg-[var(--theme-main)] text-[var(--theme-on-main)] shadow-xs'
               : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
@@ -505,7 +505,7 @@ export default function CustodyFlowView({
           <button
             type="button"
             onClick={() => setSubTab('legacy_tools')}
-            className={`min-h-[44px] px-3.5 py-2 rounded-xl text-sm sm:text-sm font-bold transition whitespace-nowrap cursor-pointer flex items-center ${
+            className={`min-h-[44px] px-3.5 py-2 rounded-xl text-sm font-bold transition whitespace-nowrap cursor-pointer flex items-center ${
               subTab === 'legacy_tools'
                 ? 'bg-[var(--theme-main)] text-[var(--theme-on-main)] shadow-xs'
                 : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
@@ -527,7 +527,7 @@ export default function CustodyFlowView({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="ค้นหารหัสเครื่องมือ, ผู้ยืม, หรืองาน..."
-                className="w-full min-h-[44px] pl-9 pr-9 py-2 bg-white border border-slate-200 rounded-xl text-sm sm:text-sm outline-hidden focus:border-[var(--theme-main)]"
+                className="w-full min-h-[44px] pl-9 pr-9 py-2 bg-white border border-slate-200 rounded-xl text-sm outline-hidden focus:border-[var(--theme-main)]"
               />
               {searchQuery && (
                 <button
@@ -580,7 +580,7 @@ export default function CustodyFlowView({
                           {item?.color && <span className="text-sm text-slate-500">สี{item.color}</span>}
                         </td>
                         <td className="py-3 px-4">
-                          <div className="font-bold text-slate-800 text-sm sm:text-sm flex items-center gap-1.5">
+                          <div className="font-bold text-slate-800 text-sm flex items-center gap-1.5">
                             <User className="w-3.5 h-3.5 text-slate-400" />
                             <span>{unit.borrowed_by || 'ไม่ระบุชื่อ'}</span>
                           </div>
@@ -971,14 +971,14 @@ export default function CustodyFlowView({
           <div
             role="dialog"
             aria-modal="true"
-            className="fixed inset-0 z-[110] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto"
+            className="fixed inset-0 z-[110] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
             onClick={(e) => {
               if (e.target === e.currentTarget && !isPendingRef.current && !isSubmitting) {
                 setIsReturnModalOpen(false);
               }
             }}
           >
-            <div className="bg-white rounded-2xl max-w-md w-full max-h-[calc(100dvh-1rem)] sm:max-h-[90vh] flex flex-col shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 min-w-0 overflow-hidden">
+            <div className="bg-white rounded-2xl sm:rounded-3xl max-w-md w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] flex flex-col shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 min-w-0 overflow-hidden">
               <header className="flex items-start justify-between border-b border-slate-100 p-4 sm:p-5 shrink-0">
                 <div>
                   <h4 className="text-base sm:text-lg font-bold text-slate-900">รับคืนเครื่องมือ {toolToReturn.unit_code}</h4>
@@ -1030,7 +1030,7 @@ export default function CustodyFlowView({
                     onChange={(e) => setReturnNotes(e.target.value)}
                     disabled={isPendingRef.current || isSubmitting}
                     placeholder="ระบุอาการชำรุดหรือสถานที่ที่พบ..."
-                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm sm:text-sm outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
+                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
                   />
                 </div>
 
@@ -1041,12 +1041,12 @@ export default function CustodyFlowView({
                 )}
               </div>
 
-              <div className="flex items-center justify-end gap-2 p-3 sm:p-4 border-t border-slate-100 bg-slate-50/60 shrink-0">
+              <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsReturnModalOpen(false)}
                   disabled={isPendingRef.current || isSubmitting}
-                  className="min-h-[44px] px-4 py-2 border border-slate-200 text-slate-600 rounded-xl text-sm sm:text-sm font-bold hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+                  className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-white hover:bg-slate-50 text-slate-700 border border-slate-200"
                 >
                   ยกเลิก
                 </button>
@@ -1054,7 +1054,7 @@ export default function CustodyFlowView({
                   type="button"
                   onClick={handleConfirmReturn}
                   disabled={isPendingRef.current || isSubmitting}
-                  className="min-h-[44px] px-5 py-2 bg-[var(--theme-main,#8b5cf6)] hover:bg-[var(--theme-hover,#7c3aed)] text-[var(--theme-on-main,#ffffff)] rounded-xl text-sm sm:text-sm font-bold transition disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
+                  className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-[var(--theme-main,#8b5cf6)] hover:bg-[var(--theme-hover,#7c3aed)] text-[var(--theme-on-main,#ffffff)] border border-transparent shadow-xs"
                 >
                   {(isPendingRef.current || isSubmitting) && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
                   <span>{isPendingRef.current || isSubmitting ? 'กำลังบันทึก...' : 'ยืนยันรับคืน'}</span>
@@ -1072,14 +1072,14 @@ export default function CustodyFlowView({
           <div
             role="dialog"
             aria-modal="true"
-            className="fixed inset-0 z-[110] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto"
+            className="fixed inset-0 z-[110] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
             onClick={(e) => {
               if (e.target === e.currentTarget && !isPendingRef.current && !isSubmitting) {
                 setIsHandoverModalOpen(false);
               }
             }}
           >
-            <div className="bg-white rounded-2xl max-w-md w-full max-h-[calc(100dvh-1rem)] sm:max-h-[90vh] flex flex-col shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 min-w-0 overflow-hidden">
+            <div className="bg-white rounded-2xl sm:rounded-3xl max-w-md w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] flex flex-col shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 min-w-0 overflow-hidden">
               <header className="flex items-start justify-between border-b border-slate-100 p-4 sm:p-5 shrink-0">
                 <div>
                   <h4 className="text-base sm:text-lg font-bold text-slate-900">ส่งต่อเครื่องมือ {toolToHandover.unit_code}</h4>
@@ -1138,17 +1138,17 @@ export default function CustodyFlowView({
                     disabled={isPendingRef.current || isSubmitting}
                     onChange={(e) => setHandoverNotes(e.target.value)}
                     placeholder="เช่น ส่งต่อให้ทีมติดตั้งหน้างานจุดที่ 2..."
-                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm sm:text-sm outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
+                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm outline-hidden focus:border-[var(--theme-main,#8b5cf6)]"
                   />
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2 p-3 sm:p-4 border-t border-slate-100 bg-slate-50/60 shrink-0">
+              <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsHandoverModalOpen(false)}
                   disabled={isPendingRef.current || isSubmitting}
-                  className="min-h-[44px] px-4 py-2 border border-slate-200 text-slate-600 rounded-xl text-sm sm:text-sm font-bold hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+                  className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-white hover:bg-slate-50 text-slate-700 border border-slate-200"
                 >
                   ยกเลิก
                 </button>
@@ -1156,7 +1156,7 @@ export default function CustodyFlowView({
                   type="button"
                   onClick={handleConfirmHandover}
                   disabled={isPendingRef.current || isSubmitting || !handoverTargetName.trim()}
-                  className="min-h-[44px] px-5 py-2 bg-[var(--theme-main,#8b5cf6)] hover:bg-[var(--theme-hover,#7c3aed)] text-[var(--theme-on-main,#ffffff)] rounded-xl text-sm sm:text-sm font-bold transition disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
+                  className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-[var(--theme-main,#8b5cf6)] hover:bg-[var(--theme-hover,#7c3aed)] text-[var(--theme-on-main,#ffffff)] border border-transparent shadow-xs"
                 >
                   {(isPendingRef.current || isSubmitting) && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
                   <span>{isPendingRef.current || isSubmitting ? 'กำลังบันทึก...' : 'ยืนยันการส่งต่อ'}</span>
@@ -1174,14 +1174,14 @@ export default function CustodyFlowView({
           <div
             role="dialog"
             aria-modal="true"
-            className="fixed inset-0 z-[110] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto"
+            className="fixed inset-0 z-[110] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
             onClick={(e) => {
               if (e.target === e.currentTarget && !isPendingRef.current && !isSubmitting) {
                 setInspectingLot(null);
               }
             }}
           >
-            <div className="bg-white rounded-2xl max-w-md w-full max-h-[calc(100dvh-1rem)] sm:max-h-[90vh] flex flex-col shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 min-w-0 overflow-hidden">
+            <div className="bg-white rounded-2xl sm:rounded-3xl max-w-md w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] flex flex-col shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 min-w-0 overflow-hidden">
               <header className="flex items-start justify-between border-b border-slate-100 p-4 sm:p-5 shrink-0">
                 <div>
                   <h4 className="text-base sm:text-lg font-bold text-slate-900">ตรวจคัดแยก {inspectingLot.item_name}</h4>
@@ -1253,12 +1253,12 @@ export default function CustodyFlowView({
                 </p>
               </div>
 
-              <div className="flex items-center justify-end gap-2 p-3 sm:p-4 border-t border-slate-100 bg-slate-50/60 shrink-0">
+              <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => setInspectingLot(null)}
                   disabled={isPendingRef.current || isSubmitting}
-                  className="min-h-[44px] px-4 py-2 border border-slate-200 text-slate-600 rounded-xl text-sm sm:text-sm font-bold hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+                  className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-white hover:bg-slate-50 text-slate-700 border border-slate-200"
                 >
                   ยกเลิก
                 </button>
@@ -1266,7 +1266,7 @@ export default function CustodyFlowView({
                   type="button"
                   onClick={handleConfirmInspect}
                   disabled={isPendingRef.current || isSubmitting}
-                  className="min-h-[44px] px-5 py-2 bg-[var(--theme-main,#8b5cf6)] hover:bg-[var(--theme-hover,#7c3aed)] text-[var(--theme-on-main,#ffffff)] rounded-xl text-sm sm:text-sm font-bold transition disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
+                  className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-[var(--theme-main,#8b5cf6)] hover:bg-[var(--theme-hover,#7c3aed)] text-[var(--theme-on-main,#ffffff)] border border-transparent shadow-xs"
                 >
                   {(isPendingRef.current || isSubmitting) && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
                   <span>{isPendingRef.current || isSubmitting ? 'กำลังบันทึก...' : 'ยืนยันผลการตรวจรับ'}</span>

@@ -3776,7 +3776,7 @@ export default function ProjectChecklistModal({
             key={activeUndo.id}
             role="status"
             aria-live="polite"
-            className="absolute bottom-[66px] sm:bottom-[74px] inset-x-0 px-4 flex justify-center z-30 pointer-events-none animate-in fade-in slide-in-from-bottom-2 duration-150"
+            className="absolute bottom-[76px] sm:bottom-[80px] inset-x-0 px-4 flex justify-center z-30 pointer-events-none animate-in fade-in slide-in-from-bottom-2 duration-150"
           >
             <style>{`@keyframes checklistUndoShrink{from{transform:scaleX(1)}to{transform:scaleX(0)}}`}</style>
             <div className="pointer-events-auto relative overflow-hidden w-full max-w-md bg-slate-900/95 text-white shadow-2xl border border-slate-700/80 rounded-2xl backdrop-blur-md">
@@ -3825,13 +3825,13 @@ export default function ProjectChecklistModal({
         )}
 
         {/* ======================== STICKY MODAL FOOTER ======================== */}
-        <div className="px-3 sm:px-6 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] border-t border-slate-100 bg-white flex items-center justify-between gap-2.5 shrink-0">
+        <div className="px-4 py-3 sm:px-6 sm:py-3.5 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:pb-3.5 border-t border-slate-100 bg-white flex items-center justify-between gap-2.5 shrink-0">
           {!isEditing ? (
             <>
               <button
                 type="button"
                 onClick={handlePrintA4}
-                className="h-9 sm:h-10 px-3 sm:px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 sm:gap-2 transition-colors cursor-pointer"
+                className="flex-1 sm:flex-none h-11 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer"
               >
                 <Printer className="w-4 h-4 text-slate-500 shrink-0" />
                 <span className="sm:hidden">พิมพ์ A4</span>
@@ -3841,7 +3841,7 @@ export default function ProjectChecklistModal({
               <button
                 type="button"
                 onClick={handleEnterEditMode}
-                className="h-9 sm:h-10 px-4 sm:px-5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 sm:gap-2 shadow-xs active:scale-[0.98] transition-all cursor-pointer"
+                className="flex-1 sm:flex-none h-11 px-5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-transparent text-white text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 shadow-xs active:scale-[0.98] transition-all cursor-pointer"
               >
                 <Pencil className="w-4 h-4 shrink-0" />
                 <span>แก้ไข</span>
@@ -3853,7 +3853,7 @@ export default function ProjectChecklistModal({
                 type="button"
                 onClick={handleCancelEdit}
                 disabled={isSaving}
-                className="h-9 sm:h-10 px-3.5 sm:px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-bold transition-colors cursor-pointer disabled:opacity-50"
+                className="flex-1 sm:flex-none h-11 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 ยกเลิก
               </button>
@@ -3862,12 +3862,12 @@ export default function ProjectChecklistModal({
                 type="button"
                 onClick={handleSaveDocument}
                 disabled={isSaving}
-                className="theme-logo-bg h-9 sm:h-10 px-5 sm:px-6 rounded-xl text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 sm:gap-2 shadow-sm hover:opacity-95 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60"
+                className="flex-1 sm:flex-none theme-logo-bg h-11 px-5 sm:px-6 rounded-xl border border-transparent text-white text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 shadow-sm hover:opacity-95 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {isSaving ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <Loader2 className="w-4 h-4 shrink-0 animate-spin" />
                 ) : (
-                  <Save className="w-4 h-4" />
+                  <Save className="w-4 h-4 shrink-0" />
                 )}
                 <span>{isSaving ? 'กำลังบันทึก...' : 'บันทึก'}</span>
               </button>

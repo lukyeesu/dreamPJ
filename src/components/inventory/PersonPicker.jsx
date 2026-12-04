@@ -361,10 +361,10 @@ export default function PersonPicker({
             role="dialog"
             aria-modal="true"
             aria-label="เพิ่มผู้ช่วยหรือทีมใหม่"
-            className="fixed inset-0 z-[112] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200"
+            className="fixed inset-0 z-[112] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200"
           >
-            <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-sm overflow-hidden p-5 space-y-4 max-h-[calc(100dvh-1rem)] overflow-y-auto">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+            <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 w-full max-w-sm max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] flex flex-col overflow-hidden">
+              <div className="flex items-center justify-between p-4 border-b border-slate-100 shrink-0">
                 <h4 className="text-sm font-bold text-slate-800 flex items-center gap-2">
                   <UserPlus className="w-4 h-4 text-[var(--theme-main,#8b5cf6)]" />
                   <span>เพิ่มผู้ช่วยหรือทีมใหม่</span>
@@ -382,95 +382,97 @@ export default function PersonPicker({
                 </button>
               </div>
 
-              <form onSubmit={handleCreateNewPerson} className="space-y-3">
-                {/* Type Switcher */}
-                <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl">
-                  <button
-                    type="button"
-                    onClick={() => setNewKind('individual')}
-                    className={`py-2 text-sm font-bold rounded-lg transition min-h-[44px] cursor-pointer ${
-                      newKind === 'individual'
-                        ? 'bg-white text-slate-800 shadow-xs'
-                        : 'text-slate-500 hover:text-slate-700'
-                    }`}
-                  >
-                    ผู้ช่วยรายบุคคล
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setNewKind('team')}
-                    className={`py-2 text-sm font-bold rounded-lg transition min-h-[44px] cursor-pointer ${
-                      newKind === 'team'
-                        ? 'bg-white text-slate-800 shadow-xs'
-                        : 'text-slate-500 hover:text-slate-700'
-                    }`}
-                  >
-                    ทีมช่าง / ผู้ช่วยหลายคน
-                  </button>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-bold text-slate-700 mb-1">
-                    {newKind === 'team' ? 'ชื่อทีม *' : 'ชื่อผู้ช่วยงาน *'}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={newName}
-                    onChange={(e) => setNewName(e.target.value)}
-                    placeholder={newKind === 'team' ? 'เช่น ทีมจัดช่อดอกไม้ A' : 'เช่น ป้านิด (คนช่วยทำช่อ)'}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl outline-hidden focus:border-[var(--theme-main,#8b5cf6)] min-h-[44px]"
-                  />
-                </div>
-
-                {newKind === 'team' && (
-                  <>
-                    <div>
-                      <label className="block text-sm font-bold text-slate-700 mb-1">หัวหน้าทีม / ผู้รับของหลัก</label>
-                      <input
-                        type="text"
-                        value={newPrimaryReceiver}
-                        onChange={(e) => setNewPrimaryReceiver(e.target.value)}
-                        placeholder="เช่น สมศักดิ์ (หัวหน้าทีม)"
-                        className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl outline-hidden focus:border-[var(--theme-main,#8b5cf6)] min-h-[44px]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-bold text-slate-700 mb-1">สมาชิกในทีม (คั่นด้วยจุลภาค)</label>
-                      <input
-                        type="text"
-                        value={newMembersText}
-                        onChange={(e) => setNewMembersText(e.target.value)}
-                        placeholder="เช่น นิด, อ้อย, วรรณ"
-                        className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl outline-hidden focus:border-[var(--theme-main,#8b5cf6)] min-h-[44px]"
-                      />
-                    </div>
-                  </>
-                )}
-
-                {createError && (
-                  <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-600 text-sm">
-                    {createError}
+              <form onSubmit={handleCreateNewPerson} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+                <div className="p-4 sm:p-5 space-y-3 flex-1 overflow-y-auto min-w-0">
+                  {/* Type Switcher */}
+                  <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl">
+                    <button
+                      type="button"
+                      onClick={() => setNewKind('individual')}
+                      className={`py-2 text-sm font-bold rounded-lg transition min-h-[44px] cursor-pointer ${
+                        newKind === 'individual'
+                          ? 'bg-white text-slate-800 shadow-xs'
+                          : 'text-slate-500 hover:text-slate-700'
+                      }`}
+                    >
+                      ผู้ช่วยรายบุคคล
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNewKind('team')}
+                      className={`py-2 text-sm font-bold rounded-lg transition min-h-[44px] cursor-pointer ${
+                        newKind === 'team'
+                          ? 'bg-white text-slate-800 shadow-xs'
+                          : 'text-slate-500 hover:text-slate-700'
+                      }`}
+                    >
+                      ทีมช่าง / ผู้ช่วยหลายคน
+                    </button>
                   </div>
-                )}
 
-                <div className="pt-2 flex items-center justify-end gap-2">
+                  <div>
+                    <label className="block text-sm font-bold text-slate-700 mb-1">
+                      {newKind === 'team' ? 'ชื่อทีม *' : 'ชื่อผู้ช่วยงาน *'}
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={newName}
+                      onChange={(e) => setNewName(e.target.value)}
+                      placeholder={newKind === 'team' ? 'เช่น ทีมจัดช่อดอกไม้ A' : 'เช่น ป้านิด (คนช่วยทำช่อ)'}
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl outline-hidden focus:border-[var(--theme-main,#8b5cf6)] min-h-[44px]"
+                    />
+                  </div>
+
+                  {newKind === 'team' && (
+                    <>
+                      <div>
+                        <label className="block text-sm font-bold text-slate-700 mb-1">หัวหน้าทีม / ผู้รับของหลัก</label>
+                        <input
+                          type="text"
+                          value={newPrimaryReceiver}
+                          onChange={(e) => setNewPrimaryReceiver(e.target.value)}
+                          placeholder="เช่น สมศักดิ์ (หัวหน้าทีม)"
+                          className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl outline-hidden focus:border-[var(--theme-main,#8b5cf6)] min-h-[44px]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-bold text-slate-700 mb-1">สมาชิกในทีม (คั่นด้วยจุลภาค)</label>
+                        <input
+                          type="text"
+                          value={newMembersText}
+                          onChange={(e) => setNewMembersText(e.target.value)}
+                          placeholder="เช่น นิด, อ้อย, วรรณ"
+                          className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl outline-hidden focus:border-[var(--theme-main,#8b5cf6)] min-h-[44px]"
+                        />
+                      </div>
+                    </>
+                  )}
+
+                  {createError && (
+                    <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-600 text-sm">
+                      {createError}
+                    </div>
+                  )}
+                </div>
+
+                <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => {
                       setIsAddingNew(false);
                       setCreateError(null);
                     }}
-                    className="px-3.5 py-2 text-sm font-bold text-slate-600 hover:bg-slate-100 rounded-xl min-h-[44px] cursor-pointer"
+                    className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-white hover:bg-slate-50 text-slate-700 border border-slate-200"
                   >
                     ยกเลิก
                   </button>
                   <button
                     type="submit"
                     disabled={isCreating}
-                    className="px-4 py-2 text-sm font-bold text-white bg-[var(--theme-main,#8b5cf6)] hover:bg-[var(--theme-hover,#7c3aed)] rounded-xl min-h-[44px] flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50"
+                    className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-[var(--theme-main,#8b5cf6)] hover:bg-[var(--theme-hover,#7c3aed)] text-[var(--theme-on-main,#ffffff)] border border-transparent shadow-xs"
                   >
-                    {isCreating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+                    {isCreating ? <Loader2 className="w-4 h-4 animate-spin shrink-0" /> : null}
                     <span>บันทึกและเลือกทันที</span>
                   </button>
                 </div>

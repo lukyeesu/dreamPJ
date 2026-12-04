@@ -1479,7 +1479,7 @@ function Locations({
           />
 
           <div
-            className="bg-white w-full max-w-2xl sm:rounded-[2.5rem] rounded-2xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[90dvh] modal-animate-in"
+            className="bg-white w-full max-w-2xl rounded-2xl sm:rounded-3xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[90dvh] modal-animate-in"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Sticky Header */}
@@ -1514,7 +1514,7 @@ function Locations({
               </button>
             </div>
 
-            <form onSubmit={handleSubmit(onSubmitVenue)} className="flex flex-col flex-1 overflow-hidden">
+            <form onSubmit={handleSubmit(onSubmitVenue)} className="flex flex-col flex-1 min-h-0 overflow-hidden">
               {/* Scrollable Form Body */}
               <div className="flex-1 overflow-y-auto p-5 sm:p-8 custom-scrollbar overscroll-contain">
                 <fieldset
@@ -1610,12 +1610,12 @@ function Locations({
                 </fieldset>
               </div>
 
-              {/* Sticky Footer */}
-              <div className="px-5 py-4 sm:px-8 sm:py-5 border-t border-slate-100 bg-white/95 backdrop-blur-xl sticky bottom-0 z-30 flex items-center justify-between gap-3 shrink-0">
+              {/* Modal Footer */}
+              <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
                 <button
                   type="button"
                   onClick={requestCloseCreateModal}
-                  className="py-3 px-5 sm:px-6 rounded-2xl text-slate-600 bg-slate-100/80 hover:bg-slate-200 font-bold text-sm transition-colors active:scale-95 cursor-pointer"
+                  className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer"
                 >
                   {isVenueViewOnly ? 'ปิด' : 'ยกเลิก'}
                 </button>
@@ -1624,9 +1624,9 @@ function Locations({
                     key="unlock-edit-btn"
                     type="button"
                     onClick={(e) => { e.preventDefault(); e.stopPropagation(); setIsVenueViewOnly(false); }}
-                    className="py-3 px-7 sm:px-8 bg-indigo-50 text-indigo-600 border border-indigo-100 hover:bg-indigo-100 rounded-2xl font-bold text-sm shadow-sm flex items-center justify-center gap-2 active:scale-95 transition-colors cursor-pointer"
+                    className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer"
                   >
-                    <Edit className="w-4 h-4" />
+                    <Edit className="w-4 h-4 shrink-0" />
                     <span>แก้ไข</span>
                   </button>
                 ) : (
@@ -1634,14 +1634,21 @@ function Locations({
                     key="submit-save-btn"
                     type="submit"
                     disabled={isSaving}
-                    className="py-3 px-7 sm:px-8 bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-2xl font-bold text-sm shadow-xl shadow-indigo-200 hover:shadow-indigo-300 hover:-translate-y-0.5 hover:scale-[1.01] transition-all duration-300 flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 cursor-pointer"
+                    className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white border border-transparent shadow-sm text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {isSaving ? (
-                      <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      <span className="w-4 h-4 shrink-0 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                     ) : (
-                      <Check className="w-4 h-4" />
+                      <Check className="w-4 h-4 shrink-0" />
                     )}
-                    <span>{isSaving ? 'กำลังบันทึก...' : (editingVenue ? 'บันทึกการแก้ไข' : 'บันทึกสถานที่')}</span>
+                    {isSaving ? (
+                      <span>กำลังบันทึก...</span>
+                    ) : (
+                      <>
+                        <span className="sm:hidden">บันทึก</span>
+                        <span className="hidden sm:inline">{editingVenue ? 'บันทึกการแก้ไข' : 'บันทึกสถานที่'}</span>
+                      </>
+                    )}
                   </button>
                 )}
               </div>
@@ -1659,7 +1666,7 @@ function Locations({
           />
 
           <div
-            className="bg-white w-full max-w-xl sm:rounded-[2.5rem] rounded-2xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[90dvh] modal-animate-in"
+            className="bg-white w-full max-w-xl rounded-2xl sm:rounded-3xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[90dvh] modal-animate-in"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
@@ -1688,11 +1695,12 @@ function Locations({
             </div>
 
             {/* Form */}
-            <form onSubmit={handleSaveHub} className="overflow-y-auto custom-scrollbar flex-1 flex flex-col">
-              <fieldset
-                disabled={isHubViewOnly}
-                className="p-5 sm:p-8 space-y-4 flex-1 min-w-0 border-0 m-0 [&_input:disabled]:bg-slate-100 [&_input:disabled]:text-slate-500 [&_input:disabled]:cursor-not-allowed [&_button:disabled]:opacity-40 [&_button:disabled]:pointer-events-none"
-              >
+            <form onSubmit={handleSaveHub} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+              <div className="flex-1 overflow-y-auto p-5 sm:p-8 custom-scrollbar overscroll-contain">
+                <fieldset
+                  disabled={isHubViewOnly}
+                  className="block space-y-4 min-w-0 border-0 p-0 m-0 [&_input:disabled]:bg-slate-100 [&_input:disabled]:text-slate-500 [&_input:disabled]:cursor-not-allowed [&_button:disabled]:opacity-40 [&_button:disabled]:pointer-events-none"
+                >
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">
                     ชื่อจุดเริ่มต้น / โกดัง / ออฟฟิศ <span className="text-rose-500">*</span>
@@ -1778,10 +1786,11 @@ function Locations({
                 <div className="p-3 bg-amber-50 rounded-2xl border border-amber-200 text-xs text-amber-800">
                   💡 <b>ระบบนำทาง:</b> เมื่อบันทึกแล้ว หมุดจุดเริ่มต้น 🌸 บนแผนที่ และการคำนวณระยะทาง/เวลาขับรถไปยังสถานที่จัดส่งทุกแห่งจะอิงจากพิกัดนี้ทันที
                 </div>
-              </fieldset>
+                </fieldset>
+              </div>
 
               {/* Footer */}
-              <div className="px-5 py-4 sm:px-8 sm:py-5 border-t border-slate-100 bg-white sticky bottom-0 z-20 flex items-center justify-between gap-3 shrink-0">
+              <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center justify-between gap-2 shrink-0">
                 {!isHubViewOnly ? (
                   <button
                     type="button"
@@ -1793,18 +1802,19 @@ function Locations({
                         mapLink: DEFAULT_FLOWER2U_HUB.mapLink
                       });
                     }}
-                    className="py-2.5 px-4 rounded-xl text-slate-500 hover:text-slate-700 bg-slate-100 hover:bg-slate-200 font-bold text-xs transition cursor-pointer"
+                    className="h-11 px-3 sm:px-4 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-600 text-xs sm:text-sm font-bold whitespace-nowrap inline-flex items-center justify-center transition-all active:scale-[0.98] cursor-pointer shrink-0"
                   >
-                    คืนค่าเริ่มต้น
+                    <span className="sm:hidden">รีเซ็ต</span>
+                    <span className="hidden sm:inline">คืนค่าเริ่มต้น</span>
                   </button>
                 ) : (
-                  <div />
+                  <div className="hidden sm:block" />
                 )}
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-1 sm:flex-none justify-end">
                   <button
                     type="button"
                     onClick={requestCloseHubModal}
-                    className="py-2.5 px-5 rounded-xl text-slate-600 bg-slate-100 hover:bg-slate-200 font-bold text-xs transition cursor-pointer"
+                    className="flex-1 sm:flex-none h-11 px-3.5 sm:px-4 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer"
                   >
                     {isHubViewOnly ? 'ปิด' : 'ยกเลิก'}
                   </button>
@@ -1813,19 +1823,20 @@ function Locations({
                       key="unlock-edit-btn"
                       type="button"
                       onClick={(e) => { e.preventDefault(); e.stopPropagation(); setIsHubViewOnly(false); }}
-                      className="py-2.5 px-6 bg-indigo-50 text-indigo-600 border border-indigo-100 hover:bg-indigo-100 font-bold text-xs rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+                      className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer"
                     >
-                      <Edit className="w-4 h-4" />
+                      <Edit className="w-4 h-4 shrink-0" />
                       <span>แก้ไข</span>
                     </button>
                   ) : (
                     <button
                       key="submit-save-btn"
                       type="submit"
-                      className="py-2.5 px-6 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center gap-1.5 cursor-pointer"
+                      className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white border border-transparent shadow-sm text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer"
                     >
-                      <Check className="w-4 h-4" />
-                      <span>บันทึกจุดเริ่มต้น</span>
+                      <Check className="w-4 h-4 shrink-0" />
+                      <span className="sm:hidden">บันทึก</span>
+                      <span className="hidden sm:inline">บันทึกจุดเริ่มต้น</span>
                     </button>
                   )}
                 </div>

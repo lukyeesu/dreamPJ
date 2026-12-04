@@ -367,7 +367,7 @@ export default function UserProfileModal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="bg-white w-full max-w-2xl sm:rounded-[2.5rem] rounded-2xl shadow-2xl overflow-hidden border border-slate-100 flex flex-col max-h-[92dvh] relative z-10 modal-animate-in"
+        className="bg-white w-full max-w-2xl rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden border border-slate-100 flex flex-col max-h-[92dvh] relative z-10 modal-animate-in"
       >
         
         {/* Sticky Header */}
@@ -728,11 +728,11 @@ export default function UserProfileModal({
           </div>
 
           {/* Sticky Footer */}
-          <div className="px-5 py-4 sm:px-8 sm:py-5 border-t border-slate-100 bg-white/95 backdrop-blur-xl sticky bottom-0 z-30 flex items-center justify-between gap-3 shrink-0">
+          <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
             <button
               type="button"
               onClick={requestClose}
-              className="py-3 px-5 sm:px-6 rounded-2xl text-slate-600 bg-slate-100/80 hover:bg-slate-200 font-bold text-sm transition-colors active:scale-95 cursor-pointer"
+              className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer"
             >
               {isEditing ? 'ยกเลิก' : 'ปิด'}
             </button>
@@ -741,9 +741,9 @@ export default function UserProfileModal({
                 key="unlock-edit-btn"
                 type="button"
                 onClick={(e) => { e.preventDefault(); e.stopPropagation(); setIsEditing(true); }}
-                className="py-3 px-7 sm:px-8 bg-indigo-50 text-indigo-600 border border-indigo-100 hover:bg-indigo-100 rounded-2xl font-bold text-sm shadow-sm flex items-center justify-center gap-2 active:scale-95 transition-colors cursor-pointer"
+                className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer"
               >
-                <Edit className="w-4 h-4" />
+                <Edit className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>แก้ไข</span>
               </button>
             ) : (
@@ -751,14 +751,23 @@ export default function UserProfileModal({
                 key="submit-save-btn"
                 type="submit"
                 disabled={isSaving || effectiveUploading}
-                className="py-3 px-7 sm:px-8 bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-2xl font-bold text-sm shadow-xl shadow-indigo-200 hover:shadow-indigo-300 hover:-translate-y-0.5 hover:scale-[1.01] transition-all duration-300 flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:brightness-95 text-white border border-transparent text-sm font-bold whitespace-nowrap shadow-sm inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isSaving || effectiveUploading ? (
-                  <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin shrink-0" />
                 ) : (
-                  <Check className="w-4 h-4" />
+                  <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
                 )}
-                <span>{effectiveUploading ? 'กำลังอัปโหลดรูป...' : isSaving ? 'กำลังบันทึก...' : 'บันทึกข้อมูลโปรไฟล์'}</span>
+                {effectiveUploading ? (
+                  <span>กำลังอัปโหลดรูป...</span>
+                ) : isSaving ? (
+                  <span>กำลังบันทึก...</span>
+                ) : (
+                  <>
+                    <span className="sm:hidden">บันทึก</span>
+                    <span className="hidden sm:inline">บันทึกข้อมูลโปรไฟล์</span>
+                  </>
+                )}
               </button>
             )}
           </div>

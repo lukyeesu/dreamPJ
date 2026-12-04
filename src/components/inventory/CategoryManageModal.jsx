@@ -187,7 +187,7 @@ export default function CategoryManageModal({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-[110] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto"
+      className="fixed inset-0 z-[110] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
     >
       {toastMessage && (
         <Toast
@@ -197,7 +197,7 @@ export default function CategoryManageModal({
         />
       )}
 
-      <div className="bg-white rounded-2xl max-w-lg w-full max-h-[calc(100dvh-1rem)] sm:max-h-[90vh] flex flex-col shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 min-w-0 overflow-hidden">
+      <div className="bg-white rounded-2xl sm:rounded-3xl max-w-lg w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] flex flex-col shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 min-w-0 overflow-hidden">
         {/* Pinned Header */}
         <header className="flex items-start justify-between border-b border-slate-100 p-4 sm:p-5 shrink-0">
           <div>
@@ -302,7 +302,7 @@ export default function CategoryManageModal({
                             value={editingName}
                             onChange={(e) => setEditingName(e.target.value)}
                             disabled={pending}
-                            className="flex-1 min-h-[44px] px-2.5 py-1.5 text-sm sm:text-sm border border-[var(--theme-main,#8b5cf6)] rounded-lg outline-hidden bg-white"
+                            className="flex-1 min-h-[44px] px-2.5 py-1.5 text-sm border border-[var(--theme-main,#8b5cf6)] rounded-lg outline-hidden bg-white"
                             autoFocus
                           />
                           <button
@@ -329,7 +329,7 @@ export default function CategoryManageModal({
                         <>
                           <div className="flex items-center gap-2 min-w-0">
                             <span
-                              className={`text-sm sm:text-sm font-bold truncate ${
+                              className={`text-sm font-bold truncate ${
                                 isRetired ? 'line-through text-slate-400' : 'text-slate-800'
                               }`}
                             >
@@ -399,12 +399,12 @@ export default function CategoryManageModal({
         </div>
 
         {/* Pinned Reachable Footer */}
-        <div className="flex items-center justify-end p-3 sm:p-4 border-t border-slate-100 bg-slate-50/60 shrink-0">
+        <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
           <button
             type="button"
             onClick={requestClose}
             disabled={pending}
-            className="min-h-[44px] px-5 py-2 border border-slate-200 text-slate-700 rounded-xl text-sm sm:text-sm font-bold hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+            className="w-full sm:w-auto h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-white hover:bg-slate-50 text-slate-700 border border-slate-200"
           >
             ปิด
           </button>

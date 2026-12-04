@@ -193,7 +193,7 @@ export default function AddAssetUnitModal({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-[110] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto"
+      className="fixed inset-0 z-[110] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
     >
       {toastMessage && (
         <Toast
@@ -203,7 +203,7 @@ export default function AddAssetUnitModal({
         />
       )}
 
-      <div className="bg-white rounded-2xl max-w-md w-full max-h-[calc(100dvh-1rem)] sm:max-h-[90vh] flex flex-col shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 min-w-0 overflow-hidden">
+      <div className="bg-white rounded-2xl sm:rounded-3xl max-w-md w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] flex flex-col shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 min-w-0 overflow-hidden">
         {/* Pinned Header */}
         <header className="flex items-start justify-between border-b border-slate-100 p-4 sm:p-5 shrink-0">
           <div>
@@ -318,7 +318,7 @@ export default function AddAssetUnitModal({
                 disabled={pending}
                 {...register('notes')}
                 placeholder="เช่น ด้ามสีฟ้า สติ๊กเกอร์สีส้ม..."
-                className={`w-full min-h-[44px] px-3 bg-white border rounded-xl text-sm sm:text-sm outline-hidden focus:border-[var(--theme-main,#8b5cf6)] ${errors.notes ? 'border-rose-400' : 'border-slate-200'}`}
+                className={`w-full min-h-[44px] px-3 bg-white border rounded-xl text-sm outline-hidden focus:border-[var(--theme-main,#8b5cf6)] ${errors.notes ? 'border-rose-400' : 'border-slate-200'}`}
               />
               {errors.notes && (
                 <p className="text-xs text-rose-600 mt-1">{errors.notes.message}</p>
@@ -327,19 +327,19 @@ export default function AddAssetUnitModal({
           </div>
 
           {/* Pinned Reachable Footer */}
-          <div className="flex items-center justify-end gap-2 p-3 sm:p-4 border-t border-slate-100 bg-slate-50/60 shrink-0">
+          <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
             <button
               type="button"
               onClick={handleClose}
               disabled={pending}
-              className="min-h-[44px] px-4 py-2 border border-slate-200 text-slate-600 rounded-xl text-sm sm:text-sm font-bold hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+              className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-white hover:bg-slate-50 text-slate-700 border border-slate-200"
             >
               ยกเลิก
             </button>
             <button
               type="submit"
               disabled={pending}
-              className="min-h-[44px] px-5 py-2 bg-[var(--theme-main,#8b5cf6)] hover:bg-[var(--theme-hover,#7c3aed)] text-[var(--theme-on-main,#ffffff)] rounded-xl text-sm sm:text-sm font-bold shadow-xs transition disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
+              className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-[var(--theme-main,#8b5cf6)] hover:bg-[var(--theme-hover,#7c3aed)] text-[var(--theme-on-main,#ffffff)] border border-transparent shadow-xs"
             >
               {pending && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
               <span>{pending ? 'กำลังบันทึก...' : 'บันทึกรหัสประจำชิ้น'}</span>

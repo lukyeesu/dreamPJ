@@ -148,8 +148,9 @@ export default function SuspendStaffModal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="bg-white w-full max-w-lg rounded-3xl p-6 sm:p-7 shadow-2xl border border-slate-100 space-y-5 animate-scaleUp max-h-[92dvh] overflow-y-auto"
+        className="bg-white w-full max-w-lg rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-100 animate-scaleUp max-h-[90dvh] flex flex-col overflow-hidden"
       >
+        <div className="p-5 sm:p-6 overflow-y-auto space-y-5">
         {/* Header */}
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -312,13 +313,26 @@ export default function SuspendStaffModal({
                 className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition"
               />
             </div>
+          </div>
+        )}
+        </div>
 
-            {/* Action Buttons */}
-            <div className="flex items-center gap-2 pt-2">
+        {/* Footer Actions */}
+        <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
+          {isSelf ? (
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full sm:w-auto h-11 px-5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center transition-all active:scale-[0.98] cursor-pointer"
+            >
+              ปิดหน้าต่าง
+            </button>
+          ) : (
+            <>
               <button
                 type="button"
                 onClick={onClose}
-                className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 active:scale-[0.98] text-slate-700 font-bold rounded-xl text-xs sm:text-sm transition cursor-pointer"
+                className="flex-1 sm:flex-none h-11 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center transition-all active:scale-[0.98] cursor-pointer"
               >
                 ยกเลิก
               </button>
@@ -326,14 +340,15 @@ export default function SuspendStaffModal({
                 type="button"
                 disabled={isProcessing || isSelf}
                 onClick={handleApplySuspend}
-                className="flex-1 py-3 bg-rose-600 hover:bg-rose-700 active:scale-[0.98] disabled:opacity-50 text-white font-bold rounded-xl text-xs sm:text-sm transition shadow-md shadow-rose-200 flex items-center justify-center gap-2 cursor-pointer"
+                className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-rose-600 hover:bg-rose-700 border border-transparent text-white text-sm font-bold whitespace-nowrap shadow-sm inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <UserX className="w-4 h-4" aria-hidden="true" />
-                <span>ยืนยันระงับ & เตะออก</span>
+                <UserX className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="sm:hidden">ยืนยันระงับ</span>
+                <span className="hidden sm:inline">ยืนยันระงับ &amp; เตะออก</span>
               </button>
-            </div>
-          </div>
-        )}
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

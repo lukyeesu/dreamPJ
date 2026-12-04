@@ -414,7 +414,7 @@ export default function ChecklistPhotoPickerModal({
         </div>
 
         {/* Attached Preview Strip + Footer */}
-        <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50/70 space-y-3 shrink-0">
+        <div className="px-4 py-3 sm:px-6 sm:py-3.5 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:pb-3.5 border-t border-slate-100 bg-white space-y-3 shrink-0">
           {selectedUrls.length > 0 && (
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
@@ -455,7 +455,7 @@ export default function ChecklistPhotoPickerModal({
               type="button"
               onClick={() => !isUploading && onClose?.()}
               disabled={isUploading}
-              className="theme-logo-bg text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow-xs hover:opacity-95 active:scale-[0.99] transition-all cursor-pointer disabled:opacity-60"
+              className="w-full sm:w-auto h-11 px-6 rounded-xl theme-logo-bg border border-transparent text-white text-sm font-bold whitespace-nowrap inline-flex items-center justify-center shadow-xs hover:opacity-95 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               เสร็จสิ้น
             </button>

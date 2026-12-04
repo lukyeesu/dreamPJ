@@ -419,8 +419,8 @@ export default function GameActionModal({
         }`}
       >
         <div
-          className={`pointer-events-auto bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden flex flex-col ${
-            isExpanded ? 'max-h-[85vh]' : ''
+          className={`pointer-events-auto bg-white border border-slate-200 rounded-2xl sm:rounded-3xl shadow-xl overflow-hidden flex flex-col ${
+            isExpanded ? 'max-h-[90dvh]' : ''
           }`}
         >
           {/* Smart Combo 1-Tap Suggestion Strip (Visible right on the bar!) */}
@@ -875,14 +875,14 @@ export default function GameActionModal({
 
           {/* Action Footer when Expanded */}
           {isExpanded && (
-            <div className="p-3.5 sm:px-5 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
               <button
                 type="button"
                 disabled={isSubmitting || bagItems.length === 0}
                 onClick={handleStageBag}
-                className="flex-1 sm:flex-initial min-h-[44px] px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-50 text-slate-800 text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
+                className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-white hover:bg-slate-50 text-slate-700 border border-slate-200"
               >
-                <Bookmark className="w-4 h-4 text-slate-700" />
+                <Bookmark className="w-4 h-4 shrink-0 text-slate-600" />
                 <span>พักกระเป๋าเตรียมไว้ก่อน</span>
               </button>
 
@@ -890,9 +890,9 @@ export default function GameActionModal({
                 type="button"
                 disabled={isSubmitting || totalBagPositions === 0}
                 onClick={handleCheckoutNow}
-                className="flex-1 min-h-[44px] px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white text-xs sm:text-sm font-bold shadow-sm transition flex items-center justify-center gap-2 cursor-pointer"
+                className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-violet-600 hover:bg-violet-700 text-white border border-transparent shadow-xs"
               >
-                <Send className="w-4 h-4" />
+                <Send className="w-4 h-4 shrink-0" />
                 <span>{isSubmitting ? 'กำลังบันทึก...' : 'เอาออกใช้งานเลย'}</span>
               </button>
             </div>

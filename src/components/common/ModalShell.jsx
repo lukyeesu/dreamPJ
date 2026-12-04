@@ -96,7 +96,7 @@ export function ModalShell({
         </div>
 
         {footer && (
-          <div className="px-5 sm:px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-slate-100 bg-slate-50/60 shrink-0">
+          <div className="px-4 py-3 sm:px-6 sm:py-3.5 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:pb-3.5 border-t border-slate-100 bg-white shrink-0">
             {footer}
           </div>
         )}

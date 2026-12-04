@@ -102,7 +102,7 @@ export default function VenueDetailModal({ isOpen, onClose, venue, onUpdateVenue
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="bg-white w-full max-w-2xl sm:rounded-[2.5rem] rounded-2xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[92dvh] modal-animate-in"
+        className="bg-white w-full max-w-2xl rounded-2xl sm:rounded-3xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[92dvh] modal-animate-in"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -324,23 +324,24 @@ export default function VenueDetailModal({ isOpen, onClose, venue, onUpdateVenue
         </div>
 
         {/* Footer Actions */}
-        <div className="px-5 py-4 sm:px-8 sm:py-5 border-t border-slate-100 bg-white/95 backdrop-blur-xl sticky bottom-0 z-30 flex items-center justify-between gap-3 shrink-0">
+        <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
           {!isEditing ? (
             <>
               <button
                 type="button"
-                onClick={() => setIsEditing(true)}
-                className="py-3 px-5 sm:px-6 rounded-2xl text-slate-700 bg-slate-100/80 hover:bg-slate-200 font-bold text-sm transition-all active:scale-95 cursor-pointer flex items-center gap-2"
+                onClick={onClose}
+                className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer"
               >
-                <Edit3 className="w-4 h-4" aria-hidden="true" />
-                <span>แก้ไขลายแทงสถานที่</span>
+                ปิด
               </button>
               <button
                 type="button"
-                onClick={onClose}
-                className="py-3 px-7 sm:px-8 bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-2xl font-bold text-sm shadow-xl shadow-indigo-200 hover:shadow-indigo-300 hover:-translate-y-0.5 hover:scale-[1.01] transition-all duration-300 active:scale-95 cursor-pointer"
+                onClick={() => setIsEditing(true)}
+                className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer"
               >
-                ปิดหน้าต่าง
+                <Edit3 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="sm:hidden">แก้ไข</span>
+                <span className="hidden sm:inline">แก้ไขลายแทงสถานที่</span>
               </button>
             </>
           ) : (
@@ -348,7 +349,7 @@ export default function VenueDetailModal({ isOpen, onClose, venue, onUpdateVenue
               <button
                 type="button"
                 onClick={() => setIsEditing(false)}
-                className="py-3 px-5 sm:px-6 rounded-2xl text-slate-600 bg-slate-100/80 hover:bg-slate-200 font-bold text-sm transition-all active:scale-95 cursor-pointer"
+                className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 disabled={isSaving}
               >
                 ยกเลิก
@@ -357,10 +358,17 @@ export default function VenueDetailModal({ isOpen, onClose, venue, onUpdateVenue
                 type="button"
                 onClick={handleSave}
                 disabled={isSaving}
-                className="py-3 px-7 sm:px-8 bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-2xl font-bold text-sm shadow-xl shadow-indigo-200 hover:shadow-indigo-300 hover:-translate-y-0.5 hover:scale-[1.01] transition-all duration-300 flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 cursor-pointer"
+                className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:brightness-95 text-white border border-transparent text-sm font-bold whitespace-nowrap shadow-sm inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <Save className="w-4 h-4" aria-hidden="true" />
-                <span>{isSaving ? 'กำลังบันทึก...' : 'บันทึกลายแทง'}</span>
+                <Save className="w-4 h-4 shrink-0" aria-hidden="true" />
+                {isSaving ? (
+                  <span>กำลังบันทึก...</span>
+                ) : (
+                  <>
+                    <span className="sm:hidden">บันทึก</span>
+                    <span className="hidden sm:inline">บันทึกลายแทง</span>
+                  </>
+                )}
               </button>
             </>
           )}

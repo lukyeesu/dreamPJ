@@ -1142,10 +1142,10 @@ export default function StaffAttendanceTab({
             onClick={() => !editModalMeta.isSaving && setEditModalMeta((prev) => ({ ...prev, isOpen: false }))}
           />
           <div
-            className="bg-white w-full max-w-lg rounded-3xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 modal-animate-in"
+            className="bg-white w-full max-w-lg rounded-2xl sm:rounded-3xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[90dvh] modal-animate-in"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-4 sm:px-6 border-b border-slate-100 flex items-center justify-between">
+            <div className="px-5 py-4 sm:px-6 border-b border-slate-100 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
                 <div className="p-2 rounded-xl bg-indigo-50 text-indigo-600">
                   <Clock className="w-5 h-5" />
@@ -1168,7 +1168,8 @@ export default function StaffAttendanceTab({
               </button>
             </div>
 
-            <form onSubmit={handleAttSubmit(onSubmitAttendance)} className="p-5 sm:p-6 space-y-4">
+            <form onSubmit={handleAttSubmit(onSubmitAttendance)} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+              <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 custom-scrollbar">
               {/* Staff */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">พนักงาน *</label>
@@ -1362,25 +1363,26 @@ export default function StaffAttendanceTab({
                   <p className="text-xs text-rose-600 font-bold mt-1">{attErrors.note.message}</p>
                 )}
               </div>
+              </div>
 
-              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+              <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
                 <button
                   type="button"
                   disabled={editModalMeta.isSaving}
                   onClick={() => setEditModalMeta((prev) => ({ ...prev, isOpen: false }))}
-                  className="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer"
+                  className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   ยกเลิก
                 </button>
                 <button
                   type="submit"
                   disabled={editModalMeta.isSaving}
-                  className="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm flex items-center gap-1.5 transition active:scale-95 disabled:opacity-50 cursor-pointer"
+                  className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white border border-transparent shadow-sm text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {editModalMeta.isSaving ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <Loader2 className="w-4 h-4 shrink-0 animate-spin" />
                   ) : (
-                    <Check className="w-4 h-4" />
+                    <Check className="w-4 h-4 shrink-0" />
                   )}
                   <span>{editModalMeta.isSaving ? 'กำลังบันทึก...' : 'บันทึกเวลา'}</span>
                 </button>
@@ -1398,10 +1400,10 @@ export default function StaffAttendanceTab({
             onClick={() => !payrollModalMeta.isSaving && setPayrollModalMeta((prev) => ({ ...prev, isOpen: false }))}
           />
           <div
-            className="bg-white w-full max-w-md rounded-3xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 modal-animate-in"
+            className="bg-white w-full max-w-md rounded-2xl sm:rounded-3xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[90dvh] modal-animate-in"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
                 <div className="p-2 rounded-xl bg-emerald-50 text-emerald-600">
                   <Wallet className="w-5 h-5" />
@@ -1422,7 +1424,8 @@ export default function StaffAttendanceTab({
               </button>
             </div>
 
-            <form onSubmit={handleWageSubmit(onSubmitPayrollSync)} className="p-5 space-y-4">
+            <form onSubmit={handleWageSubmit(onSubmitPayrollSync)} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+              <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 custom-scrollbar">
               <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500 font-bold">พนักงาน</span>
@@ -1490,27 +1493,35 @@ export default function StaffAttendanceTab({
                   <p className="text-xs text-rose-600 font-bold mt-1">{wageErrors.note.message}</p>
                 )}
               </div>
+              </div>
 
-              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+              <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
                 <button
                   type="button"
                   disabled={payrollModalMeta.isSaving}
                   onClick={() => setPayrollModalMeta((prev) => ({ ...prev, isOpen: false }))}
-                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer"
+                  className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   ยกเลิก
                 </button>
                 <button
                   type="submit"
                   disabled={payrollModalMeta.isSaving}
-                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm flex items-center gap-1.5 transition active:scale-95 disabled:opacity-50 cursor-pointer"
+                  className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white border border-transparent shadow-sm text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {payrollModalMeta.isSaving ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <Loader2 className="w-4 h-4 shrink-0 animate-spin" />
                   ) : (
-                    <Check className="w-4 h-4" />
+                    <Check className="w-4 h-4 shrink-0" />
                   )}
-                  <span>{payrollModalMeta.isSaving ? 'กำลังบันทึก...' : 'ยืนยันส่งลงค่าจ้าง'}</span>
+                  {payrollModalMeta.isSaving ? (
+                    <span>กำลังบันทึก...</span>
+                  ) : (
+                    <>
+                      <span className="sm:hidden">ยืนยันส่ง</span>
+                      <span className="hidden sm:inline">ยืนยันส่งลงค่าจ้าง</span>
+                    </>
+                  )}
                 </button>
               </div>
             </form>

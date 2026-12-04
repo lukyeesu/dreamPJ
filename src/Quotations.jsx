@@ -1309,7 +1309,7 @@ function Quotations({
           />
 
           <div
-            className="bg-white w-full max-w-5xl sm:rounded-[2.5rem] rounded-2xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[92dvh] modal-animate-in"
+            className="bg-white w-full max-w-5xl rounded-2xl sm:rounded-3xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[92dvh] modal-animate-in"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
@@ -1347,7 +1347,7 @@ function Quotations({
             </div>
 
             {/* Modal Form */}
-            <form onSubmit={handleQuoteSubmit(handleSaveQuotation, onInvalidQuotation)} noValidate className="flex flex-col flex-1 overflow-hidden">
+            <form onSubmit={handleQuoteSubmit(handleSaveQuotation, onInvalidQuotation)} noValidate className="flex flex-col flex-1 min-h-0 overflow-hidden">
               {/* Scrollable Form Body */}
               <div className="flex-1 overflow-y-auto p-5 sm:p-8 custom-scrollbar overscroll-contain">
                 <fieldset
@@ -2431,26 +2431,28 @@ function Quotations({
                 </fieldset>
               </div>
 
-            {/* Sticky Modal Footer Action Buttons (Core 3.4 in หน้าเสนอราคา.md) */}
-            <div className="px-5 py-4 sm:px-8 sm:py-5 border-t border-slate-100 bg-white/95 backdrop-blur-xl sticky bottom-0 z-30 flex flex-wrap items-center justify-between gap-3 shrink-0">
-              <div>
-                {editingDocId && canEditPricing && (
-                  <button
-                    type="button"
-                    onClick={() => promptDeleteQuotation(editingDocId, quoteNo)}
-                    className="py-2.5 px-4 text-rose-600 hover:bg-rose-50 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 cursor-pointer active:scale-95"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                    <span className="hidden sm:inline">ลบใบงาน</span>
-                  </button>
-                )}
-              </div>
+            {/* Modal Footer Action Buttons (Core 3.4 in หน้าเสนอราคา.md) */}
+            <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center justify-between gap-2 shrink-0">
+              {editingDocId && canEditPricing ? (
+                <button
+                  type="button"
+                  onClick={() => promptDeleteQuotation(editingDocId, quoteNo)}
+                  aria-label="ลบรายการ"
+                  title="ลบใบงาน"
+                  className="h-11 w-11 sm:w-auto sm:px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/80 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer shrink-0"
+                >
+                  <Trash2 className="w-4 h-4 shrink-0" />
+                  <span className="hidden sm:inline">ลบใบงาน</span>
+                </button>
+              ) : (
+                <div className="hidden sm:block" />
+              )}
 
-              <div className="flex items-center gap-2 sm:gap-3">
+              <div className="flex items-center gap-2 flex-1 sm:flex-none justify-end">
                 <button
                   type="button"
                   onClick={requestCloseQuoteModal}
-                  className="py-3 px-5 sm:px-6 rounded-2xl text-slate-600 bg-slate-100/80 hover:bg-slate-200 font-bold text-sm transition-colors active:scale-95 cursor-pointer"
+                  className="flex-1 sm:flex-none h-11 px-3.5 sm:px-5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer"
                 >
                   {effectiveIsViewOnly ? 'ปิด' : 'ยกเลิก'}
                 </button>
@@ -2469,9 +2471,11 @@ function Quotations({
                       markup_percent: markupPercent,
                       final_price: finalPrice
                     })}
-                    className="py-3 px-4 sm:px-5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-2xl font-bold text-sm transition-colors flex items-center gap-1.5 cursor-pointer active:scale-95 border border-emerald-200/50"
+                    aria-label="คัดลอกใบเสนอราคา"
+                    title="โคลนเป็นรายการใหม่"
+                    className="h-11 w-11 sm:w-auto sm:px-4 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer shrink-0"
                   >
-                    <Copy className="w-4 h-4" />
+                    <Copy className="w-4 h-4 shrink-0" />
                     <span className="hidden sm:inline">โคลนเป็นรายการใหม่</span>
                   </button>
                 )}
@@ -2481,9 +2485,9 @@ function Quotations({
                     key="unlock-edit-btn"
                     type="button"
                     onClick={(e) => { e.preventDefault(); e.stopPropagation(); setIsViewOnly(false); }}
-                    className="py-3 px-7 sm:px-8 bg-indigo-50 text-indigo-600 border border-indigo-100 hover:bg-indigo-100 rounded-2xl font-bold text-sm shadow-sm flex items-center justify-center gap-2 active:scale-95 transition-colors cursor-pointer"
+                    className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer"
                   >
-                    <Edit className="w-4 h-4" />
+                    <Edit className="w-4 h-4 shrink-0" />
                     <span>แก้ไข</span>
                   </button>
                 ) : (
@@ -2491,14 +2495,21 @@ function Quotations({
                     key="submit-save-btn"
                     type="submit"
                     disabled={isSaving}
-                    className="py-3 px-7 sm:px-8 bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-2xl font-bold text-sm shadow-xl shadow-indigo-200 hover:shadow-indigo-300 hover:-translate-y-0.5 hover:scale-[1.01] transition-all duration-300 flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 cursor-pointer"
+                    className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white border border-transparent shadow-sm text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {isSaving ? (
-                      <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      <span className="w-4 h-4 shrink-0 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                     ) : (
-                      <Check className="w-4 h-4" />
+                      <Check className="w-4 h-4 shrink-0" />
                     )}
-                    <span>{isSaving ? 'กำลังบันทึก...' : 'บันทึกราคาโปรเจกต์'}</span>
+                    {isSaving ? (
+                      <span>กำลังบันทึก...</span>
+                    ) : (
+                      <>
+                        <span className="sm:hidden">บันทึก</span>
+                        <span className="hidden sm:inline">บันทึกราคาโปรเจกต์</span>
+                      </>
+                    )}
                   </button>
                 ))}
               </div>
@@ -2518,7 +2529,7 @@ function Quotations({
           />
 
           <div
-            className="bg-white w-full max-w-xl sm:rounded-[2.5rem] rounded-2xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[90dvh] modal-animate-in"
+            className="bg-white w-full max-w-xl rounded-2xl sm:rounded-3xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[90dvh] modal-animate-in"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Sticky Header */}
@@ -2548,7 +2559,7 @@ function Quotations({
               </button>
             </div>
 
-            <form onSubmit={handleSaveMasterRates} className="flex flex-col flex-1 overflow-hidden">
+            <form onSubmit={handleSaveMasterRates} className="flex flex-col flex-1 min-h-0 overflow-hidden">
               {/* Scrollable Form Body */}
               <div className="flex-1 overflow-y-auto p-5 sm:p-8 custom-scrollbar overscroll-contain">
                 <fieldset
@@ -2616,12 +2627,12 @@ function Quotations({
                 </fieldset>
               </div>
 
-              {/* Sticky Footer */}
-              <div className="px-5 py-4 sm:px-8 sm:py-5 border-t border-slate-100 bg-white/95 backdrop-blur-xl sticky bottom-0 z-30 flex items-center justify-between gap-3 shrink-0">
+              {/* Modal Footer */}
+              <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
                 <button
                   type="button"
                   onClick={requestCloseRatesModal}
-                  className="py-3 px-5 sm:px-6 rounded-2xl text-slate-600 bg-slate-100/80 hover:bg-slate-200 font-bold text-sm transition-colors active:scale-95 cursor-pointer"
+                  className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer"
                 >
                   {effectiveIsRatesViewOnly ? 'ปิด' : 'ยกเลิก'}
                 </button>
@@ -2630,19 +2641,20 @@ function Quotations({
                     key="unlock-edit-btn"
                     type="button"
                     onClick={(e) => { e.preventDefault(); e.stopPropagation(); setIsRatesViewOnly(false); }}
-                    className="py-3 px-7 sm:px-8 bg-indigo-50 text-indigo-600 border border-indigo-100 hover:bg-indigo-100 rounded-2xl font-bold text-sm shadow-sm flex items-center justify-center gap-2 active:scale-95 transition-colors cursor-pointer"
+                    className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer"
                   >
-                    <Edit className="w-4 h-4" />
+                    <Edit className="w-4 h-4 shrink-0" />
                     <span>แก้ไข</span>
                   </button>
                 ) : (
                   <button
                     key="submit-save-btn"
                     type="submit"
-                    className="py-3 px-7 sm:px-8 bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-2xl font-bold text-sm shadow-xl shadow-indigo-200 hover:shadow-indigo-300 hover:-translate-y-0.5 hover:scale-[1.01] transition-all duration-300 flex items-center justify-center gap-2 active:scale-95 cursor-pointer"
+                    className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white border border-transparent shadow-sm text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer"
                   >
-                    <Check className="w-4 h-4" />
-                    <span>บันทึกราคากลาง</span>
+                    <Check className="w-4 h-4 shrink-0" />
+                    <span className="sm:hidden">บันทึก</span>
+                    <span className="hidden sm:inline">บันทึกราคากลาง</span>
                   </button>
                 ))}
               </div>

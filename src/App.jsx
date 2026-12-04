@@ -7317,10 +7317,10 @@ const App = () => {
                 e.preventDefault();
               }
             }}
-            className={`md:hidden fixed bottom-0 left-0 right-0 z-[90] safe-area-bottom pb-safe select-none touch-none overscroll-none overflow-hidden border-t border-slate-200/85 transition-[border-radius,box-shadow,background-color] duration-250 ${
+            className={`md:hidden fixed bottom-0 left-0 right-0 z-[90] safe-area-bottom pb-safe select-none touch-none overscroll-none overflow-hidden rounded-t-3xl border-t border-slate-200/85 transition-[box-shadow,background-color] duration-250 ${
               isMobileNavExpanded
-                ? 'bg-white rounded-t-3xl shadow-[0_-10px_32px_rgba(15,23,42,0.16)]'
-                : 'bg-white/95 backdrop-blur-md rounded-t-none shadow-[0_-2px_10px_rgba(15,23,42,0.05)]'
+                ? 'bg-white shadow-[0_-10px_32px_rgba(15,23,42,0.16)]'
+                : 'bg-white/95 backdrop-blur-md shadow-[0_-4px_16px_rgba(15,23,42,0.07)]'
             }`}
           >
             {/* Unified Pull Handle Bar (ขีดเดียวระบบเดียว พ้นปุ่มสีม่วงชัดเจน มีอนิเมชั่นบีบเมื่อถูกจับลาก) */}
@@ -7331,12 +7331,12 @@ const App = () => {
                   setIsMobileNavExpanded(prev => !prev);
                 }
               }}
-              className="w-full flex justify-center pt-1 pb-0 cursor-grab active:cursor-grabbing touch-none group"
+              className="w-full flex justify-center pt-2 pb-1 cursor-grab active:cursor-grabbing touch-none group"
               title={isMobileNavExpanded ? "ลากลงเพื่อย่อ" : "ลากขึ้นเพื่อดูเมนูเพิ่มเติม"}
             >
               <div 
                 ref={handlePillRef}
-                className="w-8 h-[3px] bg-slate-300/90 group-hover:bg-slate-400 group-active:scale-x-75 group-active:scale-y-125 group-active:bg-slate-500 rounded-full transition-all duration-200" 
+                className="w-10 h-[5px] bg-slate-300 group-hover:bg-slate-400 group-active:scale-x-75 group-active:scale-y-125 group-active:bg-slate-500 rounded-full transition-all duration-200" 
               />
             </div>
 
@@ -7644,7 +7644,7 @@ const App = () => {
             role="dialog"
             aria-modal="true"
             aria-labelledby="delete-confirm-title"
-            className={`bg-white rounded-2xl shadow-xl p-6 w-full max-w-sm relative z-10 ${isDeleteClosing ? 'modal-animate-out' : 'modal-animate-in'}`}
+            className={`bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 sm:p-7 w-full max-w-sm relative z-10 ${isDeleteClosing ? 'modal-animate-out' : 'modal-animate-in'}`}
           >
             <div className="flex flex-col items-center text-center gap-4">
               <div className="p-3 bg-rose-100 text-rose-600 rounded-full">
@@ -7654,18 +7654,18 @@ const App = () => {
                 <h3 id="delete-confirm-title" className="text-lg font-bold text-slate-900">ยืนยันการลบ?</h3>
                 <p className="text-sm text-slate-500">คุณต้องการลบรายการนี้ใช่หรือไม่? การกระทำนี้ไม่สามารถย้อนกลับได้</p>
               </div>
-              <div className="flex gap-3 w-full mt-2">
+              <div className="flex items-center gap-2.5 w-full mt-2">
                 <button
                   type="button"
                   onClick={closeDeleteModal}
-                  className="flex-1 py-2.5 bg-slate-100 text-slate-700 font-bold rounded-xl hover:bg-slate-200 transition"
+                  className="flex-1 h-11 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center transition-colors active:scale-[0.98] cursor-pointer"
                 >
                   ยกเลิก
                 </button>
                 <button
                   type="button"
                   onClick={executeDelete}
-                  className="flex-1 py-2.5 bg-rose-600 text-white font-bold rounded-xl hover:bg-rose-700 transition shadow-lg shadow-rose-200"
+                  className="flex-1 h-11 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 border border-transparent text-white text-sm font-bold whitespace-nowrap shadow-sm inline-flex items-center justify-center transition-colors active:scale-[0.98] cursor-pointer"
                 >
                   ยืนยันลบ
                 </button>
@@ -7686,7 +7686,7 @@ const App = () => {
             role="dialog"
             aria-modal="true"
             aria-labelledby="delete-logo-confirm-title"
-            className={`bg-white rounded-2xl shadow-xl p-6 w-full max-w-sm relative z-10 ${isDeleteLogoClosing ? 'modal-animate-out' : 'modal-animate-in'}`}
+            className={`bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 sm:p-7 w-full max-w-sm relative z-10 ${isDeleteLogoClosing ? 'modal-animate-out' : 'modal-animate-in'}`}
           >
             <div className="flex flex-col items-center text-center gap-4">
               <div className="p-3 bg-rose-100 text-rose-600 rounded-full">
@@ -7696,18 +7696,18 @@ const App = () => {
                 <h3 id="delete-logo-confirm-title" className="text-lg font-bold text-slate-900">ยืนยันลบรูปร้านค้า?</h3>
                 <p className="text-sm text-slate-500">คุณต้องการลบโลโก้ร้านค้านี้ใช่หรือไม่?</p>
               </div>
-              <div className="flex gap-3 w-full mt-2">
+              <div className="flex items-center gap-2.5 w-full mt-2">
                 <button
                   type="button"
                   onClick={closeDeleteLogoModal}
-                  className="flex-1 py-2.5 bg-slate-100 text-slate-700 font-bold rounded-xl hover:bg-slate-200 transition"
+                  className="flex-1 h-11 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center transition-colors active:scale-[0.98] cursor-pointer"
                 >
                   ยกเลิก
                 </button>
                 <button
                   type="button"
                   onClick={executeDeleteLogo}
-                  className="flex-1 py-2.5 bg-rose-600 text-white font-bold rounded-xl hover:bg-rose-700 transition shadow-lg shadow-rose-200"
+                  className="flex-1 h-11 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 border border-transparent text-white text-sm font-bold whitespace-nowrap shadow-sm inline-flex items-center justify-center transition-colors active:scale-[0.98] cursor-pointer"
                 >
                   ลบรูป
                 </button>
@@ -7728,7 +7728,7 @@ const App = () => {
             role="dialog"
             aria-modal="true"
             aria-labelledby="delete-profile-confirm-title"
-            className={`bg-white rounded-2xl shadow-xl p-6 w-full max-w-sm relative z-10 ${isDeleteProfileClosing ? 'modal-animate-out' : 'modal-animate-in'}`}
+            className={`bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 sm:p-7 w-full max-w-sm relative z-10 ${isDeleteProfileClosing ? 'modal-animate-out' : 'modal-animate-in'}`}
           >
             <div className="flex flex-col items-center text-center gap-4">
               <div className="p-3 bg-rose-100 text-rose-600 rounded-full">
@@ -7738,18 +7738,18 @@ const App = () => {
                 <h3 id="delete-profile-confirm-title" className="text-lg font-bold text-slate-900">ยืนยันลบรูปโปรไฟล์?</h3>
                 <p className="text-sm text-slate-500">คุณต้องการลบรูปโปรไฟล์นี้ใช่หรือไม่?</p>
               </div>
-              <div className="flex gap-3 w-full mt-2">
+              <div className="flex items-center gap-2.5 w-full mt-2">
                 <button
                   type="button"
                   onClick={closeDeleteProfileModal}
-                  className="flex-1 py-2.5 bg-slate-100 text-slate-700 font-bold rounded-xl hover:bg-slate-200 transition"
+                  className="flex-1 h-11 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center transition-colors active:scale-[0.98] cursor-pointer"
                 >
                   ยกเลิก
                 </button>
                 <button
                   type="button"
                   onClick={executeDeleteProfile}
-                  className="flex-1 py-2.5 bg-rose-600 text-white font-bold rounded-xl hover:bg-rose-700 transition shadow-lg shadow-rose-200"
+                  className="flex-1 h-11 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 border border-transparent text-white text-sm font-bold whitespace-nowrap shadow-sm inline-flex items-center justify-center transition-colors active:scale-[0.98] cursor-pointer"
                 >
                   ลบรูป
                 </button>
@@ -7779,7 +7779,7 @@ const App = () => {
       {/* Modern Add Item Modal - Expanded Version */}
       {addModalCloseConfirmDialog}
       {isAddModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4">
            {/* Backdrop */}
            <div
              className={`fixed inset-0 bg-slate-900/60 backdrop-blur-md ${isModalClosing ? 'backdrop-animate-out' : 'backdrop-animate-in'}`}
@@ -7792,7 +7792,7 @@ const App = () => {
              aria-labelledby="project-modal-title"
              onDragOver={handleModalDragOver}
              onDrop={handleModalDrop}
-             className={`bg-white w-full max-w-5xl sm:rounded-[2.5rem] rounded-xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[92dvh] ${isModalClosing ? 'modal-animate-out' : 'modal-animate-in'}`}
+             className={`bg-white w-full max-w-5xl rounded-2xl sm:rounded-3xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[92dvh] ${isModalClosing ? 'modal-animate-out' : 'modal-animate-in'}`}
            >
              {/* Header - Compact for Mobile */}
              <div className="px-4 py-4 sm:px-8 sm:py-6 border-b border-slate-100 flex justify-between items-center bg-white sticky top-0 z-20">
@@ -9365,20 +9365,21 @@ const App = () => {
              </div>
 
                      {/* Footer Actions - Responsive: Mobile (35/65) | PC (Split Left/Right) */}
-             <div className="px-4 pt-4 sm:px-8 sm:py-6 border-t border-slate-100 bg-white/90 backdrop-blur-xl sticky bottom-0 z-30 safe-area-bottom-modal">
-                 <div className="flex items-center justify-center sm:justify-between gap-3 w-full">
+             <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white shrink-0">
+                 <div className="flex items-center justify-between gap-2.5 w-full">
                      
-                     {/* Left Side: Delete Button (35% on Mobile, Auto on PC) */}
+                     {/* Left Side: Delete Button */}
                      {/* Using a conditional rendering for the wrapper to maintain layout */}
                      {editingId && rolePermissions.canDeleteProject ? (
                         <button
+                             type="button"
                              onClick={handleDeleteProject}
-                             className="w-[35%] sm:w-auto group flex items-center justify-center gap-2 py-3.5 sm:px-6 rounded-2xl text-rose-500 bg-rose-50 hover:bg-rose-100 transition-all duration-300 border border-transparent hover:border-rose-100 active:scale-95 shadow-sm shrink-0"
+                             className="min-w-[108px] sm:min-w-0 sm:w-auto h-11 px-4 sm:px-5 rounded-xl text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200/80 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer shrink-0"
                              title="ลบรายการ"
                            >
-                             <Trash2 className="w-5 h-5 shrink-0" />
-                             <span className="font-bold text-sm hidden sm:inline">ลบรายการ</span>
-                             <span className="font-bold text-sm sm:hidden">ลบ</span>
+                             <Trash2 className="w-4 h-4 shrink-0" />
+                             <span className="hidden sm:inline">ลบรายการ</span>
+                             <span className="sm:hidden">ลบ</span>
                         </button>
                      ) : (
                         <div className="hidden sm:block"></div> /* Spacer for PC alignment if needed */
@@ -9388,19 +9389,20 @@ const App = () => {
                      <div className={`${editingId && rolePermissions.canDeleteProject ? 'flex-1' : 'w-full'} sm:flex-none sm:w-auto sm:ml-auto`}>
                          {viewOnlyMode ? (
                             <button
+                                type="button"
                                 onClick={() => setViewOnlyMode(false)}
-                                className="w-full sm:w-auto py-3.5 px-6 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-2xl font-bold hover:bg-indigo-100 hover:border-indigo-200 hover:-translate-y-0.5 shadow-sm hover:shadow-md transition-all duration-200 flex items-center justify-center gap-2 active:scale-95"
+                                className="w-full sm:w-auto h-11 px-5 sm:px-6 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 rounded-xl text-sm font-bold whitespace-nowrap shadow-xs transition-all inline-flex items-center justify-center gap-1.5 sm:gap-2 active:scale-[0.98] cursor-pointer"
                             >
-                                <Edit className="w-5 h-5" />
+                                <Edit className="w-4 h-4 shrink-0" />
                                 <span>แก้ไข</span>
                             </button>
                          ) : (
                             <button
                                 type="button"
                                 onClick={handleSubmitProjectForm}
-                                className="w-full sm:w-auto py-3.5 px-8 bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-2xl font-bold shadow-xl shadow-indigo-200 hover:shadow-indigo-300 hover:shadow-2xl hover:-translate-y-1 hover:scale-[1.02] transition-all duration-300 flex items-center justify-center gap-2 active:scale-95"
+                                className="w-full sm:w-auto h-11 px-5 sm:px-6 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white border border-transparent rounded-xl text-sm font-bold whitespace-nowrap shadow-sm transition-all inline-flex items-center justify-center gap-1.5 sm:gap-2 active:scale-[0.98] cursor-pointer"
                             >
-                                <Save className="w-5 h-5" />
+                                <Save className="w-4 h-4 shrink-0" />
                                 <span>บันทึก</span>
                             </button>
                          )}

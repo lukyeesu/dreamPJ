@@ -75,7 +75,7 @@ export default function VenueDirectoryModal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="bg-white w-full max-w-4xl sm:rounded-[2.5rem] rounded-2xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[92dvh] modal-animate-in"
+        className="bg-white w-full max-w-4xl rounded-2xl sm:rounded-3xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[92dvh] modal-animate-in"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -229,14 +229,14 @@ export default function VenueDirectoryModal({
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-4 sm:px-8 sm:py-5 border-t border-slate-100 bg-white/95 backdrop-blur-xl sticky bottom-0 z-30 flex items-center justify-between gap-3 shrink-0">
+        <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center justify-between gap-3 shrink-0">
           <p className="text-xs text-slate-500 font-medium hidden sm:block">
             คลิกที่สถานที่ใดก็ได้เพื่อดูพิกัดจุดโหลดของจริงและแก้ไขลายแทง
           </p>
           <button
             type="button"
             onClick={onClose}
-            className="py-3 px-7 sm:px-8 bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-2xl font-bold text-sm shadow-xl shadow-indigo-200 hover:shadow-indigo-300 hover:-translate-y-0.5 hover:scale-[1.01] transition-all duration-300 active:scale-95 cursor-pointer ml-auto"
+            className="w-full sm:w-auto sm:ml-auto h-11 px-6 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer"
           >
             ปิด
           </button>

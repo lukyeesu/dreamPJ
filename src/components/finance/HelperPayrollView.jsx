@@ -2221,22 +2221,25 @@ function HelperPayrollView({
           </div>
             </div>
 
-            {/* Sticky Modal Footer */}
-            <div className="px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:px-6 sm:py-4 sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] border-t border-slate-100 bg-white flex items-center justify-between gap-3 shrink-0">
+            {/* Modal Footer */}
+            <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setIsDetailModalOpen(false)}
-                className="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold transition cursor-pointer"
+                className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer"
               >
-                ปิดหน้าต่าง
+                <span className="sm:hidden">ปิด</span>
+                <span className="hidden sm:inline">ปิดหน้าต่าง</span>
               </button>
               {selectedStatement.closingBalance > 0 && (
                 <button
                   type="button"
                   onClick={() => openSettleModal({ mode: 'full' })}
-                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition cursor-pointer"
+                  className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white border border-transparent shadow-sm text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer tabular-nums"
                 >
-                  ✅ โอนเคลียร์ยอดสุทธิ ฿{formatCurrency(selectedStatement.closingBalance)}
+                  <Check className="w-4 h-4 shrink-0" />
+                  <span className="sm:hidden">โอนเคลียร์ ฿{formatCurrency(selectedStatement.closingBalance)}</span>
+                  <span className="hidden sm:inline">โอนเคลียร์ยอดสุทธิ ฿{formatCurrency(selectedStatement.closingBalance)}</span>
                 </button>
               )}
             </div>
@@ -2256,10 +2259,10 @@ function HelperPayrollView({
               onClick={!isSavingDaily ? () => setIsDailyModalOpen(false) : undefined}
             />
             <div
-              className="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-100 relative z-10 overflow-hidden flex flex-col max-h-[90dvh]"
+              className="bg-white w-full max-w-lg rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-100 relative z-10 overflow-hidden flex flex-col max-h-[90dvh]"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="px-5 py-4 sm:px-6 border-b border-slate-100 flex items-center justify-between bg-white">
+              <div className="px-5 py-4 sm:px-6 border-b border-slate-100 flex items-center justify-between bg-white shrink-0">
                 <div>
                   <h3 className="text-base sm:text-lg font-black text-slate-900">
                     📅 ลงค่าจ้างเหมาทั้งวัน
@@ -2278,7 +2281,8 @@ function HelperPayrollView({
                 </button>
               </div>
 
-              <form onSubmit={handleSubmitDailyWages} noValidate className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4">
+              <form onSubmit={handleSubmitDailyWages} noValidate className="flex flex-col flex-1 min-h-0 overflow-hidden">
+                <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 custom-scrollbar">
                 {/* Helper Selector */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">
@@ -2476,25 +2480,26 @@ function HelperPayrollView({
                     </span>
                   </div>
                 )}
+                </div>
 
-                <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+                <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => setIsDailyModalOpen(false)}
                     disabled={isSavingDaily}
-                    className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold transition cursor-pointer"
+                    className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     ยกเลิก
                   </button>
                   <button
                     type="submit"
                     disabled={isSavingDaily}
-                    className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-sm transition flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                    className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white border border-transparent shadow-sm text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {isSavingDaily ? (
-                      <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      <span className="w-4 h-4 shrink-0 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                     ) : (
-                      <Check className="w-4 h-4" />
+                      <Check className="w-4 h-4 shrink-0" />
                     )}
                     <span>บันทึกค่าจ้าง</span>
                   </button>
@@ -2516,10 +2521,10 @@ function HelperPayrollView({
               onClick={!isSavingAdvance ? () => setIsAdvanceModalOpen(false) : undefined}
             />
             <div
-              className="bg-white w-full max-w-md rounded-3xl shadow-2xl border border-slate-100 relative z-10 overflow-hidden"
+              className="bg-white w-full max-w-md rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-100 relative z-10 overflow-hidden flex flex-col max-h-[90dvh]"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="px-5 py-4 sm:px-6 border-b border-slate-100 flex items-center justify-between">
+              <div className="px-5 py-4 sm:px-6 border-b border-slate-100 flex items-center justify-between shrink-0">
                 <div>
                   <h3 className="text-base sm:text-lg font-black text-slate-900">
                     💸 เบิกล่วงหน้า / จ่ายเป็นงวด
@@ -2538,7 +2543,8 @@ function HelperPayrollView({
                 </button>
               </div>
 
-              <form onSubmit={handleSubmitAdvance} noValidate className="p-5 sm:p-6 space-y-4">
+              <form onSubmit={handleSubmitAdvance} noValidate className="flex flex-col flex-1 min-h-0 overflow-hidden">
+                <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 custom-scrollbar">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">
                     ผู้เบิก *
@@ -2625,25 +2631,26 @@ function HelperPayrollView({
                     </p>
                   )}
                 </div>
+                </div>
 
-                <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+                <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => setIsAdvanceModalOpen(false)}
                     disabled={isSavingAdvance}
-                    className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold transition cursor-pointer"
+                    className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     ยกเลิก
                   </button>
                   <button
                     type="submit"
                     disabled={isSavingAdvance}
-                    className="px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs sm:text-sm font-bold shadow-sm transition flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                    className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white border border-transparent shadow-sm text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {isSavingAdvance ? (
-                      <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      <span className="w-4 h-4 shrink-0 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                     ) : (
-                      <Check className="w-4 h-4" />
+                      <Check className="w-4 h-4 shrink-0" />
                     )}
                     <span>บันทึกยอดเบิก</span>
                   </button>
@@ -2671,10 +2678,10 @@ function HelperPayrollView({
               }
             />
             <div
-              className="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-100 relative z-10 overflow-hidden flex flex-col max-h-[92dvh]"
+              className="bg-white w-full max-w-lg rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-100 relative z-10 overflow-hidden flex flex-col max-h-[92dvh]"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="px-5 py-4 sm:px-6 border-b border-slate-100 flex items-center justify-between">
+              <div className="px-5 py-4 sm:px-6 border-b border-slate-100 flex items-center justify-between shrink-0">
                 <div>
                   <h3 className="text-base sm:text-lg font-black text-slate-900">
                     {settleContext.completedVoucher
@@ -2725,15 +2732,15 @@ function HelperPayrollView({
                         });
                         if (!ok) showToast('ไม่สามารถเปิดหน้าต่างพิมพ์เอกสารได้', 'error');
                       }}
-                      className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2 cursor-pointer"
+                      className="w-full sm:w-auto h-11 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white border border-transparent shadow-sm text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
                     >
-                      <Printer className="w-4 h-4" />
-                      <span>🖨️ พิมพ์ใบสำคัญจ่าย A4</span>
+                      <Printer className="w-4 h-4 shrink-0" />
+                      <span>พิมพ์ใบสำคัญจ่าย A4</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setIsSettleModalOpen(false)}
-                      className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold transition cursor-pointer"
+                      className="w-full sm:w-auto h-11 px-5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
                     >
                       ปิดหน้าต่าง
                     </button>
@@ -2743,8 +2750,9 @@ function HelperPayrollView({
                 <form
                   onSubmit={handleSubmitSettlement}
                   noValidate
-                  className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4"
+                  className="flex flex-col flex-1 min-h-0 overflow-hidden"
                 >
+                  <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 custom-scrollbar">
                   {/* Amount Summary Card */}
                   <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 flex items-center justify-between gap-3">
                     <div>
@@ -2941,25 +2949,26 @@ function HelperPayrollView({
                       </button>
                     )}
                   </div>
+                  </div>
 
-                  <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+                  <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end gap-2.5 shrink-0">
                     <button
                       type="button"
                       onClick={() => setIsSettleModalOpen(false)}
                       disabled={isSavingSettle || settleContext.isUploadingSlip}
-                      className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold transition cursor-pointer"
+                      className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       ยกเลิก
                     </button>
                     <button
                       type="submit"
                       disabled={isSavingSettle || settleContext.isUploadingSlip}
-                      className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm transition flex items-center gap-1.5 disabled:opacity-50 cursor-pointer tabular-nums"
+                      className="flex-1 sm:flex-none h-11 px-4 sm:px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white border border-transparent shadow-sm text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed tabular-nums"
                     >
                       {isSavingSettle ? (
-                        <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                        <span className="w-4 h-4 shrink-0 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                       ) : (
-                        <Check className="w-4 h-4" />
+                        <Check className="w-4 h-4 shrink-0" />
                       )}
                       <span>ยืนยันจ่าย ฿{formatCurrency(watchedSettleAmount)}</span>
                     </button>

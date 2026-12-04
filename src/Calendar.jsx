@@ -422,7 +422,7 @@ const Calendar = ({ activities = [], onEventClick, onDayClick, dealStatuses = []
                 className={`fixed inset-0 bg-slate-900/60 backdrop-blur-sm ${isDayModalClosing ? 'backdrop-animate-out' : 'animate-in fade-in duration-300'}`} 
                 onClick={closeDayDetailsModal} 
             />
-            <div className={`bg-white w-full max-w-5xl rounded-[2rem] shadow-2xl relative z-10 overflow-hidden flex flex-col max-h-[90dvh] ${isDayModalClosing ? 'modal-animate-out' : 'modal-animate-in'}`}>
+            <div className={`bg-white w-full max-w-5xl rounded-2xl sm:rounded-3xl shadow-2xl relative z-10 overflow-hidden flex flex-col max-h-[90dvh] ${isDayModalClosing ? 'modal-animate-out' : 'modal-animate-in'}`}>
                 <div className="px-6 py-5 border-b border-slate-100 flex justify-between items-center bg-white">
                     <div className="flex items-center gap-3">
                         <div className="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-2xl flex flex-col items-center justify-center border border-indigo-100">
@@ -589,8 +589,8 @@ const Calendar = ({ activities = [], onEventClick, onDayClick, dealStatuses = []
                         </div>
                     )}
                 </div>
-                <div className="p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] border-t border-slate-100 bg-white flex justify-end">
-                    <button type="button" onClick={closeDayDetailsModal} className="px-6 py-2 bg-slate-100 text-slate-600 font-bold rounded-xl hover:bg-slate-200 transition">
+                <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white flex items-center sm:justify-end shrink-0">
+                    <button type="button" onClick={closeDayDetailsModal} className="w-full sm:w-auto h-11 px-6 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-sm font-bold whitespace-nowrap inline-flex items-center justify-center transition-all active:scale-[0.98] cursor-pointer">
                         ปิด
                     </button>
                 </div>
