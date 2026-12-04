@@ -427,6 +427,19 @@ body.is-dragging-sidebar [class*="backdrop-blur"] {
 
 /* Ultra-smooth Facebook/IG/YouTube Mobile Chrome Hide & Reveal (GPU compositor only, < 768px) */
 @media (max-width: 767.98px) {
+  html.mobile-nav-scroll-lock,
+  body.mobile-nav-scroll-lock {
+    overflow: hidden !important;
+    overscroll-behavior: none !important;
+    touch-action: none !important;
+  }
+
+  html.mobile-nav-scroll-lock #main-scroll-container {
+    overflow: hidden !important;
+    overscroll-behavior: none !important;
+    pointer-events: none !important;
+  }
+
   [data-mobile-header-chrome="true"] {
     transform: translate3d(0, 0, 0);
     opacity: 1;

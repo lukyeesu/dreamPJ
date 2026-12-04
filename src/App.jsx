@@ -1547,41 +1547,74 @@ const App = () => {
   const expandTargetHRef = useRef(EXPAND_TARGET_H);
   expandTargetHRef.current = EXPAND_TARGET_H;
 
-  // Sync visual position of the SINGLE nav box and backdrop with state changes
+  // Sync visual position of the SINGLE nav box and backdrop with state changes + lock background scroll when expanded
   useEffect(() => {
     const expandEl = expandSectionRef.current;
     const backdropEl = backdropRef.current;
-    if (navDragStateRef.current.isDragging) return;
 
-    if (expandEl) {
-      expandEl.style.transition = 'height 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.28s cubic-bezier(0.16, 1, 0.3, 1)';
-      if (isMobileNavExpanded) {
-        expandEl.style.height = `${EXPAND_TARGET_H}px`;
-        expandEl.style.opacity = '1';
-        expandEl.style.pointerEvents = 'auto';
-      } else {
-        expandEl.style.height = '0px';
-        expandEl.style.opacity = '0';
-        expandEl.style.pointerEvents = 'none';
+    // Lock background scroll & prevent iOS/Android touch scroll-through whenever mobile nav drawer or profile popover is open
+    const shouldLockBg = Boolean(isMobileNavExpanded || isMobileProfileMenuOpen);
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.toggle('mobile-nav-scroll-lock', shouldLockBg);
+      document.body.classList.toggle('mobile-nav-scroll-lock', shouldLockBg);
+    }
+
+    const preventBackgroundTouchScroll = (ev) => {
+      if (ev.cancelable) ev.preventDefault();
+    };
+    const handleEscClose = (ev) => {
+      if (ev.key === 'Escape') setIsMobileNavExpanded(false);
+    };
+
+    if (shouldLockBg && typeof window !== 'undefined') {
+      window.addEventListener('touchmove', preventBackgroundTouchScroll, { passive: false });
+      window.addEventListener('wheel', preventBackgroundTouchScroll, { passive: false });
+      window.addEventListener('keydown', handleEscClose);
+    }
+
+    if (!navDragStateRef.current.isDragging) {
+      if (expandEl) {
+        expandEl.style.transition = 'height 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.28s cubic-bezier(0.16, 1, 0.3, 1)';
+        if (isMobileNavExpanded) {
+          expandEl.style.height = `${EXPAND_TARGET_H}px`;
+          expandEl.style.opacity = '1';
+          expandEl.style.pointerEvents = 'auto';
+        } else {
+          expandEl.style.height = '0px';
+          expandEl.style.opacity = '0';
+          expandEl.style.pointerEvents = 'none';
+        }
+      }
+      if (backdropEl) {
+        backdropEl.style.transition = 'opacity 0.28s cubic-bezier(0.16, 1, 0.3, 1)';
+        if (isMobileNavExpanded) {
+          backdropEl.style.opacity = '1';
+          backdropEl.style.visibility = 'visible';
+          backdropEl.style.pointerEvents = 'auto';
+        } else {
+          backdropEl.style.opacity = '0';
+          backdropEl.style.pointerEvents = 'none';
+          setTimeout(() => {
+            if (!navDragStateRef.current.isDragging && !isMobileNavExpanded && backdropEl) {
+              backdropEl.style.visibility = 'hidden';
+            }
+          }, 280);
+        }
       }
     }
-    if (backdropEl) {
-      backdropEl.style.transition = 'opacity 0.28s cubic-bezier(0.16, 1, 0.3, 1)';
-      if (isMobileNavExpanded) {
-        backdropEl.style.opacity = '1';
-        backdropEl.style.visibility = 'visible';
-        backdropEl.style.pointerEvents = 'auto';
-      } else {
-        backdropEl.style.opacity = '0';
-        backdropEl.style.pointerEvents = 'none';
-        setTimeout(() => {
-          if (!navDragStateRef.current.isDragging && !isMobileNavExpanded && backdropEl) {
-            backdropEl.style.visibility = 'hidden';
-          }
-        }, 280);
+
+    return () => {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('touchmove', preventBackgroundTouchScroll);
+        window.removeEventListener('wheel', preventBackgroundTouchScroll);
+        window.removeEventListener('keydown', handleEscClose);
       }
-    }
-  }, [isMobileNavExpanded, EXPAND_TARGET_H]);
+      if (typeof document !== 'undefined') {
+        document.documentElement.classList.remove('mobile-nav-scroll-lock');
+        document.body.classList.remove('mobile-nav-scroll-lock');
+      }
+    };
+  }, [isMobileNavExpanded, isMobileProfileMenuOpen, EXPAND_TARGET_H]);
 
   const wasDraggingNavRef = useRef(false);
 
@@ -1672,6 +1705,10 @@ const App = () => {
       if (shouldTrigger) {
         hasTriggeredDrag = true;
         wasDraggingNavRef.current = true;
+        if (typeof document !== 'undefined') {
+          document.documentElement.classList.add('mobile-nav-scroll-lock');
+          document.body.classList.add('mobile-nav-scroll-lock');
+        }
 
         const expandEl = expandSectionRef.current;
         const backdropEl = backdropRef.current;
@@ -1771,6 +1808,10 @@ const App = () => {
           backdropEl.style.opacity = '0';
           backdropEl.style.pointerEvents = 'none';
         }
+        if (typeof document !== 'undefined') {
+          document.documentElement.classList.remove('mobile-nav-scroll-lock');
+          document.body.classList.remove('mobile-nav-scroll-lock');
+        }
         setIsMobileNavExpanded(false);
       }
 
@@ -1787,8 +1828,6 @@ const App = () => {
       window.removeEventListener('touchmove', onPointerMove);
       window.removeEventListener('touchend', onPointerUp);
       window.removeEventListener('touchcancel', onPointerUp);
-      window.removeEventListener('mousemove', onPointerMove);
-      window.removeEventListener('mouseup', onPointerUp);
     };
 
     window.addEventListener('pointermove', onPointerMove, { passive: false });
@@ -1797,8 +1836,6 @@ const App = () => {
     window.addEventListener('touchmove', onPointerMove, { passive: false });
     window.addEventListener('touchend', onPointerUp);
     window.addEventListener('touchcancel', onPointerUp);
-    window.addEventListener('mousemove', onPointerMove, { passive: false });
-    window.addEventListener('mouseup', onPointerUp);
   };
   const [expenses, setExpenses] = useState([{ category: '', detail: '', price: 0 }]);
   const [quotationItems, setQuotationItems] = useState([{ category: '', detail: '', price: 0 }]);
@@ -7250,13 +7287,18 @@ const App = () => {
       {/* Only show nav if logged in AND NOT in tracking mode */}
       {isLoggedIn && !trackingId && !quotationId && !resetToken && (
         <>
-          {/* Backdrop for Expanded Drawer / Dragging (Fades in/out smoothly, covers entire screen including header & filter with frosted blur) */}
+          {/* Backdrop for Expanded Drawer / Dragging (Fades in/out smoothly, locks background scroll & supports drag-down/tap to close) */}
           <div 
             ref={backdropRef}
-            onClick={() => {
-              setIsMobileNavExpanded(false);
+            onPointerDown={(e) => {
+              if (isMobileNavExpanded) handleBottomNavPointerDown(e);
             }}
-            className="md:hidden fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[80] select-none pointer-events-none opacity-0 invisible"
+            onClick={() => {
+              if (!wasDraggingNavRef.current) {
+                setIsMobileNavExpanded(false);
+              }
+            }}
+            className="md:hidden fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[80] select-none touch-none overscroll-none pointer-events-none opacity-0 invisible"
             style={{
               transition: 'opacity 0.28s cubic-bezier(0.16, 1, 0.3, 1)'
             }}
@@ -7275,7 +7317,7 @@ const App = () => {
                 e.preventDefault();
               }
             }}
-            className={`md:hidden fixed bottom-0 left-0 right-0 z-[90] safe-area-bottom pb-safe select-none overflow-hidden border-t border-slate-200/85 transition-[border-radius,box-shadow,background-color] duration-250 ${
+            className={`md:hidden fixed bottom-0 left-0 right-0 z-[90] safe-area-bottom pb-safe select-none touch-none overscroll-none overflow-hidden border-t border-slate-200/85 transition-[border-radius,box-shadow,background-color] duration-250 ${
               isMobileNavExpanded
                 ? 'bg-white rounded-t-3xl shadow-[0_-10px_32px_rgba(15,23,42,0.16)]'
                 : 'bg-white/95 backdrop-blur-md rounded-t-none shadow-[0_-2px_10px_rgba(15,23,42,0.05)]'
@@ -7369,7 +7411,7 @@ const App = () => {
 
               return (
                 <>
-                  <div className="relative grid grid-cols-5 h-[46px] items-center px-1">
+                  <div className={`relative grid grid-cols-5 items-center px-1 transition-[height] duration-200 ${isMobileNavExpanded ? 'h-[54px]' : 'h-[46px]'}`}>
                     {renderPrimarySlot(slotLeft1)}
                     {renderPrimarySlot(slotLeft2)}
 
@@ -7488,7 +7530,7 @@ const App = () => {
           {isMobileProfileMenuOpen && (
             <div className="md:hidden">
               <div
-                className="fixed inset-0 z-[92] bg-slate-900/20 backdrop-blur-[1px]"
+                className="fixed inset-0 z-[92] bg-slate-900/20 backdrop-blur-[1px] touch-none overscroll-none"
                 onClick={() => setIsMobileProfileMenuOpen(false)}
               />
               <div className="fixed right-3 bottom-[calc(76px+env(safe-area-inset-bottom,0px))] w-72 max-w-[calc(100vw-24px)] bg-white rounded-3xl shadow-2xl border border-slate-100 p-2.5 z-[95] animate-in fade-in zoom-in-95 origin-bottom-right flex flex-col gap-1.5">
