@@ -9,6 +9,10 @@ import { useMediaQuery } from './hooks/useMediaQuery';
 import { useMobileScrollChrome } from './hooks/useMobileScrollChrome';
 import { sanitizeUserError } from './utils/sanitizeUserError';
 import { resolveInventoryImageFolder } from './services/inventoryImageService.js';
+import {
+  STUDIO3D_CONFIG_STORAGE_KEY,
+  syncStudio3DConfigToLocalStorage
+} from './services/studio3dService';
 import { resolveRolePermissions } from './utils/rolePermissions.js';
 import {
   Home as HomeIcon,
@@ -127,6 +131,7 @@ const Artists = lazy(() => import('./Artists'));
 const Customers = lazy(() => import('./Customers'));
 const Inventory = lazy(() => import('./Inventory'));
 const Quotations = lazy(() => import('./Quotations'));
+const Studio3DHub = lazy(() => import('./Studio3DHub'));
 const Staff = lazy(() => import('./Staff'));
 
 // --- CONFIGURATION ---
@@ -240,6 +245,7 @@ const SharePreviewModal = lazy(() => import('./components/modals/SharePreviewMod
 const VenueDetailModal = lazy(() => import('./components/modals/VenueDetailModal'));
 const VenueDirectoryModal = lazy(() => import('./components/modals/VenueDirectoryModal'));
 import BatchDeliveryBanner from './components/common/BatchDeliveryBanner';
+import Studio3DIcon from './components/common/Studio3DIcon';
 const UserProfileModal = lazy(() => import('./components/modals/UserProfileModal'));
 import { supabase, getActiveClient } from './services/supabaseClient';
 
@@ -250,6 +256,7 @@ const navItems = [
   { name: 'Checklists', icon: ClipboardCheck, label: 'เช็กลิสต์เตรียมงาน', shortLabel: 'เช็กลิสต์' },
   { name: 'Finance', icon: Wallet, label: 'การเงิน', shortLabel: 'การเงิน' },
   { name: 'Quotations', icon: Calculator, label: 'คำนวณราคา', shortLabel: 'คำนวณราคา' },
+  { name: 'Studio3D', icon: Studio3DIcon, label: 'สตูดิโอ 3D', shortLabel: 'สตูดิโอ 3D' },
   { name: 'Inventory', icon: Package, label: 'คลังพัสดุ', shortLabel: 'คลังพัสดุ' },
   { name: 'Locations', icon: MapPin, label: 'สถานที่จัดส่ง', shortLabel: 'สถานที่' },
   { name: 'Artists', icon: Sparkles, label: 'ข้อมูลศิลปิน', shortLabel: 'ศิลปิน' },
@@ -267,6 +274,7 @@ const TAB_ROUTES = {
   Checklists: 'checklists',
   Finance: 'finance',
   Quotations: 'quotations',
+  Studio3D: 'studio3d',
   Inventory: 'inventory',
   Locations: 'location',
   Artists: 'artists',
@@ -294,6 +302,9 @@ const ROUTE_TO_TAB = {
   pricing: 'Quotations',
   'project-pricing': 'Quotations',
   'calc-price': 'Quotations',
+  studio3d: 'Studio3D',
+  'studio-3d': 'Studio3D',
+  studio3dview: 'Studio3D',
   inventoryview: 'Inventory',
   inventory: 'Inventory',
   locationsview: 'Locations',
@@ -707,12 +718,51 @@ const App = () => {
     if (found) return found.folderId.trim();
     if (type === 'reference') return driveFolderId;
     if (type === 'assets') return assetsDriveFolderId;
-    if (type === 'profiles' || type === 'artists' || type === 'inventory' || type === 'checklists') {
+    if (type === 'profiles' || type === 'artists' || type === 'inventory' || type === 'checklists' || type === 'studio3d' || type === 'studio3d_music') {
       const assetsFolder = driveFolders.find(f => f.type === 'assets' && f.folderId && f.folderId.trim() !== '');
       return assetsFolder ? assetsFolder.folderId.trim() : (assetsDriveFolderId || '');
     }
     return driveFolderId || '';
-  }; 
+  };
+
+  // Studio 3D Settings & Deep-link Filter
+  const [studio3dAppUrl, setStudio3dAppUrl] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STUDIO3D_CONFIG_STORAGE_KEY) || '{}');
+      if (saved?.studio3dAppUrl && String(saved.studio3dAppUrl).trim()) {
+        return String(saved.studio3dAppUrl).trim();
+      }
+    } catch (e) {}
+    return '/studio-3d-app/';
+  });
+  const [studio3dMediaScriptUrl, setStudio3dMediaScriptUrl] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STUDIO3D_CONFIG_STORAGE_KEY) || '{}');
+      if (saved?.studio3dMediaScriptUrl && String(saved.studio3dMediaScriptUrl).trim()) {
+        return String(saved.studio3dMediaScriptUrl).trim();
+      }
+    } catch (e) {}
+    return import.meta.env.VITE_STUDIO3D_MEDIA_SCRIPT_URL || '';
+  });
+  const [studio3dProjectFilter, setStudio3dProjectFilter] = useState(null);
+
+  const studio3dConfig = useMemo(() => ({
+    studio3dAppUrl,
+    studio3dMediaScriptUrl,
+    imageFolderId: getFolderIdByType('studio3d'),
+    musicFolderId: getFolderIdByType('studio3d_music')
+  }), [studio3dAppUrl, studio3dMediaScriptUrl, driveFolders, assetsDriveFolderId, driveFolderId]);
+
+  useEffect(() => {
+    syncStudio3DConfigToLocalStorage({
+      studio3dAppUrl,
+      studio3dMediaScriptUrl,
+      driveFolders,
+      assetsDriveFolderId,
+      driveFolderId,
+      uploadScriptUrl: GOOGLE_SCRIPT_URL
+    });
+  }, [studio3dAppUrl, studio3dMediaScriptUrl, driveFolders, assetsDriveFolderId, driveFolderId]);
   
   // Chatbot Tokens
   const [lineBotToken, setLineBotToken] = useState('');
@@ -2077,6 +2127,10 @@ const App = () => {
             if (data.lineBotToken !== undefined) setLineBotToken(data.lineBotToken);
             if (data.telegramBotToken !== undefined) setTelegramBotToken(data.telegramBotToken);
             if (data.telegramChatId !== undefined) setTelegramChatId(data.telegramChatId);
+            const remoteStudio3dAppUrl = String(data.studio3dAppUrl || data.studio3d_app_url || '').trim();
+            if (remoteStudio3dAppUrl) setStudio3dAppUrl(remoteStudio3dAppUrl);
+            const remoteStudio3dMediaScriptUrl = String(data.studio3dMediaScriptUrl || data.studio3d_media_script_url || '').trim();
+            if (remoteStudio3dMediaScriptUrl) setStudio3dMediaScriptUrl(remoteStudio3dMediaScriptUrl);
 
             if (data.projectCategories && Array.isArray(data.projectCategories)) {
                 updateIfChanged(setProjectCategories, data.projectCategories, 'nexus_project_categories');
@@ -2436,6 +2490,12 @@ const App = () => {
             }
             if (rawSettings.assets_folder_id !== undefined) {
               setAssetsDriveFolderId(extractGoogleDriveFolderId(rawSettings.assets_folder_id));
+            }
+            if (typeof rawSettings.studio3d_app_url === 'string' && rawSettings.studio3d_app_url.trim()) {
+              setStudio3dAppUrl(rawSettings.studio3d_app_url.trim());
+            }
+            if (typeof rawSettings.studio3d_media_script_url === 'string' && rawSettings.studio3d_media_script_url.trim()) {
+              setStudio3dMediaScriptUrl(rawSettings.studio3d_media_script_url.trim());
             }
           }
         });
@@ -2886,6 +2946,12 @@ const App = () => {
           }
           if (partialData.web_app_url !== undefined) { 
               setWebAppUrl(partialData.web_app_url);
+          }
+          if (partialData.studio3d_app_url !== undefined) {
+              setStudio3dAppUrl(String(partialData.studio3d_app_url || '').trim() || '/studio-3d-app/');
+          }
+          if (partialData.studio3d_media_script_url !== undefined) {
+              setStudio3dMediaScriptUrl(String(partialData.studio3d_media_script_url || '').trim());
           }
           if (partialData.shop_info) {
               setShopInfo(partialData.shop_info);
@@ -6428,6 +6494,25 @@ const App = () => {
           </PersistentPage>
         )}
 
+        {/* --- Tab: Studio 3D --- */}
+        {visitedTabs.has('Studio3D') && (
+          <PersistentPage active={activeTab === 'Studio3D'} className="block">
+            <Studio3DHub
+              allProjects={allActivities}
+              userProfile={userProfile}
+              rolePermissions={rolePermissions}
+              studio3dConfig={studio3dConfig}
+              uploadScriptUrl={GOOGLE_SCRIPT_URL}
+              isActive={activeTab === 'Studio3D'}
+              showToast={showToast}
+              onOpenProjectModal={openModal}
+              onOpenImageViewer={setPreviewImage}
+              initialProjectFilter={studio3dProjectFilter}
+              onClearInitialProjectFilter={() => setStudio3dProjectFilter(null)}
+            />
+          </PersistentPage>
+        )}
+
         {/* --- Tab: Inventory --- */}
         {visitedTabs.has('Inventory') && (
           <PersistentPage active={activeTab === 'Inventory'} className="block">
@@ -6584,6 +6669,10 @@ const App = () => {
               handleFetchTelegramId={handleFetchTelegramId}
               webAppUrl={webAppUrl}
               setWebAppUrl={setWebAppUrl}
+              studio3dAppUrl={studio3dAppUrl}
+              setStudio3dAppUrl={setStudio3dAppUrl}
+              studio3dMediaScriptUrl={studio3dMediaScriptUrl}
+              setStudio3dMediaScriptUrl={setStudio3dMediaScriptUrl}
               shopInfo={shopInfo}
               setShopInfo={setShopInfo}
               isUploadingLogo={isUploadingLogo}
@@ -7004,6 +7093,9 @@ const App = () => {
                   {activeTab === 'Home' && (
                     <div id="home-header-action-slot" className="hidden lg:flex items-center gap-2 shrink-0" />
                   )}
+                  {activeTab === 'Studio3D' && (
+                    <div id="studio3d-header-action-slot" className="flex items-center gap-1 sm:gap-1.5 lg:gap-2 shrink-0" />
+                  )}
 
                   {/* Standard Single-CTA Pages (<= 3 right actions across all viewports) */}
                   {singleCreateAction && (
@@ -7365,6 +7457,7 @@ const App = () => {
                 Checklists: 'เช็กลิสต์',
                 Finance: 'การเงิน',
                 Quotations: 'คำนวณราคา',
+                Studio3D: 'สตูดิโอ 3D',
                 Inventory: 'คลังพัสดุ',
                 Locations: 'สถานที่',
                 Artists: 'ศิลปิน',
@@ -7815,6 +7908,22 @@ const App = () => {
                  
                  {/* ส่วนปุ่มปิดและปุ่ม Share (เพิ่มปุ่ม Share ตรงนี้) */}
                  <div className="flex items-center gap-2">
+                   {editingId && allowedTabSet.has('Studio3D') && (
+                       <button
+                         type="button"
+                         onClick={() => {
+                           const targetProjectId = currentId || editingId;
+                           closeModal(false);
+                           setStudio3dProjectFilter(targetProjectId);
+                           handleSelectTab('Studio3D');
+                         }}
+                         className="p-2 bg-violet-50 hover:bg-violet-100 text-violet-600 rounded-xl transition-colors flex items-center gap-1.5 group cursor-pointer"
+                         title="ดูหรือสร้างแบบ 3D ของงานนี้"
+                       >
+                         <Studio3DIcon className="w-5 h-5 sm:w-6 sm:h-6" />
+                         <span className="text-xs font-bold hidden sm:inline">แบบ 3D</span>
+                       </button>
+                   )}
                    {editingId && (
                        <button
                          onClick={() => {

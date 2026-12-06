@@ -35,6 +35,13 @@ export default defineConfig({
     https: true,
     port: 5174,
     cors: true,
+    proxy: {
+      '/studio-3d-app': {
+        target: 'http://127.0.0.1:5175',
+        changeOrigin: true,
+        ws: true,
+      },
+    },
   },
 
   build: {

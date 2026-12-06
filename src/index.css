@@ -1,7 +1,15 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", "IBM Plex Sans Thai", "Noto Sans Thai", system-ui, sans-serif;
+  --font-sans: "Noto Sans", "Noto Sans Thai", system-ui, -apple-system, sans-serif;
+
+  --font-weight-light: 300;
+  --font-weight-normal: 400;
+  --font-weight-medium: 450;
+  --font-weight-semibold: 500;
+  --font-weight-bold: 600;
+  --font-weight-extrabold: 650;
+  --font-weight-black: 700;
 
   --color-brand: var(--theme-main, #7c3aed);
   --color-brand-hover: var(--theme-hover, #6d28d9);
@@ -29,6 +37,14 @@
   :root {
     font-family: var(--font-sans);
     background-color: #f8fafc;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-synthesis-weight: none;
+  }
+
+  b,
+  strong {
+    font-weight: var(--font-weight-bold);
   }
 
   html,

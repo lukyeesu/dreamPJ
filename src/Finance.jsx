@@ -2565,6 +2565,7 @@ function Finance({
           </button>
         </div>
       </div>
+    </div>
   </div>
 
   <div class="paper-container">
@@ -2619,6 +2620,7 @@ function Finance({
           <div style="color: #64748b; font-size: 11px; margin-top: 4px;">วันที่: ......./......./...........</div>
         </div>
       </div>
+    </div>
 
     <!-- ========================================================
          ส่วนที่ 2: ตารางหลักฐานสลิปโอนเงิน (แบบสลิป)

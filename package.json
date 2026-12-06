@@ -7,7 +7,9 @@
   "scripts": {
     "dev": "vite",
     "test": "node --experimental-vm-modules --test tests/*.test.cjs",
-    "build": "vite build",
+    "build": "vite build && npm --prefix studio3d run build",
+    "build:main": "vite build",
+    "build:studio3d": "npm --prefix studio3d run build",
     "preview": "vite preview",
     "predeploy": "npm run build",
     "deploy": "gh-pages -d dist"

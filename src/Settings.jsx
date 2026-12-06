@@ -59,8 +59,10 @@ import Toast from './components/common/Toast';
 import ConfirmDialog from './components/common/ConfirmDialog';
 import ModernDateTimePicker from './components/common/ModernDateTimePicker';
 import StatusDropdown from './components/common/StatusDropdown';
+import Studio3DIcon from './components/common/Studio3DIcon';
 import { useModalCloseGuard } from './hooks/useModalCloseGuard';
-import { saveStaffSync, broadcastPermissionsUpdated, extractGoogleDriveFolderId } from './services/syncService';
+import { saveStaffSync, broadcastPermissionsUpdated, extractGoogleDriveFolderId, saveSettingsToSupabase } from './services/syncService';
+import { syncStudio3DConfigToLocalStorage } from './services/studio3dService';
 import { getActiveClient } from './services/supabaseClient';
 import db, { clearAllLocalDatabase } from './services/db';
 import { applyThemeVariables, broadcastShopInfoSync } from './utils/themeManager';
@@ -172,7 +174,7 @@ export const DEFAULT_PERMISSION_MATRIX = {
   admin: {
     label: 'แอดมิน (Admin)',
     code: '11',
-    allowed_pages: ['Home', 'Calendar', 'Plans', 'Checklists', 'Finance', 'Quotations', 'Inventory', 'Locations', 'Artists', 'Customers', 'Staff', 'Analytics', 'Settings'],
+    allowed_pages: ['Home', 'Calendar', 'Plans', 'Checklists', 'Studio3D', 'Finance', 'Quotations', 'Inventory', 'Locations', 'Artists', 'Customers', 'Staff', 'Analytics', 'Settings'],
     can_edit_pricing: true,
     can_delete_project: true,
     can_borrow_tools: true,
@@ -181,7 +183,7 @@ export const DEFAULT_PERMISSION_MATRIX = {
   technician: {
     label: 'ช่างจัดดอกไม้ (Technician)',
     code: '21',
-    allowed_pages: ['Home', 'Calendar', 'Plans', 'Checklists', 'Inventory', 'Locations', 'Artists'],
+    allowed_pages: ['Home', 'Calendar', 'Plans', 'Checklists', 'Studio3D', 'Inventory', 'Locations', 'Artists'],
     can_edit_pricing: false,
     can_delete_project: false,
     can_borrow_tools: true,
@@ -199,7 +201,7 @@ export const DEFAULT_PERMISSION_MATRIX = {
   accountant: {
     label: 'ฝ่ายบัญชี/การเงิน (Accountant)',
     code: '41',
-    allowed_pages: ['Home', 'Calendar', 'Plans', 'Finance', 'Quotations', 'Customers', 'Analytics'],
+    allowed_pages: ['Home', 'Calendar', 'Plans', 'Studio3D', 'Finance', 'Quotations', 'Customers', 'Analytics'],
     can_edit_pricing: true,
     can_delete_project: false,
     can_borrow_tools: false,
@@ -214,6 +216,7 @@ export const SYSTEM_MODULES = [
   { id: 'Checklists', label: 'เช็กลิสต์เตรียมงาน (Checklists)', tag: 'checklists', desc: 'รายการเตรียมชิ้นงาน แยกพับธนบัตร และสแกนยืมเครื่องมือไปหน้างาน' },
   { id: 'Finance', label: 'การเงิน & รายรับ-รายจ่าย (Finance)', tag: 'finance', desc: 'ยอดจ้าง เงินศิลปิน รายจ่ายจริง กำไรสุทธิ สลิป' },
   { id: 'Quotations', label: 'คำนวณราคา (Pricing)', tag: 'quotations', desc: 'คำนวณต้นทุนฉาก/ดอกไม้ ประเมินราคาและออกใบเสนอราคา PDF' },
+  { id: 'Studio3D', label: 'สตูดิโอ 3D (Studio 3D)', tag: 'studio3d', desc: 'ออกแบบฉาก 3 มิติ เค้กเงิน ดอกไม้ คำนวณราคา และส่งออกรูป/วิดีโอ' },
   { id: 'Inventory', label: 'คลังพัสดุ & ยืม-คืน (Inventory)', tag: 'inventory', desc: 'สต็อกพัสดุ โฟม/ขาตั้ง และประวัติยืม-คืนอุปกรณ์' },
   { id: 'Locations', label: 'สถานที่จัดส่ง & นำทาง (Locations)', tag: 'location', desc: 'พิกัดส่งลูกค้า จุดโหลดของ Loading Dock เบอร์ รปภ.' },
   { id: 'Artists', label: 'ข้อมูลศิลปิน (Artists)', tag: 'artists', desc: 'ทำเนียบศิลปิน ดอกไม้ที่ชอบ ยอดซัพพอร์ตสะสม' },
@@ -233,7 +236,7 @@ export const ACTION_PERMISSIONS = [
 const SETTINGS_CATEGORIES = [
   { id: 'permissions', label: 'สิทธิ์และบทบาท', icon: Shield, desc: 'กำหนดสิทธิ์การเข้าถึงแต่ละหน้าจอของทุกตำแหน่ง' },
   { id: 'shop', label: 'ข้อมูลร้าน & แบรนด์', icon: StoreIcon, desc: 'โลโก้ ชื่อร้าน ข้อมูลติดต่อ โซเชียล และธีมสี' },
-  { id: 'integrations', label: 'การเชื่อมต่อ & บอท', icon: Bot, desc: 'Google Drive, LINE Bot, Telegram' },
+  { id: 'integrations', label: 'การเชื่อมต่อ & บอท', icon: Bot, desc: 'Google Drive, สตูดิโอ 3D, LINE Bot, Telegram' },
   { id: 'options', label: 'ตัวเลือกระบบ', icon: Sliders, desc: 'หมวดหมู่งาน หมวดหมู่ค่าใช้จ่าย และสถานะงาน' },
   { id: 'database', label: 'ฐานข้อมูล & ซิงค์', icon: Database, desc: 'สถานะการเชื่อมต่อ แคชในเครื่อง และการสำรองข้อมูล' }
 ];
@@ -245,6 +248,8 @@ const DRIVE_FOLDER_TYPES = [
   { value: 'inventory', label: 'รูปสินค้าในคลัง' },
   { value: 'profiles', label: 'รูปโปรไฟล์พนักงาน' },
   { value: 'artists', label: 'รูปโปรไฟล์ศิลปิน' },
+  { value: 'studio3d', label: 'รูป PNG & พรีวิว สตูดิโอ 3D' },
+  { value: 'studio3d_music', label: 'เพลงประกอบวิดีโอ สตูดิโอ 3D' },
   { value: 'assets', label: 'โลโก้ร้าน / ไฟล์ตกแต่ง (Assets)' },
   { value: 'custom', label: 'อื่นๆ (ยังไม่ผูกช่องทางอัปโหลด)' }
 ];
@@ -559,6 +564,10 @@ function Settings({
   handleFetchTelegramId,
   webAppUrl,
   setWebAppUrl,
+  studio3dAppUrl = '/studio-3d-app/',
+  setStudio3dAppUrl,
+  studio3dMediaScriptUrl = '',
+  setStudio3dMediaScriptUrl,
   shopInfo = {},
   setShopInfo,
   isUploadingLogo,
@@ -584,6 +593,7 @@ function Settings({
   const [activeCategory, setActiveCategory] = useState(defaultCategory || 'permissions');
   const displayedDriveFolders = driveFolders.some(f => f.type === 'inventory') ? driveFolders : [...driveFolders, {id: 'f_inventory', name: 'รูปสินค้าในคลัง', type: 'inventory', folderId: ''}];
   const [toast, setToast] = useState({ show: false, message: '', type: 'success' });
+  const [isSavingStudio3D, setIsSavingStudio3D] = useState(false);
 
   // Theme Sync & Lag-free Debounced Save
   const saveThemeTimeoutRef = useRef(null);
@@ -1989,6 +1999,85 @@ function Settings({
                   >
                     <Save className="w-4 h-4" />
                     <span>บันทึก Google Drive</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Studio 3D Integration */}
+              <div className="bg-white p-6 sm:p-8 rounded-2xl sm:rounded-[2rem] border border-slate-200/80 shadow-sm space-y-5">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+                  <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
+                    <Studio3DIcon className="w-5 h-5 text-violet-600" />
+                    <span>การเชื่อมต่อ สตูดิโอ 3D</span>
+                  </h2>
+                </div>
+
+                <p className="text-xs text-slate-500">
+                  กำหนดที่อยู่สำหรับเปิดหน้าออกแบบ 3 มิติ และลิงก์สคริปต์สำหรับดึงรูปพรีวิวและเพลงประกอบวิดีโอจาก Google Drive
+                </p>
+
+                <div className="grid grid-cols-1 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      URL หน้าสตูดิโอ 3D
+                    </label>
+                    <input
+                      type="text"
+                      value={studio3dAppUrl || ''}
+                      onChange={(e) => setStudio3dAppUrl && setStudio3dAppUrl(e.target.value)}
+                      placeholder="/studio-3d-app/"
+                      className="w-full min-h-[44px] px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-400"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      URL สคริปต์อ่านรูปและคลังเพลง (Google Apps Script)
+                    </label>
+                    <input
+                      type="url"
+                      value={studio3dMediaScriptUrl || ''}
+                      onChange={(e) => setStudio3dMediaScriptUrl && setStudio3dMediaScriptUrl(e.target.value)}
+                      placeholder="https://script.google.com/macros/s/.../exec"
+                      className="w-full min-h-[44px] px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-400"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex justify-end pt-2">
+                  <button
+                    type="button"
+                    disabled={isSaving || isSavingStudio3D}
+                    onClick={async () => {
+                      const cleanAppUrl = String(studio3dAppUrl || '').trim() || '/studio-3d-app/';
+                      const cleanMediaScriptUrl = String(studio3dMediaScriptUrl || '').trim();
+                      setIsSavingStudio3D(true);
+                      try {
+                        if (setStudio3dAppUrl) setStudio3dAppUrl(cleanAppUrl);
+                        if (setStudio3dMediaScriptUrl) setStudio3dMediaScriptUrl(cleanMediaScriptUrl);
+                        await saveSettingsToSupabase({
+                          studio3d_app_url: cleanAppUrl,
+                          studio3d_media_script_url: cleanMediaScriptUrl
+                        });
+                        syncStudio3DConfigToLocalStorage({
+                          studio3dAppUrl: cleanAppUrl,
+                          studio3dMediaScriptUrl: cleanMediaScriptUrl,
+                          driveFolders,
+                          assetsDriveFolderId,
+                          driveFolderId,
+                          uploadScriptUrl: deployUrl || ''
+                        });
+                        showToast('บันทึกการตั้งค่าสตูดิโอ 3D เรียบร้อยแล้ว', 'success');
+                      } catch (err) {
+                        showToast('ไม่สามารถบันทึกการตั้งค่าสตูดิโอ 3D ได้ กรุณาลองใหม่อีกครั้ง', 'error');
+                      } finally {
+                        setIsSavingStudio3D(false);
+                      }
+                    }}
+                    className="px-5 py-2 bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md shadow-violet-200/50 transition flex items-center gap-2 cursor-pointer disabled:opacity-60"
+                  >
+                    {isSavingStudio3D ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                    <span>บันทึกการตั้งค่าสตูดิโอ 3D</span>
                   </button>
                 </div>
               </div>

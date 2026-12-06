@@ -8,7 +8,50 @@ const LOCATION_COLUMNS = 'id,name,zone,gate_info,parking_height_limit,dock_conta
 const ARTIST_COLUMNS = 'id,name,agency,fandom_name';
 const CUSTOMER_COLUMNS = 'id,name,phone,line_id,social_account,email,vip_tier';
 const INVENTORY_COLUMNS = 'id,code,name,category_id,item_type,unit,current_stock,min_alert_threshold,average_cost,storage_location,color,size,status,is_active';
-const PROJECT_LOOKUP_COLUMNS = 'id,name,artist_name,customer_name,location_name,project_datetime';
+const PROJECT_LOOKUP_COLUMNS = 'id,name,artist_name,customer_name,location_name,project_datetime,updated_at';
+
+function extractProjectSortNumber(record) {
+  const rawId = String(record?.id ?? record?.value ?? record?.raw?.id ?? '').trim();
+  if (!rawId) return null;
+  const match = rawId.match(/^P-(\d+)$/i) || rawId.match(/(\d+)$/);
+  if (!match) return null;
+  const num = Number(match[1]);
+  return Number.isFinite(num) ? num : null;
+}
+
+function extractProjectSortTime(record) {
+  const raw = record?.raw || record || {};
+  const dateStr =
+    raw.updated_at ||
+    raw.updatedAt ||
+    raw.project_datetime ||
+    raw.rawDateTime ||
+    raw.created_at ||
+    '';
+  if (!dateStr) return 0;
+  const ms = Date.parse(dateStr);
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function compareProjectsNewestFirst(a, b) {
+  const numA = extractProjectSortNumber(a);
+  const numB = extractProjectSortNumber(b);
+  if (numA !== null && numB !== null && numA !== numB) {
+    return numB - numA;
+  }
+  if ((numA !== null) !== (numB !== null)) {
+    return numA !== null ? -1 : 1;
+  }
+  const timeA = extractProjectSortTime(a);
+  const timeB = extractProjectSortTime(b);
+  if (timeB !== timeA) {
+    return timeB - timeA;
+  }
+  return String(b?.id ?? b?.value ?? '').localeCompare(String(a?.id ?? a?.value ?? ''), 'en', {
+    numeric: true
+  });
+}
 
 const TABLE_CONFIG = {
   delivery_locations: {
@@ -161,11 +204,13 @@ function normalizeOption(opt, tableCfg) {
       badge: opt.badge || '',
       sublabel: opt.sublabel || '',
       keywords: opt.keywords || `${opt.label} ${opt.value} ${opt.badge || ''} ${opt.sublabel || ''}`,
+      pinned: Boolean(opt.pinned),
       raw: opt.raw || opt
     };
   }
   if (tableCfg?.mapRow) {
-    return tableCfg.mapRow(opt);
+    const mapped = tableCfg.mapRow(opt);
+    return mapped ? { ...mapped, pinned: Boolean(opt.pinned) } : null;
   }
   const fallbackName = opt.name || opt.label || opt.title || opt.id;
   if (!fallbackName) return null;
@@ -176,6 +221,7 @@ function normalizeOption(opt, tableCfg) {
     badge: opt.zone ? `โซน ${opt.zone}` : opt.code || '',
     sublabel: opt.phone || opt.gate_info || '',
     keywords: `${fallbackName} ${opt.zone || ''} ${Array.isArray(opt.aliases) ? opt.aliases.join(' ') : ''} ${opt.phone || ''} ${opt.code || ''}`,
+    pinned: Boolean(opt.pinned),
     raw: opt
   };
 }
@@ -189,6 +235,7 @@ function normalizeOption(opt, tableCfg) {
  */
 export default function DbCombobox({
   value = '',
+  selectedValue = undefined,
   onChange,
   onSelectOption,
   options = [],
@@ -211,8 +258,13 @@ export default function DbCombobox({
   const inputRef = useRef(null);
   const dropdownRef = useRef(null);
   const hasUserTypedRef = useRef(false);
+  const mergedOptionsRef = useRef([]);
+  const optionsCountRef = useRef(0);
+  const dbItemsCountRef = useRef(0);
+  const lastFetchedKeyRef = useRef(null);
 
   const [isOpen, setIsOpen] = useState(false);
+  const [isFiltering, setIsFiltering] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [dbItems, setDbItems] = useState([]);
   const [isLoadingRemote, setIsLoadingRemote] = useState(false);
@@ -226,6 +278,7 @@ export default function DbCombobox({
   useEffect(() => {
     if (disabled && isOpen) {
       hasUserTypedRef.current = false;
+      setIsFiltering(false);
       setIsOpen(false);
     }
   }, [disabled, isOpen]);
@@ -250,7 +303,11 @@ export default function DbCombobox({
             const norm = tableCfg.mapRow(r);
             if (norm) byKey.set(norm.value.toLowerCase(), norm);
           });
-          setDbItems(Array.from(byKey.values()));
+          const items = Array.from(byKey.values());
+          if (dbTable === 'projects') {
+            items.sort(compareProjectsNewestFirst);
+          }
+          setDbItems(items);
         }
       } catch {
         // Ignore IndexedDB unavailability in SSR / unit tests
@@ -261,39 +318,62 @@ export default function DbCombobox({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, tableCfg]);
+  }, [isOpen, tableCfg, dbTable]);
 
   // Merge prop options + DB options without duplicates
   const mergedOptions = useMemo(() => {
     const byKey = new Map();
     const list = Array.isArray(options) ? options : [];
+    const isProjects = dbTable === 'projects';
     list.forEach((rawOpt) => {
       const norm = normalizeOption(rawOpt, tableCfg);
       if (norm) {
-        const key = `${norm.value.toLowerCase()}::${norm.badge || ''}`;
+        const key = isProjects ? norm.value.toLowerCase() : `${norm.value.toLowerCase()}::${norm.badge || ''}`;
         if (!byKey.has(key)) byKey.set(key, norm);
       }
     });
     dbItems.forEach((norm) => {
       if (norm) {
-        const key = `${norm.value.toLowerCase()}::${norm.badge || ''}`;
+        const key = isProjects ? norm.value.toLowerCase() : `${norm.value.toLowerCase()}::${norm.badge || ''}`;
         if (!byKey.has(key)) byKey.set(key, norm);
       }
     });
-    return Array.from(byKey.values());
-  }, [options, dbItems, tableCfg]);
+    const merged = Array.from(byKey.values());
+    if (!isProjects) return merged;
+
+    const pinned = [];
+    const regular = [];
+    merged.forEach((item) => {
+      if (item.pinned) pinned.push(item);
+      else regular.push(item);
+    });
+    regular.sort(compareProjectsNewestFirst);
+    return [...pinned, ...regular];
+  }, [options, dbItems, tableCfg, dbTable]);
+
+  mergedOptionsRef.current = mergedOptions;
+  optionsCountRef.current = Array.isArray(options) ? options.length : 0;
+  dbItemsCountRef.current = dbItems.length;
 
   // Bounded live Supabase search when dropdown is open and user types (or local list is empty)
   useEffect(() => {
-    if (!isOpen || disabled || !tableCfg?.supabaseTable) return undefined;
+    if (!isOpen || disabled || !tableCfg?.supabaseTable) {
+      lastFetchedKeyRef.current = null;
+      setIsLoadingRemote(false);
+      return undefined;
+    }
 
     const q = stringValue.trim();
-    const shouldFetchInitial = dbItems.length === 0 && (!Array.isArray(options) || options.length === 0);
+    const shouldFetchInitial = dbItemsCountRef.current === 0 && optionsCountRef.current === 0;
     if (!q && !shouldFetchInitial) return undefined;
+
+    if (q && !hasUserTypedRef.current && selectedValue !== undefined && String(selectedValue ?? '').trim() !== '') {
+      return undefined;
+    }
 
     if (q && !hasUserTypedRef.current) {
       const qLower = q.toLowerCase();
-      const hasLocalMatch = mergedOptions.some((item) => {
+      const hasLocalMatch = mergedOptionsRef.current.some((item) => {
         const labelLower = item.label.toLowerCase();
         const valueLower = item.value.toLowerCase();
         const hay = (item.keywords || `${item.label} ${item.sublabel} ${item.badge}`).toLowerCase();
@@ -302,25 +382,35 @@ export default function DbCombobox({
       if (hasLocalMatch) return undefined;
     }
 
+    const fetchKey = `${dbTable || ''}::${q}`;
+    if (lastFetchedKeyRef.current === fetchKey) return undefined;
+
     let cancelled = false;
     const timer = setTimeout(async () => {
       try {
         const client = typeof getActiveClient === 'function' ? getActiveClient() : null;
         if (!client || typeof client.from !== 'function') return;
 
+        lastFetchedKeyRef.current = fetchKey;
         setIsLoadingRemote(true);
         let query = client.from(tableCfg.supabaseTable).select(tableCfg.columns);
         if (q) {
           const safeQ = q.replace(/[%_,]/g, ' ').trim();
           if (safeQ) {
             if (dbTable === 'projects') {
-              query = query.or(`name.ilike.%${safeQ}%,artist_name.ilike.%${safeQ}%,customer_name.ilike.%${safeQ}%`);
+              const projectQ = safeQ.replace(/^#+/, '').trim();
+              if (projectQ) {
+                query = query.or(`id.ilike.%${projectQ}%,name.ilike.%${projectQ}%,artist_name.ilike.%${projectQ}%,customer_name.ilike.%${projectQ}%`);
+              }
             } else if (dbTable === 'inventory_items') {
               query = query.or(`name.ilike.%${safeQ}%,code.ilike.%${safeQ}%`);
             } else {
               query = query.ilike(tableCfg.searchColumn, `%${safeQ}%`);
             }
           }
+        }
+        if (dbTable === 'projects' && typeof query.order === 'function') {
+          query = query.order('id', { ascending: false });
         }
         const { data, error } = await query.limit(20);
         if (!cancelled && !error && Array.isArray(data)) {
@@ -331,11 +421,18 @@ export default function DbCombobox({
               const norm = tableCfg.mapRow(row);
               if (norm) byKey.set(norm.value.toLowerCase(), norm);
             });
-            return Array.from(byKey.values());
+            const nextItems = Array.from(byKey.values());
+            if (dbTable === 'projects') {
+              nextItems.sort(compareProjectsNewestFirst);
+            }
+            return nextItems;
           });
         }
       } catch {
         // Offline / test fallback
+        if (lastFetchedKeyRef.current === fetchKey) {
+          lastFetchedKeyRef.current = null;
+        }
       } finally {
         if (!cancelled) setIsLoadingRemote(false);
       }
@@ -345,29 +442,38 @@ export default function DbCombobox({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [isOpen, disabled, dbTable, tableCfg, stringValue, dbItems.length, options, mergedOptions]);
+  }, [isOpen, disabled, dbTable, tableCfg, stringValue, selectedValue]);
 
   const filteredOptions = useMemo(() => {
     const q = stringValue.trim().toLowerCase();
-    if (!q) return mergedOptions.slice(0, maxResults);
+    if (!q || !isFiltering) return mergedOptions.slice(0, maxResults);
 
-    // If current value matches an option strictly and user just opened dropdown, still prioritize matches cleanly
+    const matchQ = dbTable === 'projects' ? (q.replace(/^#+/, '') || q) : q;
     const scored = [];
     for (const item of mergedOptions) {
       const labelLower = item.label.toLowerCase();
       const valueLower = item.value.toLowerCase();
       const hay = (item.keywords || `${item.label} ${item.sublabel} ${item.badge}`).toLowerCase();
-      if (labelLower === q || valueLower === q) {
+      if (labelLower === matchQ || valueLower === matchQ) {
         scored.push({ item, score: 0 });
-      } else if (labelLower.startsWith(q) || valueLower.startsWith(q)) {
+      } else if (labelLower.startsWith(matchQ) || valueLower.startsWith(matchQ)) {
         scored.push({ item, score: 1 });
-      } else if (hay.includes(q)) {
+      } else if (hay.includes(matchQ)) {
         scored.push({ item, score: 2 });
       }
     }
-    scored.sort((a, b) => a.score - b.score || a.item.label.localeCompare(b.item.label, 'th'));
+    scored.sort((a, b) => {
+      if (a.score !== b.score) return a.score - b.score;
+      if (Boolean(a.item.pinned) !== Boolean(b.item.pinned)) {
+        return a.item.pinned ? -1 : 1;
+      }
+      if (dbTable === 'projects') {
+        return compareProjectsNewestFirst(a.item, b.item);
+      }
+      return a.item.label.localeCompare(b.item.label, 'th');
+    });
     return scored.slice(0, maxResults).map((s) => s.item);
-  }, [mergedOptions, stringValue, maxResults]);
+  }, [mergedOptions, stringValue, maxResults, isFiltering, dbTable]);
 
   // Compute floating portal position synchronously so dropdown never flashes or flies in
   const computeDropdownStyle = useCallback(() => {
@@ -418,12 +524,23 @@ export default function DbCombobox({
 
   const closeDropdown = useCallback(() => {
     hasUserTypedRef.current = false;
+    lastFetchedKeyRef.current = null;
+    setIsFiltering(false);
     setIsOpen(false);
     setActiveIndex(-1);
     setDropdownStyle(null);
   }, []);
 
-  const updateDropdownPosition = useCallback(() => {
+  const updateDropdownPosition = useCallback((e) => {
+    if (
+      e?.type === 'scroll' &&
+      dropdownRef.current &&
+      e?.target &&
+      (typeof Node === 'undefined' || e.target instanceof Node) &&
+      dropdownRef.current.contains(e.target)
+    ) {
+      return;
+    }
     const pos = computeDropdownStyle();
     if (!pos) return;
     if (pos.outOfView) {
@@ -462,6 +579,7 @@ export default function DbCombobox({
   const commitOption = useCallback(
     (opt) => {
       if (!opt || disabled) return;
+      setIsFiltering(false);
       onChange?.(opt.value);
       onSelectOption?.(opt);
       closeDropdown();
@@ -473,6 +591,8 @@ export default function DbCombobox({
     e.preventDefault();
     e.stopPropagation();
     if (disabled) return;
+    hasUserTypedRef.current = false;
+    setIsFiltering(false);
     onChange?.('');
     onSelectOption?.(null);
     setActiveIndex(-1);
@@ -549,6 +669,7 @@ export default function DbCombobox({
         onChange={(e) => {
           if (disabled) return;
           hasUserTypedRef.current = true;
+          setIsFiltering(true);
           onChange?.(e.target.value);
           openDropdown();
           setActiveIndex(-1);
@@ -628,9 +749,14 @@ export default function DbCombobox({
               style={activeStyle.maxHeight ? { maxHeight: activeStyle.maxHeight } : undefined}
               className="max-h-56 overflow-y-auto overscroll-contain divide-y divide-slate-100/80"
             >
-              {filteredOptions.length > 0 ? (
-                filteredOptions.map((opt, idx) => {
-                  const isSelected = opt.value.toLowerCase() === stringValue.trim().toLowerCase();
+              {filteredOptions.length > 0 ? (() => {
+                const activeCompareValue = (
+                  selectedValue !== undefined ? String(selectedValue ?? '') : stringValue
+                )
+                  .trim()
+                  .toLowerCase();
+                return filteredOptions.map((opt, idx) => {
+                  const isSelected = opt.value.toLowerCase() === activeCompareValue;
                   const isHighlighted = idx === activeIndex;
                   return (
                     <button
@@ -668,8 +794,8 @@ export default function DbCombobox({
                       )}
                     </button>
                   );
-                })
-              ) : (
+                });
+              })() : (
                 <div className="px-3.5 py-3 text-xs text-slate-500 flex items-center gap-2">
                   <Search aria-hidden="true" className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                   <span>{emptyText}</span>

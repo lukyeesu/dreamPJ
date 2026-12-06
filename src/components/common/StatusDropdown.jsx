@@ -151,7 +151,16 @@ export default function StatusDropdown({
   useLayoutEffect(() => {
     if (!isOpen) return;
 
-    const updatePosition = () => {
+    const updatePosition = (e) => {
+      if (
+        e?.type === 'scroll' &&
+        dropdownRef.current &&
+        e?.target &&
+        (typeof Node === 'undefined' || e.target instanceof Node) &&
+        dropdownRef.current.contains(e.target)
+      ) {
+        return;
+      }
       const nextStyle = computeDropdownStyle();
       if (!nextStyle) {
         closeDropdown();

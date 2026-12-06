@@ -69,7 +69,7 @@ export const EXPENSE_LEGACY_COLUMNS = 'id,project_id,category,detail,quantity,un
 export const EXPENSE_COLUMNS = 'id,project_id,category,detail,quantity,unit_price,price,item_date,is_voided,helper_staff_id,payout_status,settlement_id';
 export const LOCATION_COLUMNS = 'id,name,zone,gate_info,parking_height_limit,dock_contact_phone,default_map_link,loading_dock_map_link,delivery_tips,is_active';
 export const SHOP_SETTINGS_LEGACY_COLUMNS = 'id,shop_name,phone,email,address,line_id,facebook,instagram,tiktok,twitter,wechat,telegram,logo_url,theme_color,theme_mode,custom_color_value,drive_folders,reference_folder_id,assets_folder_id,slips_folder_id,line_bot_token,telegram_bot_token,telegram_chat_id,project_categories,expense_categories,deal_statuses,transport_statuses,updated_at';
-export const SHOP_SETTINGS_COLUMNS = 'id,shop_name,phone,email,address,line_id,facebook,instagram,tiktok,twitter,wechat,telegram,logo_url,theme_color,theme_mode,custom_color_value,drive_folders,reference_folder_id,assets_folder_id,slips_folder_id,line_bot_token,telegram_bot_token,telegram_chat_id,project_categories,expense_categories,deal_statuses,transport_statuses,payment_statuses,updated_at';
+export const SHOP_SETTINGS_COLUMNS = 'id,shop_name,phone,email,address,line_id,facebook,instagram,tiktok,twitter,wechat,telegram,logo_url,theme_color,theme_mode,custom_color_value,drive_folders,reference_folder_id,assets_folder_id,slips_folder_id,line_bot_token,telegram_bot_token,telegram_chat_id,project_categories,expense_categories,deal_statuses,transport_statuses,payment_statuses,studio3d_app_url,studio3d_media_script_url,updated_at';
 export const STAFF_LEGACY_COLUMNS = 'id,username,full_name,nickname,phone,email,citizen_id,birth_date,address,emergency_contact,role_id,is_active,profile_image_url,roles(id,name,label,code,allowed_pages)';
 export const STAFF_COLUMNS = 'id,username,full_name,nickname,phone,email,citizen_id,birth_date,address,emergency_contact,role_id,is_active,banned_until,is_banned_permanent,ban_reason,default_daily_wage,profile_image_url,roles(id,name,label,code,allowed_pages)';
 export const ROLE_COLUMNS = 'id,name,code,label,description,allowed_pages,can_edit_pricing,can_delete_project,can_borrow_tools,can_manage_users,is_system_role';
@@ -86,7 +86,7 @@ export const DEFAULT_PERMISSION_MATRIX = {
   admin: {
     label: 'แอดมิน (Admin)',
     code: '11',
-    allowed_pages: ['Home', 'Calendar', 'Plans', 'Checklists', 'Finance', 'Quotations', 'Inventory', 'Locations', 'Artists', 'Customers', 'Staff', 'Analytics', 'Settings'],
+    allowed_pages: ['Home', 'Calendar', 'Plans', 'Checklists', 'Studio3D', 'Finance', 'Quotations', 'Inventory', 'Locations', 'Artists', 'Customers', 'Staff', 'Analytics', 'Settings'],
     can_edit_pricing: true,
     can_delete_project: true,
     can_borrow_tools: true,
@@ -95,7 +95,7 @@ export const DEFAULT_PERMISSION_MATRIX = {
   technician: {
     label: 'ช่างจัดดอกไม้ (Technician)',
     code: '21',
-    allowed_pages: ['Home', 'Calendar', 'Plans', 'Checklists', 'Inventory', 'Locations', 'Artists'],
+    allowed_pages: ['Home', 'Calendar', 'Plans', 'Checklists', 'Studio3D', 'Inventory', 'Locations', 'Artists'],
     can_edit_pricing: false,
     can_delete_project: false,
     can_borrow_tools: true,
@@ -113,7 +113,7 @@ export const DEFAULT_PERMISSION_MATRIX = {
   accountant: {
     label: 'ฝ่ายบัญชี/การเงิน (Accountant)',
     code: '41',
-    allowed_pages: ['Home', 'Calendar', 'Plans', 'Finance', 'Quotations', 'Customers', 'Analytics'],
+    allowed_pages: ['Home', 'Calendar', 'Plans', 'Studio3D', 'Finance', 'Quotations', 'Customers', 'Analytics'],
     can_edit_pricing: true,
     can_delete_project: false,
     can_borrow_tools: false,
@@ -143,6 +143,22 @@ export const isMissingPaymentStatusesColumnError = (error) => {
     return !msg.trim() || msg.includes('payment_statuses');
   }
   return msg.includes('payment_statuses') && (
+    msg.includes('does not exist') ||
+    msg.includes('schema cache') ||
+    msg.includes('could not find')
+  );
+};
+
+export const isMissingStudio3DSettingsColumnError = (error) => {
+  if (!error) return false;
+  const msg = `${error.message || ''} ${error.details || ''} ${error.hint || ''}`.toLowerCase();
+  const hasStudio3DCol =
+    msg.includes('studio3d_app_url') ||
+    msg.includes('studio3d_media_script_url');
+  if (error.code === '42703' || error.code === 'PGRST204') {
+    return !msg.trim() || hasStudio3DCol;
+  }
+  return hasStudio3DCol && (
     msg.includes('does not exist') ||
     msg.includes('schema cache') ||
     msg.includes('could not find')
@@ -1422,7 +1438,11 @@ export async function loadSettingsFromSupabase() {
       client.from('roles').select(ROLE_COLUMNS)
     ]);
 
-    if (shopRes.error && isMissingPaymentStatusesColumnError(shopRes.error)) {
+    if (
+      shopRes.error &&
+      (isMissingPaymentStatusesColumnError(shopRes.error) ||
+        isMissingStudio3DSettingsColumnError(shopRes.error))
+    ) {
       shopRes = await client.from('shop_settings').select(SHOP_SETTINGS_LEGACY_COLUMNS).limit(1).maybeSingle();
     }
 
@@ -1490,6 +1510,10 @@ export async function loadSettingsFromSupabase() {
       dealStatuses: s.deal_statuses || null,
       transportStatuses: s.transport_statuses || null,
       paymentStatuses: Array.isArray(s.payment_statuses) && s.payment_statuses.length > 0 ? s.payment_statuses : null,
+      studio3d_app_url: s.studio3d_app_url || '',
+      studio3d_media_script_url: s.studio3d_media_script_url || '',
+      studio3dAppUrl: s.studio3d_app_url || '',
+      studio3dMediaScriptUrl: s.studio3d_media_script_url || '',
       appCredentials,
       roles: rolesRes.data || []
     };
@@ -1677,24 +1701,41 @@ export async function saveSettingsToSupabase(partialData) {
     if (Array.isArray(partialData.deal_statuses)) updatePayload.deal_statuses = partialData.deal_statuses;
     if (Array.isArray(partialData.transport_statuses)) updatePayload.transport_statuses = partialData.transport_statuses;
     if (Array.isArray(partialData.payment_statuses)) updatePayload.payment_statuses = partialData.payment_statuses;
+    if (partialData.studio3d_app_url !== undefined) updatePayload.studio3d_app_url = String(partialData.studio3d_app_url || '').trim();
+    if (partialData.studio3d_media_script_url !== undefined) updatePayload.studio3d_media_script_url = String(partialData.studio3d_media_script_url || '').trim();
 
     let localOnlyPaymentStatuses = false;
+    let localOnlyStudio3DSettings = false;
 
     if (Object.keys(updatePayload).length > 0) {
       let writeRes = existing?.id
         ? await client.from('shop_settings').update(updatePayload).eq('id', existing.id)
         : await client.from('shop_settings').insert([updatePayload]);
 
-      if (writeRes?.error && updatePayload.payment_statuses !== undefined && isMissingPaymentStatusesColumnError(writeRes.error)) {
-        delete updatePayload.payment_statuses;
-        localOnlyPaymentStatuses = true;
+      for (let retry = 0; retry < 2 && writeRes?.error; retry++) {
+        let stripped = false;
+        if (updatePayload.payment_statuses !== undefined && isMissingPaymentStatusesColumnError(writeRes.error)) {
+          delete updatePayload.payment_statuses;
+          localOnlyPaymentStatuses = true;
+          stripped = true;
+        }
+        if (
+          (updatePayload.studio3d_app_url !== undefined || updatePayload.studio3d_media_script_url !== undefined) &&
+          isMissingStudio3DSettingsColumnError(writeRes.error)
+        ) {
+          delete updatePayload.studio3d_app_url;
+          delete updatePayload.studio3d_media_script_url;
+          localOnlyStudio3DSettings = true;
+          stripped = true;
+        }
+        if (!stripped) break;
         if (Object.keys(updatePayload).length > 0) {
           writeRes = existing?.id
             ? await client.from('shop_settings').update(updatePayload).eq('id', existing.id)
             : await client.from('shop_settings').insert([updatePayload]);
-          if (writeRes?.error) throw new Error(writeRes.error.message || 'ไม่สามารถบันทึกการตั้งค่าลงฐานข้อมูลได้');
         } else {
           writeRes = null;
+          break;
         }
       }
 
@@ -1723,7 +1764,8 @@ export async function saveSettingsToSupabase(partialData) {
     return {
       success: true,
       saved: true,
-      ...(localOnlyPaymentStatuses ? { localOnlyPaymentStatuses: true } : {})
+      ...(localOnlyPaymentStatuses ? { localOnlyPaymentStatuses: true } : {}),
+      ...(localOnlyStudio3DSettings ? { localOnlyStudio3DSettings: true } : {})
     };
   } catch (err) {
     console.error('Error saving settings to Supabase:', err);
