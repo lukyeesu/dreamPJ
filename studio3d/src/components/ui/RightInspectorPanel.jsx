@@ -54,6 +54,7 @@ import {
   wattsToLumens,
   resolveLightWatts,
   isTableShape,
+  resolveTablePartDimensions,
   PRIMITIVE_SHAPES,
   SURFACE_FINISH_TYPES,
   SURFACE_FINISH_COLOR_PRESETS,
@@ -107,6 +108,40 @@ const TABLE_SHORT_LABELS = {
   table_nordic_shelf: '3 ขา มีชั้นวาง',
   table_curved_vase: 'ขาโค้ง',
 };
+
+function buildScaledTableProps(props, factor) {
+  const dims = resolveTablePartDimensions(props.shape, props);
+  const clampScaled = (val, min, max) => roundCm(Math.min(max, Math.max(min, val)), 1);
+  const isSet = (val) => val != null && Number.isFinite(Number(val));
+  const nextPatch = {
+    diameterCm: clampScaled(dims.diameterCm * factor, 20, 160),
+    heightCm: clampScaled(dims.heightCm * factor, 20, 220),
+  };
+  if (isSet(props.topThicknessCm)) {
+    nextPatch.topThicknessCm = clampScaled(Number(props.topThicknessCm) * factor, 1, 10);
+  }
+  if (isSet(props.legHeightCm)) {
+    nextPatch.legHeightCm = clampScaled(Number(props.legHeightCm) * factor, 10, 140);
+  }
+  if (isSet(props.stemThicknessCm)) {
+    nextPatch.stemThicknessCm = clampScaled(Number(props.stemThicknessCm) * factor, 2, 28);
+  }
+  if (isSet(props.baseDiameterCm)) {
+    nextPatch.baseDiameterCm = clampScaled(Number(props.baseDiameterCm) * factor, 14, 140);
+  }
+  if (isSet(props.baseHeightCm)) {
+    nextPatch.baseHeightCm = clampScaled(
+      Number(props.baseHeightCm) * factor,
+      dims.baseContributesToHeight ? 2 : 10,
+      dims.baseContributesToHeight ? 110 : 130
+    );
+  }
+  nextPatch.heightCm = resolveTablePartDimensions(props.shape, {
+    ...props,
+    ...nextPatch,
+  }).heightCm;
+  return nextPatch;
+}
 
 const SURFACE_FINISH_SWATCH_STYLES = {
   glossy: {
@@ -812,6 +847,7 @@ export default function RightInspectorPanel({
   const [proportionalCakeBase, setProportionalCakeBase] = useState(true);
   const [lightModePref, setLightModePref] = useState(null);
   const [backlitModePref, setBacklitModePref] = useState(null);
+  const [activeTablePartTab, setActiveTablePartTab] = useState('top'); // 'top' | 'leg' | 'base'
 
   useEffect(() => {
     setLightModePref(null);
@@ -2022,16 +2058,17 @@ export default function RightInspectorPanel({
                       bloomScale: Math.max(0.45, roundCm((Number(props.bloomScale) || 1) * factor, 2)),
                     });
                   } else if (selectedObj.type === 'primitive') {
-                    if (props.shape === 'cylinder' || isTableShape(props.shape)) {
-                      const isTable = isTableShape(props.shape);
+                    if (isTableShape(props.shape)) {
+                      updateObjectProps(selectedObj.id, buildScaledTableProps(props, factor));
+                    } else if (props.shape === 'cylinder') {
                       updateObjectProps(selectedObj.id, {
                         diameterCm: Math.max(
-                          isTable ? 20 : 8,
-                          roundCm((Number(props.diameterCm) || (isTable ? 60 : 50)) * factor, 1)
+                          8,
+                          roundCm((Number(props.diameterCm) || 50) * factor, 1)
                         ),
                         heightCm: Math.max(
-                          isTable ? 25 : 5,
-                          roundCm((Number(props.heightCm) || (isTable ? 73 : 75)) * factor, 1)
+                          5,
+                          roundCm((Number(props.heightCm) || 75) * factor, 1)
                         ),
                       });
                     } else if (props.shape === 'carpet') {
@@ -2078,16 +2115,17 @@ export default function RightInspectorPanel({
                       bloomScale: Math.min(2.2, roundCm((Number(props.bloomScale) || 1) * factor, 2)),
                     });
                   } else if (selectedObj.type === 'primitive') {
-                    if (props.shape === 'cylinder' || isTableShape(props.shape)) {
-                      const isTable = isTableShape(props.shape);
+                    if (isTableShape(props.shape)) {
+                      updateObjectProps(selectedObj.id, buildScaledTableProps(props, factor));
+                    } else if (props.shape === 'cylinder') {
                       updateObjectProps(selectedObj.id, {
                         diameterCm: Math.min(
-                          isTable ? 160 : 400,
-                          roundCm((Number(props.diameterCm) || (isTable ? 60 : 50)) * factor, 1)
+                          400,
+                          roundCm((Number(props.diameterCm) || 50) * factor, 1)
                         ),
                         heightCm: Math.min(
-                          isTable ? 150 : 400,
-                          roundCm((Number(props.heightCm) || (isTable ? 73 : 75)) * factor, 1)
+                          400,
+                          roundCm((Number(props.heightCm) || 75) * factor, 1)
                         ),
                       });
                     } else if (props.shape === 'carpet') {
@@ -3149,12 +3187,48 @@ export default function RightInspectorPanel({
         {selectedObj.type === 'primitive'
           ? (() => {
               const isTable = isTableShape(props.shape);
+              const tableDims = isTable
+                ? resolveTablePartDimensions(props.shape, props)
+                : null;
+              const presetDef = isTable
+                ? (
+                    TABLE_PRESET_LIST.find((p) => p.id === props.shape) ||
+                    TABLE_PRESET_LIST[0]
+                  ).defaultProps
+                : null;
               const activeFinish = props.surfaceFinish || 'glossy';
               const activeFinishSpec =
                 SURFACE_FINISH_TYPES.find((f) => f.id === activeFinish) ||
                 SURFACE_FINISH_TYPES[0];
-              const finishColorPresets =
-                SURFACE_FINISH_COLOR_PRESETS[activeFinish] ||
+              const baseTabLabel =
+                props.shape === 'table_nordic_shelf'
+                  ? 'ฐาน/ชั้นวาง'
+                  : props.shape === 'table_curved_vase'
+                    ? 'ฐาน/เอวโค้ง'
+                    : 'ฐานโต๊ะ';
+              const tablePartTabs = [
+                { id: 'top', label: 'หน้าบานโต๊ะ' },
+                { id: 'leg', label: 'ขา/เสาโต๊ะ' },
+                { id: 'base', label: baseTabLabel },
+              ];
+              const isSeparateMaterials = Boolean(props.separatePartMaterials);
+              const partFieldMap = {
+                top: { finishKey: 'topFinish', colorKey: 'topColor', label: 'หน้าบานโต๊ะ' },
+                leg: { finishKey: 'legFinish', colorKey: 'legColor', label: 'ขา/เสาโต๊ะ' },
+                base: { finishKey: 'baseFinish', colorKey: 'baseColor', label: baseTabLabel },
+              };
+              const activePartMeta = partFieldMap[activeTablePartTab] || partFieldMap.top;
+              const editingFinishKey = isSeparateMaterials
+                ? activePartMeta.finishKey
+                : 'surfaceFinish';
+              const editingColorKey = isSeparateMaterials
+                ? activePartMeta.colorKey
+                : 'color';
+              const editingFinish =
+                props[editingFinishKey] || props.surfaceFinish || 'glossy';
+              const editingColor = props[editingColorKey] || props.color || '#ffffff';
+              const editingColorPresets =
+                SURFACE_FINISH_COLOR_PRESETS[editingFinish] ||
                 SURFACE_FINISH_COLOR_PRESETS.glossy;
 
               return (
@@ -3178,6 +3252,11 @@ export default function RightInspectorPanel({
                                     shape: tablePreset.id,
                                     diameterCm: tablePreset.defaultProps.diameterCm,
                                     heightCm: tablePreset.defaultProps.heightCm,
+                                    topThicknessCm: undefined,
+                                    legHeightCm: undefined,
+                                    stemThicknessCm: undefined,
+                                    baseDiameterCm: undefined,
+                                    baseHeightCm: undefined,
                                   });
                                   if (TABLE_DEFAULT_LABEL_SET.has(selectedObj.name)) {
                                     updateObject(selectedObj.id, {
@@ -3198,121 +3277,325 @@ export default function RightInspectorPanel({
                         </div>
                       </div>
 
-                      {/* Table Dimensions */}
-                      <div className="space-y-2">
-                        <div className="grid grid-cols-2 gap-2">
-                          <NumberStepper
-                            label="เส้นผ่านศูนย์กลาง Ø (ซม.)"
-                            value={props.diameterCm}
-                            step={2}
-                            min={20}
-                            max={160}
-                            onChange={(diameterCm, meta) =>
-                              updateObjectProps(
-                                selectedObj.id,
-                                { diameterCm },
-                                { recordHistory: !meta?.continuous }
-                              )
-                            }
-                          />
-                          <NumberStepper
-                            label="ความสูง (ซม.)"
-                            value={props.heightCm}
-                            step={2}
-                            min={25}
-                            max={150}
-                            onChange={(heightCm, meta) =>
-                              updateObjectProps(
-                                selectedObj.id,
-                                { heightCm },
-                                { recordHistory: !meta?.continuous }
-                              )
-                            }
-                          />
-                        </div>
-                        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-sky-400/25 bg-sky-500/10 px-2.5 py-1.5 text-[11px]">
+                      {/* Summary Bar + Reset Button */}
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-sky-400/25 bg-sky-500/10 px-2.5 py-1.5 text-[11px]">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <span className="font-semibold tabular-nums text-sky-200">
-                            Ø{roundCm(props.diameterCm || 60, 0)} × สูง{' '}
-                            {roundCm(props.heightCm || 73, 0)} ซม.
+                            Ø{roundCm(tableDims.diameterCm, 0)} × รวมสูง{' '}
+                            {roundCm(tableDims.heightCm, 0)} ซม.
                           </span>
-                          <span className="font-medium text-emerald-200">
-                            {activeFinishSpec.label}
+                          <span
+                            className={
+                              isSeparateMaterials
+                                ? 'rounded-md border border-violet-400/35 bg-violet-500/20 px-1.5 py-0.5 text-[10px] font-medium text-violet-200'
+                                : 'text-[10px] font-medium text-emerald-200'
+                            }
+                          >
+                            {isSeparateMaterials ? 'แยก 3 ส่วน' : activeFinishSpec.label}
                           </span>
                         </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateObjectProps(selectedObj.id, {
+                              diameterCm: presetDef.diameterCm,
+                              heightCm: presetDef.heightCm,
+                              topThicknessCm: undefined,
+                              legHeightCm: undefined,
+                              stemThicknessCm: undefined,
+                              baseDiameterCm: undefined,
+                              baseHeightCm: undefined,
+                            })
+                          }
+                          className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-white/12 bg-black/30 px-2 text-[10px] font-semibold text-slate-200 transition-colors hover:border-violet-400/45 hover:bg-violet-500/20 hover:text-white"
+                          title="คืนค่าสัดส่วนมาตรฐานของทรงโต๊ะนี้"
+                        >
+                          <RotateCcw className="h-3 w-3" />
+                          <span>รีเซ็ตสัดส่วน</span>
+                        </button>
                       </div>
 
-                      {/* Surface Finish / Texture (2x2) */}
-                      <div className="space-y-1.5">
-                        <span className="block text-[11px] font-medium text-slate-300">
-                          พื้นผิว / Texture
-                        </span>
-                        <div className="grid grid-cols-2 gap-1.5">
-                          {SURFACE_FINISH_TYPES.map((finish) => {
-                            const active = activeFinish === finish.id;
+                      {/* 3-Segment Part Tab Bar */}
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-3 gap-1 rounded-xl border border-white/10 bg-black/25 p-1">
+                          {tablePartTabs.map((tab) => {
+                            const active = activeTablePartTab === tab.id;
                             return (
                               <button
-                                key={finish.id}
+                                key={tab.id}
                                 type="button"
-                                onClick={() =>
-                                  updateObjectProps(selectedObj.id, {
-                                    surfaceFinish: finish.id,
-                                  })
-                                }
-                                className={`flex min-h-[38px] items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left text-[11px] font-medium transition-colors ${
+                                onClick={() => setActiveTablePartTab(tab.id)}
+                                className={`flex h-8 items-center justify-center rounded-lg px-1.5 text-[11px] font-semibold transition-colors ${
                                   active
-                                    ? 'border-violet-400 bg-violet-600/25 text-white'
-                                    : 'border-white/8 bg-black/25 text-slate-300 hover:border-white/20 hover:text-white'
+                                    ? 'bg-violet-600 text-white shadow-sm'
+                                    : 'text-slate-300 hover:bg-white/10 hover:text-white'
                                 }`}
                               >
-                                <span
-                                  className="h-5 w-5 shrink-0 rounded-md border border-white/15"
-                                  style={SURFACE_FINISH_SWATCH_STYLES[finish.id]}
-                                />
-                                <span className="truncate">{finish.shortLabel || finish.label}</span>
+                                <span className="truncate">{tab.label}</span>
                               </button>
                             );
                           })}
                         </div>
+
+                        {/* Active Part Dimension Controls */}
+                        {activeTablePartTab === 'top' ? (
+                          <div className="grid grid-cols-2 gap-2">
+                            <NumberStepper
+                              label="เส้นผ่านศูนย์กลาง Ø (ซม.)"
+                              value={tableDims.diameterCm}
+                              step={2}
+                              min={20}
+                              max={160}
+                              onChange={(diameterCm, meta) =>
+                                updateObjectProps(
+                                  selectedObj.id,
+                                  { diameterCm },
+                                  { recordHistory: !meta?.continuous }
+                                )
+                              }
+                            />
+                            <NumberStepper
+                              label="ความหนาหน้าโต๊ะ (ซม.)"
+                              value={tableDims.topThicknessCm}
+                              step={0.5}
+                              min={1}
+                              max={10}
+                              onChange={(topThicknessCm, meta) =>
+                                updateObjectProps(
+                                  selectedObj.id,
+                                  {
+                                    topThicknessCm,
+                                    legHeightCm: tableDims.legHeightCm,
+                                    ...(tableDims.baseContributesToHeight
+                                      ? { baseHeightCm: tableDims.baseHeightCm }
+                                      : {}),
+                                    heightCm: roundCm(
+                                      (tableDims.baseContributesToHeight
+                                        ? tableDims.baseHeightCm
+                                        : 0) +
+                                        tableDims.legHeightCm +
+                                        topThicknessCm,
+                                      1
+                                    ),
+                                  },
+                                  { recordHistory: !meta?.continuous }
+                                )
+                              }
+                            />
+                          </div>
+                        ) : activeTablePartTab === 'leg' ? (
+                          <div className="grid grid-cols-2 gap-2">
+                            <NumberStepper
+                              label="ความสูงขา/เสา (ซม.)"
+                              value={tableDims.legHeightCm}
+                              step={2}
+                              min={10}
+                              max={140}
+                              onChange={(legHeightCm, meta) =>
+                                updateObjectProps(
+                                  selectedObj.id,
+                                  {
+                                    legHeightCm,
+                                    ...(tableDims.baseContributesToHeight
+                                      ? { baseHeightCm: tableDims.baseHeightCm }
+                                      : {}),
+                                    topThicknessCm: tableDims.topThicknessCm,
+                                    heightCm: roundCm(
+                                      (tableDims.baseContributesToHeight
+                                        ? tableDims.baseHeightCm
+                                        : 0) +
+                                        legHeightCm +
+                                        tableDims.topThicknessCm,
+                                      1
+                                    ),
+                                  },
+                                  { recordHistory: !meta?.continuous }
+                                )
+                              }
+                            />
+                            <NumberStepper
+                              label="ความหนา/ขนาดขา (ซม.)"
+                              value={tableDims.stemThicknessCm}
+                              step={0.5}
+                              min={2}
+                              max={28}
+                              onChange={(stemThicknessCm, meta) =>
+                                updateObjectProps(
+                                  selectedObj.id,
+                                  { stemThicknessCm },
+                                  { recordHistory: !meta?.continuous }
+                                )
+                              }
+                            />
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-2 gap-2">
+                            <NumberStepper
+                              label="ขนาดฐาน / กางขา Ø (ซม.)"
+                              value={tableDims.baseDiameterCm}
+                              step={2}
+                              min={14}
+                              max={140}
+                              onChange={(baseDiameterCm, meta) =>
+                                updateObjectProps(
+                                  selectedObj.id,
+                                  { baseDiameterCm },
+                                  { recordHistory: !meta?.continuous }
+                                )
+                              }
+                            />
+                            <NumberStepper
+                              label={
+                                props.shape === 'table_nordic_shelf'
+                                  ? 'ความสูงชั้นวาง (ซม.)'
+                                  : props.shape === 'table_curved_vase'
+                                    ? 'ความสูงเอวขาโค้ง (ซม.)'
+                                    : 'ความสูงฐาน (ซม.)'
+                              }
+                              value={tableDims.baseHeightCm}
+                              step={1}
+                              min={tableDims.baseContributesToHeight ? 2 : 10}
+                              max={
+                                tableDims.baseContributesToHeight
+                                  ? 110
+                                  : Math.max(12, Math.floor(tableDims.legHeightCm - 8))
+                              }
+                              onChange={(baseHeightCm, meta) =>
+                                updateObjectProps(
+                                  selectedObj.id,
+                                  tableDims.baseContributesToHeight
+                                    ? {
+                                        baseHeightCm,
+                                        legHeightCm: tableDims.legHeightCm,
+                                        topThicknessCm: tableDims.topThicknessCm,
+                                        heightCm: roundCm(
+                                          baseHeightCm +
+                                            tableDims.legHeightCm +
+                                            tableDims.topThicknessCm,
+                                          1
+                                        ),
+                                      }
+                                    : { baseHeightCm },
+                                  { recordHistory: !meta?.continuous }
+                                )
+                              }
+                            />
+                          </div>
+                        )}
                       </div>
 
-                      {/* Table Color Picker + 6 Quick Swatches */}
-                      <div className="space-y-2">
-                        <ColorSwatchInput
-                          label="สีชิ้นงาน (ปรับโทนสีได้อิสระ)"
-                          value={props.color || '#ffffff'}
-                          onChange={(color, meta) =>
-                            updateObjectProps(
-                              selectedObj.id,
-                              { color },
-                              { recordHistory: !meta?.continuous }
-                            )
-                          }
+                      {/* Surface Finish & Color Section (Unified OR Per-Part) */}
+                      <div className="space-y-2.5 border-t border-white/8 pt-2.5">
+                        <ToggleRow
+                          label="แยกสี / พื้นผิวแต่ละส่วน"
+                          checked={isSeparateMaterials}
+                          onChange={(nextChecked) => {
+                            if (nextChecked) {
+                              const baseFinish = props.surfaceFinish || 'glossy';
+                              const baseColor = props.color || '#ffffff';
+                              updateObjectProps(selectedObj.id, {
+                                separatePartMaterials: true,
+                                topFinish: props.topFinish || baseFinish,
+                                legFinish: props.legFinish || baseFinish,
+                                baseFinish: props.baseFinish || baseFinish,
+                                topColor: props.topColor || baseColor,
+                                legColor: props.legColor || baseColor,
+                                baseColor: props.baseColor || baseColor,
+                              });
+                            } else {
+                              updateObjectProps(selectedObj.id, {
+                                separatePartMaterials: false,
+                              });
+                            }
+                          }}
                         />
-                        <div className="grid grid-cols-6 gap-1.5">
-                          {finishColorPresets.map((preset) => {
-                            const isSelectedColor =
-                              String(props.color || '').toLowerCase() ===
-                              preset.color.toLowerCase();
-                            return (
-                              <button
-                                key={`${activeFinish}-${preset.color}`}
-                                type="button"
-                                title={preset.label}
-                                aria-label={preset.label}
-                                onClick={() =>
-                                  updateObjectProps(selectedObj.id, {
-                                    color: preset.color,
-                                  })
-                                }
-                                className={`h-7 w-full rounded-lg border transition-all ${
-                                  isSelectedColor
-                                    ? 'border-white/80 ring-2 ring-violet-400 ring-offset-1 ring-offset-[#1a1622]'
-                                    : 'border-white/15 hover:scale-105 hover:border-white/40'
-                                }`}
-                                style={{ backgroundColor: preset.color }}
-                              />
-                            );
-                          })}
+
+                        {isSeparateMaterials ? (
+                          <div className="flex items-center gap-1.5 rounded-lg border border-violet-400/35 bg-violet-500/15 px-2.5 py-1.5 text-[11px] font-medium text-violet-200">
+                            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-violet-400" />
+                            <span>กำลังปรับสี/พื้นผิว: {activePartMeta.label}</span>
+                          </div>
+                        ) : null}
+
+                        {/* Surface Finish / Texture (2x2) */}
+                        <div className="space-y-1.5">
+                          <span className="block text-[11px] font-medium text-slate-300">
+                            พื้นผิว / Texture
+                          </span>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {SURFACE_FINISH_TYPES.map((finish) => {
+                              const active = editingFinish === finish.id;
+                              return (
+                                <button
+                                  key={finish.id}
+                                  type="button"
+                                  onClick={() =>
+                                    updateObjectProps(selectedObj.id, {
+                                      [editingFinishKey]: finish.id,
+                                    })
+                                  }
+                                  className={`flex min-h-[38px] items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left text-[11px] font-medium transition-colors ${
+                                    active
+                                      ? 'border-violet-400 bg-violet-600/25 text-white'
+                                      : 'border-white/8 bg-black/25 text-slate-300 hover:border-white/20 hover:text-white'
+                                  }`}
+                                >
+                                  <span
+                                    className="h-5 w-5 shrink-0 rounded-md border border-white/15"
+                                    style={SURFACE_FINISH_SWATCH_STYLES[finish.id]}
+                                  />
+                                  <span className="truncate">
+                                    {finish.shortLabel || finish.label}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* Table Color Picker + 6 Quick Swatches */}
+                        <div className="space-y-2">
+                          <ColorSwatchInput
+                            label={
+                              isSeparateMaterials
+                                ? `สี${activePartMeta.label} (ปรับโทนสีได้อิสระ)`
+                                : 'สีชิ้นงาน (ปรับโทนสีได้อิสระ)'
+                            }
+                            value={editingColor}
+                            onChange={(nextColor, meta) =>
+                              updateObjectProps(
+                                selectedObj.id,
+                                { [editingColorKey]: nextColor },
+                                { recordHistory: !meta?.continuous }
+                              )
+                            }
+                          />
+                          <div className="grid grid-cols-6 gap-1.5">
+                            {editingColorPresets.map((preset) => {
+                              const isSelectedColor =
+                                String(editingColor || '').toLowerCase() ===
+                                preset.color.toLowerCase();
+                              return (
+                                <button
+                                  key={`${editingFinishKey}-${editingFinish}-${preset.color}`}
+                                  type="button"
+                                  title={preset.label}
+                                  aria-label={preset.label}
+                                  onClick={() =>
+                                    updateObjectProps(selectedObj.id, {
+                                      [editingColorKey]: preset.color,
+                                    })
+                                  }
+                                  className={`h-7 w-full rounded-lg border transition-all ${
+                                    isSelectedColor
+                                      ? 'border-white/80 ring-2 ring-violet-400 ring-offset-1 ring-offset-[#1a1622]'
+                                      : 'border-white/15 hover:scale-105 hover:border-white/40'
+                                  }`}
+                                  style={{ backgroundColor: preset.color }}
+                                />
+                              );
+                            })}
+                          </div>
                         </div>
                       </div>
                     </div>

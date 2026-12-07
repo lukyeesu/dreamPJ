@@ -438,7 +438,7 @@ export default function PricingSummaryModal({
 
   return (
     <div
-      className="fixed inset-0 z-[75] flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      className="fixed inset-0 z-[75] flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-4"
       onClick={onClose}
     >
       <div
@@ -446,10 +446,10 @@ export default function PricingSummaryModal({
         aria-modal="true"
         aria-labelledby={titleId}
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl border border-white/12 bg-[#181522] shadow-2xl sm:max-h-[88dvh] sm:rounded-2xl"
+        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/12 bg-[#181522] shadow-2xl sm:max-h-[88dvh]"
       >
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 px-4 py-3.5 sm:px-5 sm:py-4">
           <div className="min-w-0">
             <h2 id={titleId} className="text-base font-bold text-white">
               สรุปขนาดและประเมินราคาชิ้นงาน
@@ -469,11 +469,11 @@ export default function PricingSummaryModal({
         </div>
 
         {/* Scrollable Content */}
-        <div className="studio-scroll flex-1 space-y-4 overflow-y-auto px-5 py-4">
+        <div className="studio-scroll flex-1 space-y-4 overflow-y-auto px-4 py-3.5 sm:px-5 sm:py-4">
           {/* 3 KPI Cards */}
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-2.5">
             {/* Overall Dimensions */}
-            <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3.5">
+            <div className="col-span-2 rounded-2xl border border-white/10 bg-white/[0.04] p-3 sm:col-span-1 sm:p-3.5">
               <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
                 <Ruler className="h-3.5 w-3.5 text-sky-300" />
                 <span>ขนาดรวมบูธ (กว้าง×สูง×ลึก)</span>
@@ -485,24 +485,24 @@ export default function PricingSummaryModal({
             </div>
 
             {/* Production Cost */}
-            <div className="rounded-2xl border border-emerald-400/30 bg-emerald-500/12 p-3.5">
+            <div className="rounded-2xl border border-emerald-400/30 bg-emerald-500/12 p-3 sm:p-3.5">
               <div className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-200/90">
                 <Wallet className="h-3.5 w-3.5 text-emerald-300" />
                 <span>ค่าชิ้นงานและจัดทำ (ประเมิน)</span>
               </div>
-              <div className="mt-1.5 text-xl font-bold text-emerald-300">
+              <div className="mt-1.5 text-lg font-bold tabular-nums text-emerald-300 sm:text-xl">
                 {formatBaht(summary.productionTotal)}
               </div>
             </div>
 
             {/* Banknote Cash Total (Strictly Separated) */}
-            <div className="rounded-2xl border border-amber-400/30 bg-amber-500/12 p-3.5">
+            <div className="rounded-2xl border border-amber-400/30 bg-amber-500/12 p-3 sm:p-3.5">
               <div className="flex items-center gap-1.5 text-[11px] font-medium text-amber-200/90">
                 <Banknote className="h-3.5 w-3.5 text-amber-300" />
                 <span>ยอดธนบัตรในเค้กเงิน (ไม่รวมในค่าทำ)</span>
               </div>
-              <div className="mt-1.5 flex items-baseline gap-2">
-                <span className="text-xl font-bold text-amber-200">
+              <div className="mt-1.5 flex flex-wrap items-baseline gap-2">
+                <span className="text-lg font-bold tabular-nums text-amber-200 sm:text-xl">
                   {formatBaht(summary.banknoteTotal)}
                 </span>
                 {summary.banknoteCount > 0 ? (
@@ -878,11 +878,11 @@ export default function PricingSummaryModal({
         </div>
 
         {/* Pinned Footer with Equal-Height h-11 Buttons */}
-        <div className="flex shrink-0 items-center gap-2.5 border-t border-white/10 bg-[#13101a] px-5 pt-3.5 pb-safe sm:pb-3.5">
+        <div className="flex shrink-0 items-center gap-2.5 border-t border-white/10 bg-[#13101a] px-4 py-3 sm:px-5 sm:py-3.5">
           <button
             type="button"
             onClick={onClose}
-            className="h-11 flex-1 rounded-xl border border-white/12 bg-white/5 px-4 text-sm font-semibold text-slate-200 transition-colors hover:bg-white/10 sm:flex-none sm:min-w-[120px]"
+            className="h-11 min-w-[80px] shrink-0 rounded-xl border border-white/12 bg-white/5 px-3.5 text-sm font-semibold text-slate-200 transition-colors hover:bg-white/10 sm:min-w-[120px] sm:px-4"
           >
             ปิด
           </button>

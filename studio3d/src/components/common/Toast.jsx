@@ -85,7 +85,7 @@ export default function Toast({ toasts = [], toast = null, onDismiss }) {
     <div
       aria-live="polite"
       aria-atomic="true"
-      className="pointer-events-none fixed left-1/2 top-16 z-[70] flex -translate-x-1/2 flex-col items-center gap-2 px-3 lg:top-[4.25rem]"
+      className="pointer-events-none fixed left-1/2 top-[8.4rem] z-[70] flex -translate-x-1/2 flex-col items-center gap-2 px-3 lg:top-[4.25rem]"
     >
       {list.map((item) => (
         <ToastItem key={item.id} item={item} onDismiss={onDismiss} />

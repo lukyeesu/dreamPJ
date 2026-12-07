@@ -35,7 +35,7 @@ export function ModalShell({
   return createPortal(
     <div
       style={{ zIndex }}
-      className="fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-4 pt-[calc(1rem+env(safe-area-inset-top,0px))] sm:pt-4"
+      className="fixed inset-0 flex items-center justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] sm:py-4"
     >
       <div
         aria-hidden="true"
@@ -49,10 +49,10 @@ export function ModalShell({
         aria-labelledby={title ? titleId : undefined}
         aria-describedby={subtitle ? subtitleId : undefined}
         tabIndex={-1}
-        className={`relative z-10 w-full ${size} max-h-[92dvh] bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-100 flex flex-col overflow-hidden outline-none modal-animate-in`}
+        className={`relative z-10 w-full ${size} max-h-[calc(100dvh-1.5rem)] sm:max-h-[92dvh] bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-100 flex flex-col overflow-hidden outline-none modal-animate-in`}
       >
         {hasHeader && (
-          <div className="flex items-start justify-between gap-3 px-5 sm:px-6 pt-4 pb-3.5 border-b border-slate-100 shrink-0">
+          <div className="flex items-start justify-between gap-3 px-4 sm:px-6 pt-3.5 pb-3 sm:pt-4 sm:pb-3.5 border-b border-slate-100 shrink-0">
             <div className="min-w-0 flex-1">
               {title && (
                 <h2
@@ -87,16 +87,12 @@ export function ModalShell({
           </div>
         )}
 
-        <div
-          className={`flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 sm:px-6 py-4 ${
-            footer ? '' : 'pb-[max(1rem,env(safe-area-inset-bottom))]'
-          }`}
-        >
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-3.5 sm:py-4">
           {children}
         </div>
 
         {footer && (
-          <div className="px-4 py-3 sm:px-6 sm:py-3.5 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:pb-3.5 border-t border-slate-100 bg-white shrink-0">
+          <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-slate-100 bg-white shrink-0">
             {footer}
           </div>
         )}

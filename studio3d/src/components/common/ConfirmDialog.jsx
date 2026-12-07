@@ -45,7 +45,7 @@ export default function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-end justify-center bg-black/70 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-4"
       onClick={onCancel}
     >
       <div
@@ -54,7 +54,7 @@ export default function ConfirmDialog({
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
         onClick={(e) => e.stopPropagation()}
-        className="flex w-full max-w-md flex-col overflow-hidden rounded-t-3xl border border-white/10 bg-[#191622] shadow-2xl sm:rounded-2xl"
+        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#191622] shadow-2xl"
       >
         <div className="flex items-start gap-3.5 px-5 pt-5 pb-4">
           <div
@@ -89,7 +89,7 @@ export default function ConfirmDialog({
           </button>
         </div>
 
-        <div className="flex items-center gap-2.5 border-t border-white/10 bg-[#14111b] px-5 pt-3.5 pb-safe sm:pb-3.5">
+        <div className="flex items-center gap-2.5 border-t border-white/10 bg-[#14111b] px-5 py-3.5">
           <button
             type="button"
             onClick={onCancel}

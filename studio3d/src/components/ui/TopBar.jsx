@@ -23,6 +23,8 @@ import {
   LightbulbOff,
   Save,
   Loader2,
+  MoreHorizontal,
+  X,
 } from 'lucide-react';
 import { useSceneStore } from '../../store/useSceneStore.js';
 import VenueScenePickerButton from './VenueScenePickerButton.jsx';
@@ -123,11 +125,13 @@ export default function TopBar({
     );
 
   const [templateMenuOpen, setTemplateMenuOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [editingTitle, setEditingTitle] = useState(false);
   const [draftCode, setDraftCode] = useState(meta?.sceneCode || '0001');
   const [draftTitle, setDraftTitle] = useState(meta?.title || '');
 
   const menuRef = useRef(null);
+  const mobileMenuRef = useRef(null);
 
   useEffect(() => {
     setDraftCode(meta?.sceneCode || '0001');
@@ -152,6 +156,24 @@ export default function TopBar({
     };
   }, [templateMenuOpen]);
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return undefined;
+    const handleOutside = (e) => {
+      if (mobileMenuRef.current && !mobileMenuRef.current.contains(e.target)) {
+        setMobileMenuOpen(false);
+      }
+    };
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [mobileMenuOpen]);
+
   const handleBack = () => {
     if (typeof window === 'undefined') return;
     const safeReturnUrl = resolveSafeReturnUrl(returnUrl);
@@ -170,14 +192,14 @@ export default function TopBar({
   };
 
   return (
-    <header className="relative z-40 flex h-12 shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-[#16131e]/95 px-2.5 backdrop-blur-xl lg:h-14 lg:px-3.5">
+    <header className="relative z-40 flex h-12 shrink-0 items-center justify-between gap-1.5 border-b border-white/10 bg-[#16131e]/95 px-2 backdrop-blur-xl sm:gap-2 sm:px-2.5 lg:h-14 lg:px-3.5">
       {/* Left Section: Back + Editable Title + Template Switcher */}
-      <div className="flex min-w-0 items-center gap-1.5 lg:gap-2">
+      <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden sm:flex-none sm:overflow-visible lg:gap-2">
         <button
           type="button"
           onClick={handleBack}
           title="กลับไปหน้าหลัก"
-          className="flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-2 text-xs font-medium text-slate-200 transition-colors hover:bg-white/10 hover:text-white lg:px-2.5"
+          className="flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/5 text-xs font-medium text-slate-200 transition-colors hover:bg-white/10 hover:text-white sm:w-auto sm:px-2 lg:px-2.5"
         >
           <ArrowLeft className="h-4 w-4 shrink-0" />
           <span className="hidden sm:inline">กลับ</span>
@@ -185,7 +207,7 @@ export default function TopBar({
 
         {/* Editable Scene Code & Title Chip */}
         {editingTitle ? (
-          <div className="flex items-center gap-1 rounded-xl border border-violet-400/40 bg-[#221e2e] px-1.5 py-1">
+          <div className="absolute inset-0 z-50 flex items-center gap-1.5 bg-[#16131e] px-2 sm:static sm:inset-auto sm:z-auto sm:rounded-xl sm:border sm:border-violet-400/40 sm:bg-[#221e2e] sm:px-1.5 sm:py-1">
             <input
               type="text"
               value={draftCode}
@@ -195,7 +217,7 @@ export default function TopBar({
                 if (e.key === 'Escape') setEditingTitle(false);
               }}
               aria-label="รหัสงาน"
-              className="w-12 rounded-md bg-black/30 px-1.5 py-0.5 text-xs font-semibold text-violet-200 outline-none"
+              className="h-8 w-14 shrink-0 rounded-lg bg-black/35 px-2 text-xs font-semibold text-violet-200 outline-none sm:h-auto sm:w-12 sm:rounded-md sm:px-1.5 sm:py-0.5"
               placeholder="0001"
             />
             <input
@@ -208,16 +230,24 @@ export default function TopBar({
               }}
               autoFocus
               aria-label="ชื่อโปรเจกต์"
-              className="w-28 rounded-md bg-black/30 px-1.5 py-0.5 text-xs text-white outline-none sm:w-40"
+              className="h-8 min-w-0 flex-1 rounded-lg bg-black/35 px-2 text-xs text-white outline-none sm:h-auto sm:w-40 sm:flex-none sm:rounded-md sm:px-1.5 sm:py-0.5"
               placeholder="ชื่อโปรเจกต์"
             />
             <button
               type="button"
               onClick={commitTitleEdit}
               aria-label="บันทึกชื่อโปรเจกต์"
-              className="flex h-6 w-6 items-center justify-center rounded-md bg-violet-600 text-white hover:bg-violet-500"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-violet-600 text-white hover:bg-violet-500 sm:h-6 sm:w-6 sm:rounded-md"
             >
               <Check className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditingTitle(false)}
+              aria-label="ยกเลิกการแก้ไขชื่อ"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 sm:hidden"
+            >
+              <X className="h-3.5 w-3.5" />
             </button>
           </div>
         ) : (
@@ -225,7 +255,7 @@ export default function TopBar({
             type="button"
             onClick={() => setEditingTitle(true)}
             title="แตะเพื่อแก้ไขรหัสและชื่อโปรเจกต์"
-            className="group flex min-w-0 max-w-[140px] items-center gap-1.5 rounded-xl border border-white/8 bg-white/[0.04] px-2 py-1.5 text-left transition-colors hover:border-white/15 hover:bg-white/[0.08] sm:max-w-[165px] 2xl:max-w-[240px]"
+            className="group flex h-9 min-w-0 flex-1 items-center gap-1.5 overflow-hidden rounded-xl border border-white/8 bg-white/[0.04] px-2 text-left transition-colors hover:border-white/15 hover:bg-white/[0.08] sm:h-auto sm:flex-none sm:max-w-[175px] sm:py-1.5 2xl:max-w-[240px]"
           >
             <span className="shrink-0 rounded-md bg-violet-500/20 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-violet-200">
               #{meta?.sceneCode || '0001'}
@@ -238,7 +268,7 @@ export default function TopBar({
         )}
 
         {/* Starter Template Switcher */}
-        <div ref={menuRef} className="relative">
+        <div ref={menuRef} className="relative hidden sm:block">
           <button
             type="button"
             onClick={() => setTemplateMenuOpen((v) => !v)}
@@ -449,7 +479,7 @@ export default function TopBar({
                 ? 'บันทึกงานแล้ว (กดเพื่อบันทึกอีกครั้ง • Ctrl+S)'
                 : 'บันทึกงาน (Ctrl+S)'
           }
-          className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-sky-400/25 bg-sky-500/12 px-2.5 text-xs font-semibold text-sky-100 transition-colors hover:bg-sky-500/20 disabled:opacity-60 lg:px-3"
+          className="relative flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-sky-400/25 bg-sky-500/12 text-xs font-semibold text-sky-100 transition-colors hover:bg-sky-500/20 disabled:opacity-60 sm:w-auto sm:px-2.5 lg:px-3"
         >
           {savingCloud ? (
             <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-sky-300" />
@@ -459,7 +489,7 @@ export default function TopBar({
           <span className="hidden sm:inline">{savingCloud ? 'กำลังบันทึก' : 'บันทึก'}</span>
           {!savingCloud && cloudMeta?.syncStatus === 'synced' ? (
             <span
-              className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400"
+              className="absolute right-1.5 top-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400 sm:static"
               aria-hidden="true"
             />
           ) : null}
@@ -468,7 +498,7 @@ export default function TopBar({
         <button
           type="button"
           onClick={onOpenPricing}
-          className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-emerald-400/25 bg-emerald-500/12 px-2.5 text-xs font-semibold text-emerald-200 transition-colors hover:bg-emerald-500/20 lg:px-3"
+          className="hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-emerald-400/25 bg-emerald-500/12 px-2.5 text-xs font-semibold text-emerald-200 transition-colors hover:bg-emerald-500/20 sm:flex lg:px-3"
         >
           <Calculator className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
           <span>คิดราคา</span>
@@ -483,7 +513,7 @@ export default function TopBar({
           type="button"
           onClick={onOpenVideoStudio}
           title="สตูดิโอวิดีโอ 3D"
-          className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-pink-400/25 bg-pink-500/12 px-2.5 text-xs font-semibold text-pink-200 transition-colors hover:bg-pink-500/20 lg:px-3"
+          className="hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-pink-400/25 bg-pink-500/12 px-2.5 text-xs font-semibold text-pink-200 transition-colors hover:bg-pink-500/20 sm:flex lg:px-3"
         >
           <Film className="h-3.5 w-3.5 shrink-0 text-pink-300" />
           <span className="hidden sm:inline">วิดีโอ</span>
@@ -492,11 +522,95 @@ export default function TopBar({
         <button
           type="button"
           onClick={onOpenExport}
-          className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-violet-600 px-3 text-xs font-semibold text-white shadow-lg shadow-violet-950/50 transition-colors hover:bg-violet-500 lg:px-3.5"
+          className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-violet-600 px-2.5 text-xs font-semibold text-white shadow-lg shadow-violet-950/50 transition-colors hover:bg-violet-500 sm:px-3 lg:px-3.5"
         >
           <Camera className="h-3.5 w-3.5 shrink-0" />
-          <span>บันทึกรูป</span>
+          <span className="sm:hidden">รูป</span>
+          <span className="hidden sm:inline">บันทึกรูป</span>
         </button>
+
+        {/* Mobile More Menu Popover (< sm) */}
+        <div ref={mobileMenuRef} className="relative sm:hidden">
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((v) => !v)}
+            aria-label="เมนูเพิ่มเติม"
+            aria-expanded={mobileMenuOpen}
+            aria-haspopup="menu"
+            data-testid="mobile-topbar-more"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/12 bg-white/[0.06] text-slate-200 transition-colors hover:bg-white/10 active:bg-white/15"
+          >
+            <MoreHorizontal className="h-4 w-4" />
+          </button>
+
+          {mobileMenuOpen ? (
+            <div
+              role="menu"
+              className="absolute right-0 top-11 z-50 w-64 max-w-[calc(100vw-1rem)] overflow-hidden rounded-2xl border border-white/12 bg-[#1c1826]/98 p-1.5 shadow-2xl backdrop-blur-xl"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onOpenPricing?.();
+                }}
+                className="flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2.5 text-left transition-colors hover:bg-emerald-500/15"
+              >
+                <span className="flex min-w-0 items-center gap-2 text-xs font-semibold text-slate-100">
+                  <Calculator className="h-4 w-4 shrink-0 text-emerald-300" />
+                  <span className="truncate">คิดราคาและใบสรุป</span>
+                </span>
+                {estimatedTotal > 0 ? (
+                  <span className="shrink-0 rounded-md bg-emerald-500/20 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-emerald-200">
+                    {formatBaht(estimatedTotal)}
+                  </span>
+                ) : null}
+              </button>
+
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onOpenVideoStudio?.();
+                }}
+                className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2.5 text-left transition-colors hover:bg-pink-500/15"
+              >
+                <Film className="h-4 w-4 shrink-0 text-pink-300" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-xs font-semibold text-slate-100">
+                    สตูดิโอวิดีโอ 3D
+                  </span>
+                  <span className="block text-[11px] text-slate-400">
+                    สร้างคลิปพรีเซนต์ 360°
+                  </span>
+                </span>
+              </button>
+
+              <div className="my-1.5 border-t border-white/10" />
+              <div className="px-2.5 py-1 text-[11px] font-semibold text-slate-400">
+                เปลี่ยนฉากเริ่มต้น
+              </div>
+
+              {STARTER_TEMPLATES.map((tpl) => (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onRequestLoadTemplate?.(tpl);
+                  }}
+                  className="flex w-full flex-col rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-violet-500/15"
+                >
+                  <span className="text-xs font-semibold text-slate-100">{tpl.label}</span>
+                  <span className="mt-0.5 text-[11px] text-slate-400">{tpl.subtitle}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
       </div>
     </header>
   );

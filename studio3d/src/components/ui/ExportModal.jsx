@@ -317,7 +317,7 @@ export default function ExportModal({
 
   return (
     <div
-      className="fixed inset-0 z-[75] flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      className="fixed inset-0 z-[75] flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-4"
       onClick={() => !busy && onClose?.()}
     >
       <div
@@ -325,10 +325,10 @@ export default function ExportModal({
         aria-modal="true"
         aria-labelledby={titleId}
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl border border-white/12 bg-[#181522] shadow-2xl sm:max-h-[88dvh] sm:rounded-2xl"
+        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/12 bg-[#181522] shadow-2xl sm:max-h-[88dvh]"
       >
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 px-4 py-3.5 sm:px-5 sm:py-4">
           <div className="min-w-0">
             <h2 id={titleId} className="text-base font-bold text-white">
               บันทึกรูปพรีวิว &amp; ใบสเปกนำเสนอลูกค้า
@@ -348,47 +348,50 @@ export default function ExportModal({
         </div>
 
         {/* 3 Tabs */}
-        <div className="grid shrink-0 grid-cols-3 gap-1.5 border-b border-white/10 bg-[#14111c] px-5 py-2.5">
+        <div className="grid shrink-0 grid-cols-3 gap-1.5 border-b border-white/10 bg-[#14111c] px-3 py-2 sm:px-5 sm:py-2.5">
           <button
             type="button"
             onClick={() => setActiveTab('single')}
-            className={`flex h-10 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold transition-colors ${
+            className={`flex h-10 items-center justify-center gap-1 rounded-xl px-1.5 text-[11px] font-semibold transition-colors sm:gap-1.5 sm:px-2 sm:text-xs ${
               activeTab === 'single'
                 ? 'bg-violet-600 text-white shadow'
                 : 'text-slate-300 hover:bg-white/5 hover:text-white'
             }`}
           >
             <Camera className="h-4 w-4 shrink-0" />
-            <span className="truncate">ถ่ายมุมปัจจุบัน</span>
+            <span className="truncate sm:hidden">มุมปัจจุบัน</span>
+            <span className="hidden truncate sm:inline">ถ่ายมุมปัจจุบัน</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('fourview')}
-            className={`flex h-10 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold transition-colors ${
+            className={`flex h-10 items-center justify-center gap-1 rounded-xl px-1.5 text-[11px] font-semibold transition-colors sm:gap-1.5 sm:px-2 sm:text-xs ${
               activeTab === 'fourview'
                 ? 'bg-violet-600 text-white shadow'
                 : 'text-slate-300 hover:bg-white/5 hover:text-white'
             }`}
           >
             <Grid2x2 className="h-4 w-4 shrink-0" />
-            <span className="truncate">4 มุม + ใบสเปก</span>
+            <span className="truncate sm:hidden">4 มุม+สเปก</span>
+            <span className="hidden truncate sm:inline">4 มุม + ใบสเปก</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('perpiece')}
-            className={`flex h-10 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold transition-colors ${
+            className={`flex h-10 items-center justify-center gap-1 rounded-xl px-1.5 text-[11px] font-semibold transition-colors sm:gap-1.5 sm:px-2 sm:text-xs ${
               activeTab === 'perpiece'
                 ? 'bg-violet-600 text-white shadow'
                 : 'text-slate-300 hover:bg-white/5 hover:text-white'
             }`}
           >
             <Layers className="h-4 w-4 shrink-0" />
-            <span className="truncate">ถ่ายแยกทีละชิ้น</span>
+            <span className="truncate sm:hidden">แยกทีละชิ้น</span>
+            <span className="hidden truncate sm:inline">ถ่ายแยกทีละชิ้น</span>
           </button>
         </div>
 
         {/* Scrollable Body */}
-        <div className="studio-scroll flex-1 space-y-4 overflow-y-auto px-5 py-4">
+        <div className="studio-scroll flex-1 space-y-4 overflow-y-auto px-4 py-3.5 sm:px-5 sm:py-4">
           {activeTab === 'single' ? (
             <>
               {/* Aspect Ratio Selector */}
@@ -425,7 +428,7 @@ export default function ExportModal({
                 <span className="block text-xs font-semibold text-slate-300">
                   ความละเอียดภาพ
                 </span>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
                   {QUALITY_OPTIONS.map((q) => {
                     const active = qualityScale === q.scale;
                     return (
@@ -433,7 +436,7 @@ export default function ExportModal({
                         key={q.scale}
                         type="button"
                         onClick={() => setQualityScale(q.scale)}
-                        className={`flex min-h-[48px] flex-col items-start justify-center rounded-xl border px-3 py-2 text-left transition-colors ${
+                        className={`flex min-h-[48px] flex-col items-start justify-center rounded-xl border px-2 py-2 text-left transition-colors sm:px-3 ${
                           active
                             ? 'border-violet-400 bg-violet-600/20 text-white'
                             : 'border-white/10 bg-white/[0.03] text-slate-300 hover:bg-white/[0.06]'
@@ -698,12 +701,12 @@ export default function ExportModal({
         </div>
 
         {/* Pinned Footer with Equal-Height h-11 Buttons */}
-        <div className="flex shrink-0 items-center gap-2.5 border-t border-white/10 bg-[#13101a] px-5 pt-3.5 pb-safe sm:pb-3.5">
+        <div className="flex shrink-0 items-center gap-2.5 border-t border-white/10 bg-[#13101a] px-4 py-3 sm:px-5 sm:py-3.5">
           <button
             type="button"
             disabled={busy}
             onClick={onClose}
-            className="h-11 flex-1 rounded-xl border border-white/12 bg-white/5 px-4 text-sm font-semibold text-slate-200 transition-colors hover:bg-white/10 sm:flex-none sm:min-w-[120px]"
+            className="h-11 min-w-[76px] shrink-0 rounded-xl border border-white/12 bg-white/5 px-3 text-sm font-semibold text-slate-200 transition-colors hover:bg-white/10 sm:min-w-[120px] sm:px-4"
           >
             ปิด
           </button>
@@ -713,17 +716,17 @@ export default function ExportModal({
               type="button"
               disabled={busy}
               onClick={singlePreview ? handleDownloadSingle : handleCaptureSingle}
-              className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-violet-500 disabled:opacity-60"
+              className="flex h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-violet-500 disabled:opacity-60"
             >
               {singlePreview ? (
                 <>
-                  <Download className="h-4 w-4" />
-                  <span>ดาวน์โหลด PNG</span>
+                  <Download className="h-4 w-4 shrink-0" />
+                  <span className="truncate">ดาวน์โหลด PNG</span>
                 </>
               ) : (
                 <>
-                  <Camera className="h-4 w-4" />
-                  <span>จับภาพพรีวิว</span>
+                  <Camera className="h-4 w-4 shrink-0" />
+                  <span className="truncate">จับภาพพรีวิว</span>
                 </>
               )}
             </button>
@@ -732,17 +735,17 @@ export default function ExportModal({
               type="button"
               disabled={busy}
               onClick={specSheetUrl ? handleDownloadSpecSheet : handleCaptureFourViews}
-              className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-violet-500 disabled:opacity-60"
+              className="flex h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-violet-500 disabled:opacity-60"
             >
               {specSheetUrl ? (
                 <>
-                  <Download className="h-4 w-4" />
-                  <span>ดาวน์โหลดแผ่นสเปก 4 มุม</span>
+                  <Download className="h-4 w-4 shrink-0" />
+                  <span className="truncate">ดาวน์โหลดแผ่นสเปก 4 มุม</span>
                 </>
               ) : (
                 <>
-                  <Sparkles className="h-4 w-4" />
-                  <span>ถ่าย 4 มุม + สร้างใบสเปก</span>
+                  <Sparkles className="h-4 w-4 shrink-0" />
+                  <span className="truncate">ถ่าย 4 มุม + สร้างใบสเปก</span>
                 </>
               )}
             </button>
@@ -755,17 +758,17 @@ export default function ExportModal({
                   ? handleDownloadAllPerPiece
                   : handleCapturePerPiece
               }
-              className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-violet-500 disabled:opacity-60"
+              className="flex h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-violet-500 disabled:opacity-60"
             >
               {Array.isArray(perPieceShots) && perPieceShots.length > 0 ? (
                 <>
-                  <Download className="h-4 w-4" />
-                  <span>ดาวน์โหลดครบทุกชิ้น ({perPieceShots.length} รูป)</span>
+                  <Download className="h-4 w-4 shrink-0" />
+                  <span className="truncate">ดาวน์โหลดครบทุกชิ้น ({perPieceShots.length} รูป)</span>
                 </>
               ) : (
                 <>
-                  <Layers className="h-4 w-4" />
-                  <span>ถ่ายภาพแยกทุกชิ้น</span>
+                  <Layers className="h-4 w-4 shrink-0" />
+                  <span className="truncate">ถ่ายภาพแยกทุกชิ้น</span>
                 </>
               )}
             </button>

@@ -28,6 +28,7 @@ export default defineConfig({
     port: 5175,
     host: true,
     cors: true,
+    allowedHosts: true,
   },
   build: {
     outDir: '../dist/studio-3d-app',

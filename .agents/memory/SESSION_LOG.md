@@ -50,6 +50,36 @@
 
 ## 3. ประวัติการทำงานและข้อตกลงล่าสุด (Session History)
 
+### [2026-12-07 (บ่าย) - แก้เปิด Studio 3D บน LAN HTTPS (`:5174`) อัตโนมัติ + จัด Modal ทุกตัวให้อยู่กลางจอบนมือถือ]
+- **ต้นเหตุที่พบ**:
+  1. `package.json` `"dev": "vite"` รันเฉพาะเว็บหลักบนพอร์ต `5174` ขณะที่ `vite.config.js` proxy `/studio-3d-app` ไปยัง `http://127.0.0.1:5175` เมื่อไม่ได้เปิดเทอร์มินัลรัน `studio3d` แยก ทำให้เปิด `https://192.168.50.143:5174/` เข้าหน้าเว็บหลักได้ แต่กดเปิดแก้ไข 3D แล้ว `ECONNREFUSED`
+  2. `ModalShell.jsx` และ Modal ใน `studio3d` (`PricingSummaryModal`, `ExportModal`, `ConfirmDialog`) ใช้ `items-end p-0 rounded-t-3xl` บนมือถือ ทำให้หน้าต่างลงไปชิดขอบล่างแทนที่จะลอยอยู่กลางจอเหมือนบนคอม
+- **สิ่งที่แก้ไข**:
+  - [`vite.config.js`](file:///D:/WebappDreame/Flower2U/vite.config.js): เพิ่มปลั๊กอิน `studio3dDevBridgePlugin()` เปิด `studio3d` Vite dev server (`127.0.0.1:5175`) อัตโนมัติผ่าน `process.execPath` (ปิดลูกตามอัตโนมัติไม่ทิ้งโปรเซสค้าง) พร้อม redirect `/studio-3d-app` → `/studio-3d-app/` และ fallback ไป `dist/studio-3d-app/` หากพอร์ต `5175` ไม่พร้อม
+  - [`studio3d/vite.config.js`](file:///D:/WebappDreame/Flower2U/studio3d/vite.config.js): เพิ่ม `allowedHosts: true` รองรับ Host ที่เป็น LAN IP (`192.168.x.x`)
+  - [`src/services/studio3dService.js`](file:///D:/WebappDreame/Flower2U/src/services/studio3dService.js): เพิ่มตัวกันใน `buildStudio3DEditorUrl` แปลง URL ที่เคยบันทึกเป็น `localhost`/`127.0.0.1` ให้เป็น `/studio-3d-app/` อัตโนมัติเมื่อเปิดจากเครื่องอื่นผ่าน LAN IP
+  - [`src/components/common/ModalShell.jsx`](file:///D:/WebappDreame/Flower2U/src/components/common/ModalShell.jsx), [`PricingSummaryModal.jsx`](file:///D:/WebappDreame/Flower2U/studio3d/src/components/ui/PricingSummaryModal.jsx), [`ExportModal.jsx`](file:///D:/WebappDreame/Flower2U/studio3d/src/components/ui/ExportModal.jsx), [`ConfirmDialog.jsx`](file:///D:/WebappDreame/Flower2U/studio3d/src/components/common/ConfirmDialog.jsx): เปลี่ยนทุกตัวเป็น `items-center justify-center p-3` + `rounded-2xl` ลอยกลางจอบนมือถือเหมือนบนคอม
+  - เพิ่ม 3 regression tests ใน [`tests/studio3dIntegration.test.cjs`](file:///D:/WebappDreame/Flower2U/tests/studio3dIntegration.test.cjs)
+- **ผลการตรวจสอบ**:
+  - `studio3d` **90/90 PASS**, `tests/studio3dIntegration.test.cjs` **35/35 PASS**, Unified `npm run build` **PASS** (exit 0)
+  - ทดสอบยิงจริงเข้าเซิร์ฟเวอร์ LAN `https://192.168.50.143:5174/studio-3d-app/` (และ `/@vite/client`, `/src/main.jsx`): ได้ **HTTP 200** (`Flower2U Studio 3D`) โดยไม่ต้องเปิดเทอร์มินัลแยก
+  - Chrome DevTools MCP (`375×812`): `ExportModal` (`top: 60, bottomGap: 60, centerDelta: 0, borderRadius: 16px`) และ `PricingSummaryModal` (`top: 16, bottomGap: 16, centerDelta: 0, borderRadius: 16px`), `overflowX: false`, Console Errors = `0`
+
+### [2026-12-07 - ปรับ UX/UI บนมือถือของหน้า Studio 3D Editor และ Modals ให้ไม่ทับซ้อนและจัดวางลงตัว]
+- **สิ่งที่แก้ไข**:
+  1. **Studio 3D Mobile Editor & Modals (`studio3d/`)**:
+     - [`TopBar.jsx`](file:///D:/WebappDreame/Flower2U/studio3d/src/components/ui/TopBar.jsx): ยุบปุ่มรอง (`คิดราคา`, `วิดีโอ`, และตัวเลือก 4 ฉากเริ่มต้น) เข้าเมนู `[⋯]` (`mobile-topbar-more`) เฉพาะ `< sm`, ย่อปุ่มบันทึกเป็นไอคอนพร้อมจุดเขียวซิงก์มุมบนขวา, ย่อปุ่ม Export เป็น `รูป`, ล็อก `overflow-hidden` ให้ฝั่งซ้ายไม่ไหลทับขวา, และทำแถบแก้รหัส/ชื่อโปรเจกต์เป็น overlay เต็มความกว้างหัวจอบนมือถือ (`absolute inset-0`) พร้อมปุ่มยกเลิก `X`
+     - [`MobileBottomSheet.jsx`](file:///D:/WebappDreame/Flower2U/studio3d/src/components/ui/MobileBottomSheet.jsx): จัดแถวบน (Row 1) เป็น `โหมดควบคุม (หมุนดู/เลื่อน/หมุนแกน/ย่อ-ขยาย)` คู่กับ `ย้อนกลับ/ทำซ้ำ` ให้พอดีเต็มจอตั้งแต่ `360px` โดยไม่ตัดขอบ และรวม `มุมกล้อง 5 มุม` + ปุ่มสวิตช์ฉาก (`ล็อกพื้น`, `เส้นขนาด`, `หุ่นคน`, `ตาราง`, `ฉากห้อง`, `ไฟ`) ไว้ในแถบเลื่อนแถว 2 ที่ความสูง `h-8` เท่ากัน
+     - [`StudioCanvas.jsx`](file:///D:/WebappDreame/Flower2U/studio3d/src/components/scene/StudioCanvas.jsx) & [`Toast.jsx`](file:///D:/WebappDreame/Flower2U/studio3d/src/components/common/Toast.jsx): ขยับป้าย Multi-select (`bottom-[6.5rem] lg:bottom-3`) พ้นแถบเมนูล่าง และขยับ Toast มือถือ (`top-[8.4rem] lg:top-[4.25rem]`) พ้นแถบเครื่องมือ 2 แถวด้านบน
+     - [`ExportModal.jsx`](file:///D:/WebappDreame/Flower2U/studio3d/src/components/ui/ExportModal.jsx), [`PricingSummaryModal.jsx`](file:///D:/WebappDreame/Flower2U/studio3d/src/components/ui/PricingSummaryModal.jsx), [`VideoStudioOverlay.jsx`](file:///D:/WebappDreame/Flower2U/studio3d/src/components/ui/VideoStudioOverlay.jsx): กระชับแท็บ/การ์ด KPI 2 คอลัมน์/ปุ่มปิดใน footer (`min-w-[76px..80px]` ไม่แย่งพื้นที่ปุ่มหลัก) และจัดหัว Cinema Bar บนมือถือให้เหลือ 2 แถวพอดี
+  2. **Flower2U Main App Studio 3D Modals (`src/components/modals/`)**:
+     - [`Studio3DDetailModal.jsx`](file:///D:/WebappDreame/Flower2U/src/components/modals/Studio3DDetailModal.jsx): เปลี่ยน Footer มือถือเป็น 2 แถวเต็มขอบ (`เปิดแก้ไขใน Studio 3D` เต็มแถวบน + `ลบ | คัดลอกงาน | ปิด` สมดุลแถวล่าง พร้อม `sm:contents` คงแถวเดียวบนจอใหญ่), จัด `#code` + ชื่องานแบบ `line-clamp-2 sm:truncate`, ยุบแท็กที่เกิน 4 อันบนมือถือเป็นปุ่ม `+{N} แท็ก / ย่อแท็ก`, และจัดปุ่มด่วน (`ก๊อปสรุปส่ง LINE` / `ส่งเช็กลิสต์`) แบบ 2 คอลัมน์ 50/50 บนมือถือ
+     - [`CreateStudio3DModal.jsx`](file:///D:/WebappDreame/Flower2U/src/components/modals/CreateStudio3DModal.jsx): เปลี่ยน Footer มือถือเป็น `grid-cols-[auto_1fr]` พร้อมข้อความกระชับ `สร้างและเปิด 3D` บน `< sm` ไม่ให้ตัดบรรทัดซ้อน
+     - เพิ่ม 4 regression tests ใน [`tests/studio3dIntegration.test.cjs`](file:///D:/WebappDreame/Flower2U/tests/studio3dIntegration.test.cjs)
+- **ผลการตรวจสอบ**:
+  - `studio3d` unit tests **90/90 PASS**, `tests/studio3dIntegration.test.cjs` **32/32 PASS**, Unified `npm run build` **PASS** (exit code 0)
+  - Live Chrome DevTools MCP (`360×800`, `375×812`, `768×1024`, `1440×900`): ยืนยัน `headerOverlaps: []`, `row1Clipped: []`, `docOverflowX: false`, Popover `[⋯]` / `PricingSummaryModal` / `ExportModal` / แถบแก้ชื่อเต็มหัวจอ ไม่มีส่วนทับซ้อนหรือล้นขอบ และ Console Errors = `0`
+
 ### [2026-12-06 - อัปเกรดภาพตัวอย่างตอนบันทึก Studio 3D เป็น Full HD 1920×1080 + เติม `=s0` บนลิงก์ Drive `lh3`]
 - **สิ่งที่แก้ไข**:
   - อัปเกรดการถ่ายภาพมุมหน้าตรงใน [`sceneSyncService.js`](file:///D:/WebappDreame/Flower2U/studio3d/src/services/sceneSyncService.js) จาก `scale: 0.5` + `640×360` เป็น **`scale: 1` + `1920×1080` JPEG (quality `0.92`)**
@@ -1776,3 +1806,17 @@
   - `node --experimental-vm-modules --test tests/studio3dIntegration.test.cjs tests/financePrintAndFont.test.cjs`: **31/31 PASS**.
   - `npm --prefix studio3d test`: **83/83 PASS** (including new `tests/tablesAndSurfaceFinish.test.mjs`).
   - Unified `npm run build` passed (exit code 0); live Chrome DevTools MCP verified all 5 3D tables with glossy/wood/marble textures, planar wood/marble tabletop UVs, inspector controls, and 0 console errors. No `git add`/`commit`/`push` executed.
+
+
+### 2026-12-07 — Studio 3D Independent 3-Part Table Customization (Top / Leg / Base Dimensions & Per-Part Materials)
+- **Part Dimension Resolver, Snap & BOM (`studio3d/src/constants/studioCatalog.js`, `studio3d/src/engine/snapEngine.js`, `studio3d/src/utils/bomPricingCalculator.js`)**:
+  - Added `TABLE_PART_DEFAULTS` and pure `resolveTablePartDimensions(shape, props)` supporting independent `diameterCm`, `topThicknessCm`, `legHeightCm`, `stemThicknessCm`, `baseDiameterCm`, and `baseHeightCm` across all 5 table silhouettes (`table_tulip`, `table_hourglass`, `table_twisted_tray`, `table_nordic_shelf`, `table_curved_vase`) with clean `heightCm` synchronization (`baseHeightCm + legHeightCm + topThicknessCm` for pedestal tables; `legHeightCm + topThicknessCm` with independent shelf/waist `baseHeightCm` for 3-leg floor tables).
+  - Updated `snapEngine.js` to use `Math.max(diameterCm, baseDiameterCm)` for footprint AABB and synced `heightCm` for exact tabletop stacking; updated `bomPricingCalculator.js` to report custom total height and `'แยกพื้นผิว 3 ส่วน'` when per-part materials are enabled.
+- **Modular 3-Part 3D Table Geometries & Per-Part Materials (`studio3d/src/components/scene/TablePrimitiveMesh.jsx`, `studio3d/src/components/scene/PrimitiveMesh.jsx`)**:
+  - Upgraded `buildTableGeometries(shape, radiusM, heightM, partOptions)` so all 5 silhouettes emit explicit `'top'`, `'leg'`, and `'base'` part roles (splitting `table_tulip` and `table_hourglass` seamlessly at physical joints, scaling helical twist turns proportionally on `table_twisted_tray` without piercing recessed tray floors, and applying planar top-down UVs on `nordic_mid_shelf` too).
+  - Wired per-part PBR materials (`separatePartMaterials`, `topFinish/topColor`, `legFinish/legColor`, `baseFinish/baseColor`) and `selectionRadius = Math.max(radiusM, baseRadiusM) + 0.04`.
+- **3-Tab Table Inspector (`studio3d/src/components/ui/RightInspectorPanel.jsx`)**:
+  - Added `หน้าบานโต๊ะ | ขา/เสาโต๊ะ | ฐานโต๊ะ` 3-tab controls, 1-click `รีเซ็ตสัดส่วน`, proportional Quick Scale (`-10%`/`+10%`), and `แยกสี / พื้นผิวแต่ละส่วน` toggle with zero-jump seeding.
+- **Verification**:
+  - `npm --prefix studio3d test`: **90/90 PASS** (22 suites, 0 failures); `tests/studio3dIntegration.test.cjs`: **28/28 PASS**; unified `npm run build` exited 0.
+  - Verified live production build via Chrome DevTools MCP across `table_twisted_tray`, `table_tulip`, and `table_nordic_shelf` with custom asymmetric part dimensions and per-part Marble/Glossy/Wood/Matte materials (0 console errors/warnings). No `git add`/`commit`/`push` executed.

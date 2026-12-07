@@ -187,12 +187,12 @@ export default function CreateStudio3DModal({
   };
 
   const footer = (
-    <div className="flex items-center justify-end gap-2.5">
+    <div className="grid grid-cols-[auto_1fr] sm:flex sm:items-center sm:justify-end gap-2 sm:gap-2.5">
       <button
         type="button"
         onClick={handleClose}
         disabled={isSubmitting}
-        className="h-11 px-4 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-sm font-bold transition-colors disabled:opacity-50 cursor-pointer"
+        className="h-11 px-4 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-sm font-bold whitespace-nowrap transition-colors disabled:opacity-50 cursor-pointer"
       >
         ยกเลิก
       </button>
@@ -200,7 +200,7 @@ export default function CreateStudio3DModal({
         type="submit"
         form={formId}
         disabled={isSubmitting}
-        className="h-11 px-5 rounded-xl bg-[var(--theme-main,#6366f1)] hover:bg-[var(--theme-hover,#4f46e5)] text-[var(--theme-on-main,#ffffff)] text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm transition-colors active:scale-[0.98] disabled:opacity-65 cursor-pointer"
+        className="h-11 px-3.5 sm:px-5 rounded-xl bg-[var(--theme-main,#6366f1)] hover:bg-[var(--theme-hover,#4f46e5)] text-[var(--theme-on-main,#ffffff)] text-sm font-bold whitespace-nowrap min-w-0 inline-flex items-center justify-center gap-2 shadow-sm transition-colors active:scale-[0.98] disabled:opacity-65 cursor-pointer"
       >
         {isSubmitting ? (
           <>
@@ -210,7 +210,8 @@ export default function CreateStudio3DModal({
         ) : (
           <>
             <Studio3DIcon aria-hidden="true" className="w-4 h-4 shrink-0" />
-            <span>สร้างและเปิดหน้า Studio 3D</span>
+            <span className="truncate sm:hidden">สร้างและเปิด 3D</span>
+            <span className="hidden sm:inline">สร้างและเปิดหน้า Studio 3D</span>
             <ExternalLink aria-hidden="true" className="w-3.5 h-3.5 shrink-0 opacity-90" />
           </>
         )}
@@ -335,7 +336,7 @@ export default function CreateStudio3DModal({
             <Sparkles aria-hidden="true" className="w-3.5 h-3.5 text-violet-600" />
             <span>รูปแบบฉากเริ่มต้น</span>
           </span>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5">
             {STARTER_TEMPLATES.map((tpl) => {
               const Icon = tpl.icon;
               const isSelected = templateId === tpl.id;
@@ -346,7 +347,7 @@ export default function CreateStudio3DModal({
                   disabled={isSubmitting}
                   aria-pressed={isSelected}
                   onClick={() => setTemplateId(tpl.id)}
-                  className={`relative text-left p-3 rounded-2xl border transition-all flex items-start gap-3 cursor-pointer disabled:opacity-60 ${
+                  className={`relative text-left p-2.5 sm:p-3 rounded-2xl border transition-all flex items-start gap-2.5 sm:gap-3 cursor-pointer disabled:opacity-60 ${
                     isSelected
                       ? 'border-violet-500 bg-violet-50/70 ring-2 ring-violet-500/20 shadow-2xs'
                       : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70'

@@ -1151,7 +1151,7 @@ export default function StudioCanvas({ exportBridgeRef = null, onNotify = null }
         (Boolean(dropPreview?.positionCm) ||
           activeSelectedCount > 1 ||
           (!isMobile && transformMode === 'rotate' && activeSelectedCount > 0)) && (
-          <div className="pointer-events-none absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-1.5">
+          <div className="pointer-events-none absolute bottom-[6.5rem] left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-1.5 lg:bottom-3">
             {dropPreview?.positionCm && (
               <div className="whitespace-nowrap rounded-full border border-violet-400/60 bg-violet-950/92 px-3.5 py-1.5 text-xs font-semibold text-violet-100 shadow-xl backdrop-blur-md">
                 ปล่อยเพื่อวาง "{dropPreview.label}" • X {dropPreview.positionCm[0]} / Z{' '}

@@ -419,10 +419,11 @@ export default function MobileBottomSheet({ onUploadPngFile, onNotify }) {
   return (
     <>
       {/* Top Floating Touch Control Strip (Zero Horizontal Page Overflow) */}
-      <div className="pointer-events-none fixed inset-x-0 top-[3.4rem] z-30 flex flex-col gap-1.5 px-2.5 lg:hidden">
-        <div className="pointer-events-auto flex w-full items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-          {/* Transform Mode Pills */}
-          <div className="flex shrink-0 items-center rounded-2xl border border-white/12 bg-[#16131f]/88 p-0.5 shadow-lg backdrop-blur-xl">
+      <div className="pointer-events-none fixed inset-x-0 top-[3.35rem] z-30 flex flex-col gap-1.5 px-2.5 lg:hidden">
+        {/* Row 1: Primary Editing Strip — Transform Modes + Undo/Redo */}
+        <div className="pointer-events-auto flex w-full items-center justify-between gap-1.5">
+          {/* Transform Mode Segmented Pill */}
+          <div className="flex min-w-0 flex-1 items-center overflow-x-auto no-scrollbar rounded-xl border border-white/12 bg-[#16131f]/90 p-0.5 shadow-lg backdrop-blur-xl sm:flex-none">
             {MODE_PILLS.map((mode) => {
               const Icon = mode.icon;
               const active = transformMode === mode.id;
@@ -431,14 +432,59 @@ export default function MobileBottomSheet({ onUploadPngFile, onNotify }) {
                   key={mode.id}
                   type="button"
                   onClick={() => setTransformMode(mode.id)}
-                  className={`flex h-11 shrink-0 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold transition-colors ${
+                  className={`flex h-8 flex-auto sm:flex-none shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1.5 sm:px-2.5 text-[11px] sm:text-xs font-semibold transition-colors ${
                     active
                       ? 'bg-violet-600 text-white shadow'
                       : 'text-slate-300 active:bg-white/10'
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                  <Icon className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
                   <span>{mode.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Quick Undo / Redo Pill */}
+          <div className="flex shrink-0 items-center rounded-xl border border-white/12 bg-[#16131f]/90 p-0.5 shadow-lg backdrop-blur-xl">
+            <button
+              type="button"
+              onClick={undo}
+              disabled={undoCount === 0}
+              title="ย้อนกลับ (Ctrl+Z)"
+              aria-label="ย้อนกลับ (Ctrl+Z)"
+              className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg text-slate-200 transition-colors hover:bg-white/10 active:bg-violet-600/35 disabled:opacity-40"
+            >
+              <Undo2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={redo}
+              disabled={redoCount === 0}
+              title="ทำซ้ำ (Ctrl+Y / Ctrl+Shift+Z)"
+              aria-label="ทำซ้ำ (Ctrl+Y / Ctrl+Shift+Z)"
+              className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg text-slate-200 transition-colors hover:bg-white/10 active:bg-violet-600/35 disabled:opacity-40"
+            >
+              <Redo2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Row 2: Unified Smooth-Scrollable Camera Presets + Quick Scene Toggles Strip */}
+        <div className="pointer-events-auto flex w-full items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+          {/* Camera Presets */}
+          <div className="flex shrink-0 items-center gap-0.5 rounded-xl border border-white/12 bg-[#16131f]/88 p-0.5 shadow-md backdrop-blur-xl">
+            {CAMERA_PRESETS.map((cam) => {
+              const Icon = cam.icon;
+              return (
+                <button
+                  key={cam.id}
+                  type="button"
+                  onClick={() => triggerCameraCommand(cam.id)}
+                  className="flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 sm:px-2.5 text-[11px] sm:text-xs font-semibold text-slate-200 transition-colors hover:bg-white/10 active:bg-violet-600/35 active:text-white"
+                >
+                  {Icon ? <Icon className="h-3.5 w-3.5 shrink-0 text-violet-300" /> : null}
+                  <span>{cam.label}</span>
                 </button>
               );
             })}
@@ -448,7 +494,7 @@ export default function MobileBottomSheet({ onUploadPngFile, onNotify }) {
           <button
             type="button"
             onClick={() => setLockFloorY(!lockFloorY)}
-            className={`flex h-11 shrink-0 items-center gap-1 rounded-2xl border px-3 text-xs font-semibold shadow-lg backdrop-blur-xl transition-colors ${
+            className={`flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border px-2.5 text-[11px] sm:text-xs font-semibold shadow-md backdrop-blur-xl transition-colors ${
               lockFloorY
                 ? 'border-emerald-400/40 bg-emerald-600/25 text-emerald-200'
                 : 'border-white/12 bg-[#16131f]/88 text-slate-300'
@@ -464,7 +510,7 @@ export default function MobileBottomSheet({ onUploadPngFile, onNotify }) {
             onClick={() =>
               setEnvironment({ showDimensions: !environment?.showDimensions })
             }
-            className={`flex h-11 shrink-0 items-center gap-1 rounded-2xl border px-3 text-xs font-semibold shadow-lg backdrop-blur-xl transition-colors ${
+            className={`flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border px-2.5 text-[11px] sm:text-xs font-semibold shadow-md backdrop-blur-xl transition-colors ${
               environment?.showDimensions
                 ? 'border-violet-400/40 bg-violet-600/25 text-violet-100'
                 : 'border-white/12 bg-[#16131f]/88 text-slate-300'
@@ -480,7 +526,7 @@ export default function MobileBottomSheet({ onUploadPngFile, onNotify }) {
             onClick={() =>
               setEnvironment({ showHumanRef: !environment?.showHumanRef })
             }
-            className={`flex h-11 shrink-0 items-center gap-1 rounded-2xl border px-3 text-xs font-semibold shadow-lg backdrop-blur-xl transition-colors ${
+            className={`flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border px-2.5 text-[11px] sm:text-xs font-semibold shadow-md backdrop-blur-xl transition-colors ${
               environment?.showHumanRef
                 ? 'border-violet-400/40 bg-violet-600/25 text-violet-100'
                 : 'border-white/12 bg-[#16131f]/88 text-slate-300'
@@ -494,7 +540,7 @@ export default function MobileBottomSheet({ onUploadPngFile, onNotify }) {
           <button
             type="button"
             onClick={() => setEnvironment({ showGrid: !environment?.showGrid })}
-            className={`flex h-11 shrink-0 items-center gap-1 rounded-2xl border px-3 text-xs font-semibold shadow-lg backdrop-blur-xl transition-colors ${
+            className={`flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border px-2.5 text-[11px] sm:text-xs font-semibold shadow-md backdrop-blur-xl transition-colors ${
               environment?.showGrid
                 ? 'border-violet-400/40 bg-violet-600/25 text-violet-100'
                 : 'border-white/12 bg-[#16131f]/88 text-slate-300'
@@ -508,7 +554,7 @@ export default function MobileBottomSheet({ onUploadPngFile, onNotify }) {
           <button
             type="button"
             onClick={handleToggleVenue}
-            className={`flex h-11 shrink-0 items-center gap-1 rounded-2xl border px-3 text-xs font-semibold shadow-lg backdrop-blur-xl transition-colors ${
+            className={`flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border px-2.5 text-[11px] sm:text-xs font-semibold shadow-md backdrop-blur-xl transition-colors ${
               isVenueOn
                 ? 'border-violet-400/40 bg-violet-600/25 text-violet-100'
                 : 'border-white/12 bg-[#16131f]/88 text-slate-300'
@@ -524,7 +570,7 @@ export default function MobileBottomSheet({ onUploadPngFile, onNotify }) {
               type="button"
               onClick={() => setAllLightsEnabled(!anyLightOn)}
               title={anyLightOn ? 'ปิดไฟทั้งหมดในฉาก' : 'เปิดไฟทั้งหมดในฉาก'}
-              className={`flex h-11 shrink-0 items-center gap-1 rounded-2xl border px-3 text-xs font-semibold shadow-lg backdrop-blur-xl transition-colors ${
+              className={`flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border px-2.5 text-[11px] sm:text-xs font-semibold shadow-md backdrop-blur-xl transition-colors ${
                 anyLightOn
                   ? 'border-amber-400/40 bg-amber-500/25 text-amber-100'
                   : 'border-white/12 bg-[#16131f]/88 text-slate-300'
@@ -538,51 +584,6 @@ export default function MobileBottomSheet({ onUploadPngFile, onNotify }) {
               <span>{anyLightOn ? 'ไฟเปิด' : 'ไฟปิด'}</span>
             </button>
           ) : null}
-
-        </div>
-
-        {/* Row 2: Undo/Redo + All 5 Camera Angle Presets (immediately visible on Tablet Portrait & Mobile) */}
-        <div className="pointer-events-none flex w-full items-center gap-1.5 justify-start">
-          {/* Quick Undo / Redo (Always Visible without Horizontal Scrolling) */}
-          <div className="pointer-events-auto flex shrink-0 items-center rounded-2xl border border-white/12 bg-[#16131f]/88 p-0.5 shadow-lg backdrop-blur-xl">
-            <button
-              type="button"
-              onClick={undo}
-              disabled={undoCount === 0}
-              title="ย้อนกลับ (Ctrl+Z)"
-              aria-label="ย้อนกลับ (Ctrl+Z)"
-              className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-200 transition-colors hover:bg-white/10 active:bg-violet-600/35 disabled:opacity-40"
-            >
-              <Undo2 className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={redo}
-              disabled={redoCount === 0}
-              title="ทำซ้ำ (Ctrl+Y / Ctrl+Shift+Z)"
-              aria-label="ทำซ้ำ (Ctrl+Y / Ctrl+Shift+Z)"
-              className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-200 transition-colors hover:bg-white/10 active:bg-violet-600/35 disabled:opacity-40"
-            >
-              <Redo2 className="h-4 w-4" />
-            </button>
-          </div>
-
-          <div className="pointer-events-auto flex min-w-0 max-w-full items-center gap-0.5 overflow-x-auto no-scrollbar rounded-2xl border border-white/12 bg-[#16131f]/88 p-0.5 shadow-lg backdrop-blur-xl">
-            {CAMERA_PRESETS.map((cam) => {
-              const Icon = cam.icon;
-              return (
-                <button
-                  key={cam.id}
-                  type="button"
-                  onClick={() => triggerCameraCommand(cam.id)}
-                  className="flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl px-2.5 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/10 active:bg-violet-600/35 active:text-white"
-                >
-                  {Icon ? <Icon className="h-3.5 w-3.5 shrink-0 text-violet-300" /> : null}
-                  <span>{cam.label}</span>
-                </button>
-              );
-            })}
-          </div>
         </div>
       </div>
 

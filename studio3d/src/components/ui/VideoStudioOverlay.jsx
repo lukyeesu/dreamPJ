@@ -947,13 +947,14 @@ export default function VideoStudioOverlay({
               <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-pink-500/20 text-pink-300">
                 <Film className="h-3.5 w-3.5" />
               </span>
-              <span className="whitespace-nowrap">สตูดิโอวิดีโอ 3D</span>
+              <span className="whitespace-nowrap sm:hidden">วิดีโอ 3D</span>
+              <span className="hidden whitespace-nowrap sm:inline">สตูดิโอวิดีโอ 3D</span>
             </div>
           </div>
 
           {/* Right: Resolution + FPS + Export CTA (placed before center on <lg so row 1 stays tidy) */}
           <div className="flex shrink-0 items-center gap-1.5 lg:order-3">
-            <div className="flex items-center rounded-xl border border-white/10 bg-white/[0.04] p-0.5">
+            <div className="hidden items-center rounded-xl border border-white/10 bg-white/[0.04] p-0.5 sm:flex">
               {['720p', '1080p'].map((res) => (
                 <button
                   key={res}
@@ -970,7 +971,7 @@ export default function VideoStudioOverlay({
               ))}
             </div>
 
-            <div className="flex items-center rounded-xl border border-white/10 bg-white/[0.04] p-0.5">
+            <div className="hidden items-center rounded-xl border border-white/10 bg-white/[0.04] p-0.5 sm:flex">
               {[30, 60].map((rate) => (
                 <button
                   key={rate}
@@ -1004,6 +1005,44 @@ export default function VideoStudioOverlay({
 
           {/* Center: Aspect Pills + Safe Frame Toggle + 1-Click Cinematic Presets */}
           <div className="flex w-full min-w-0 items-center gap-1.5 overflow-x-auto no-scrollbar lg:order-2 lg:w-auto lg:flex-1 lg:justify-center">
+            {/* Mobile-only Resolution & FPS Pills (< sm) */}
+            <div className="flex shrink-0 items-center gap-1.5 sm:hidden">
+              <div className="flex items-center rounded-xl border border-white/10 bg-white/[0.04] p-0.5">
+                {['720p', '1080p'].map((res) => (
+                  <button
+                    key={res}
+                    type="button"
+                    onClick={() => setResolution(res)}
+                    className={`h-8 rounded-lg px-2 text-[11px] font-semibold transition-colors ${
+                      resolution === res
+                        ? 'bg-violet-600 text-white shadow-sm'
+                        : 'text-slate-300 hover:bg-white/8 hover:text-white'
+                    }`}
+                  >
+                    {res}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center rounded-xl border border-white/10 bg-white/[0.04] p-0.5">
+                {[30, 60].map((rate) => (
+                  <button
+                    key={rate}
+                    type="button"
+                    onClick={() => setFps(rate)}
+                    title={`เฟรมเรต ${rate} FPS`}
+                    className={`h-8 rounded-lg px-2 text-[11px] font-semibold tabular-nums transition-colors ${
+                      fps === rate
+                        ? 'bg-violet-600 text-white shadow-sm'
+                        : 'text-slate-300 hover:bg-white/8 hover:text-white'
+                    }`}
+                  >
+                    {rate}fps
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {/* Aspect Ratio Selector */}
             <div className="flex shrink-0 items-center rounded-xl border border-white/10 bg-white/[0.04] p-0.5">
               {ASPECT_OPTIONS.map((opt) => (

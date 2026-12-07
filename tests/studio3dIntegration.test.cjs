@@ -987,3 +987,253 @@ test('Studio3DIcon renders a 24x24 3D box SVG with 3D glyph and App.jsx wires St
     'App.jsx navItems must not use Box for Studio3D'
   );
 });
+
+// ---------------------------------------------------------------------------
+// 10. Studio 3D Mobile UX & Modals Responsive Layout Regressions
+// ---------------------------------------------------------------------------
+test('studio3d/src/components/ui/TopBar.jsx uses mobile overflow menu, hides pricing/video behind hidden sm:flex, guards left overflow, and overlays mobile title edit', () => {
+  const topBarSrc = readRepoFile('studio3d', 'src', 'components', 'ui', 'TopBar.jsx');
+
+  assert.match(
+    topBarSrc,
+    /\bMoreHorizontal\b/,
+    'TopBar.jsx must import and render MoreHorizontal for the mobile overflow menu'
+  );
+  assert.match(
+    topBarSrc,
+    /mobile-topbar-more/,
+    'TopBar.jsx must expose the mobile-topbar-more overflow menu'
+  );
+
+  assert.match(
+    topBarSrc,
+    /onOpenPricing[\s\S]{0,450}\bhidden\b[^"']*sm:flex[\s\S]{0,450}คิดราคา/,
+    'TopBar.jsx must hide the desktop คิดราคา button on mobile with hidden sm:flex'
+  );
+  assert.match(
+    topBarSrc,
+    /onOpenVideoStudio[\s\S]{0,450}\bhidden\b[^"']*sm:flex[\s\S]{0,450}วิดีโอ/,
+    'TopBar.jsx must hide the desktop วิดีโอ button on mobile with hidden sm:flex'
+  );
+
+  assert.match(
+    topBarSrc,
+    /Left Section[\s\S]{0,220}\boverflow-hidden\b/,
+    'TopBar.jsx must guard the left section with overflow-hidden'
+  );
+
+  const editTitleBlock = extractBlock(topBarSrc, /editingTitle\s*\?/, /commitTitleEdit/);
+  assert.match(
+    editTitleBlock,
+    /\babsolute\b[^"']*\binset-0\b/,
+    'TopBar.jsx must use an absolute inset-0 overlay for mobile inline title editing'
+  );
+});
+
+test('studio3d/src/components/ui/MobileBottomSheet.jsx puts Transform + Undo/Redo on Row 1 (justify-between) and unifies Camera Presets + Quick Toggles on Row 2 with h-8 pills', () => {
+  const sheetSrc = readRepoFile('studio3d', 'src', 'components', 'ui', 'MobileBottomSheet.jsx');
+  const hudBlock = extractBlock(
+    sheetSrc,
+    /Top Floating Touch Control Strip/,
+    /GPU-Accelerated Sliding Bottom Drawer/
+  );
+
+  assert.match(
+    hudBlock,
+    /\bjustify-between\b/,
+    'MobileBottomSheet.jsx Row 1 must use justify-between to align Transform pills and Undo/Redo'
+  );
+
+  const modeIdx = hudBlock.indexOf('MODE_PILLS.map');
+  const undoIdx = hudBlock.indexOf('onClick={undo}');
+  const camIdx = hudBlock.indexOf('CAMERA_PRESETS.map');
+  const lockFloorIdx = hudBlock.indexOf('setLockFloorY');
+  const dimIdx = hudBlock.indexOf('showDimensions');
+
+  assert.ok(modeIdx >= 0, 'MobileBottomSheet.jsx must render MODE_PILLS');
+  assert.ok(undoIdx >= 0, 'MobileBottomSheet.jsx must render Undo button');
+  assert.ok(camIdx >= 0, 'MobileBottomSheet.jsx must render CAMERA_PRESETS');
+  assert.ok(lockFloorIdx >= 0, 'MobileBottomSheet.jsx must render Floor Y-Lock toggle');
+  assert.ok(dimIdx >= 0, 'MobileBottomSheet.jsx must render Dimensions toggle');
+
+  assert.ok(
+    modeIdx < undoIdx && undoIdx < camIdx,
+    'MobileBottomSheet.jsx must place Transform pills + Undo/Redo on Row 1 before Camera Presets on Row 2'
+  );
+  assert.ok(
+    camIdx < lockFloorIdx && camIdx < dimIdx,
+    'MobileBottomSheet.jsx must unify Quick Scene Toggles on Row 2 alongside Camera Presets'
+  );
+
+  const row2Slice = hudBlock.slice(camIdx);
+  assert.match(
+    row2Slice,
+    /\bh-8\b/,
+    'MobileBottomSheet.jsx Row 2 must use compact h-8 pills for Camera Presets and Quick Scene Toggles'
+  );
+});
+
+test('Studio3DDetailModal uses flex-col + sm:contents responsive footer, line-clamp-2 sm:truncate title, and progressive tag disclosure', () => {
+  const detailSrc = readRepoFile('src', 'components', 'modals', 'Studio3DDetailModal.jsx');
+
+  const footerBlock = extractBlock(detailSrc, /const\s+footer\s*=\s*\(/, /\n\s*\);/);
+  assert.match(
+    footerBlock,
+    /\bflex-col\b/,
+    'Studio3DDetailModal footer must stack vertically with flex-col on mobile'
+  );
+  assert.match(
+    footerBlock,
+    /\bsm:contents\b/,
+    'Studio3DDetailModal footer must use sm:contents for responsive secondary action ordering'
+  );
+  assert.match(
+    footerBlock,
+    /\bw-full\b[^"']*\bsm:w-auto\b[\s\S]{0,450}เปิดแก้ไขใน Studio 3D/,
+    'Studio3DDetailModal footer primary CTA must be full-width on mobile (w-full sm:w-auto)'
+  );
+
+  assert.match(
+    detailSrc,
+    /\bline-clamp-2\s+sm:truncate\b/,
+    'Studio3DDetailModal title must use line-clamp-2 sm:truncate for mobile readability'
+  );
+  assert.match(
+    detailSrc,
+    /\bshowAllTags\b/,
+    'Studio3DDetailModal must manage showAllTags state for progressive tag disclosure'
+  );
+  assert.match(
+    detailSrc,
+    /\bhidden\s+sm:inline-flex\b/,
+    'Studio3DDetailModal must hide overflow tags on mobile with hidden sm:inline-flex'
+  );
+  const quickStripBlock = extractBlock(detailSrc, /Quick Action Strip/, /Itemized BOM Table/);
+  assert.match(
+    quickStripBlock,
+    /\bgrid\s+grid-cols-2\b/,
+    'Studio3DDetailModal quick action strip must use a 2-column grid on mobile'
+  );
+  assert.match(
+    quickStripBlock,
+    /ก๊อปสรุปส่ง LINE[\s\S]*ส่ง\/อัปเดตเข้าเช็กลิสต์/,
+    'Studio3DDetailModal quick action strip must contain both LINE copy and checklist sync buttons'
+  );
+});
+
+test('CreateStudio3DModal uses grid-cols-[auto_1fr] mobile-safe footer and compact mobile submit label', () => {
+  const createSrc = readRepoFile('src', 'components', 'modals', 'CreateStudio3DModal.jsx');
+
+  const footerBlock = extractBlock(createSrc, /const\s+footer\s*=\s*\(/, /\n\s*\);/);
+  assert.match(
+    footerBlock,
+    /grid-cols-\[auto_1fr\]/,
+    'CreateStudio3DModal footer must use grid-cols-[auto_1fr] on mobile'
+  );
+  assert.match(
+    footerBlock,
+    /\bsm:hidden\b[^>]*>สร้างและเปิด 3D</,
+    'CreateStudio3DModal footer must render compact mobile label "สร้างและเปิด 3D"'
+  );
+  assert.match(
+    footerBlock,
+    /\bhidden\s+sm:inline\b[^>]*>สร้างและเปิดหน้า Studio 3D</,
+    'CreateStudio3DModal footer must preserve desktop label "สร้างและเปิดหน้า Studio 3D"'
+  );
+});
+
+// ---------------------------------------------------------------------------
+// 11. Dev Bridge LAN Guard, Loopback URL Rewrite & Mobile Modal Centering
+// ---------------------------------------------------------------------------
+test('vite.config.js defines studio3dDevBridgePlugin (process.execPath, port 5175, /studio-3d-app dist fallback) and studio3d/vite.config.js sets allowedHosts: true', () => {
+  const rootVite = readRepoFile('vite.config.js');
+  const studioVite = readRepoFile('studio3d', 'vite.config.js');
+
+  assert.match(
+    rootVite,
+    /\bstudio3dDevBridgePlugin\b/,
+    'vite.config.js must include studio3dDevBridgePlugin'
+  );
+  assert.match(
+    rootVite,
+    /\bprocess\.execPath\b/,
+    'vite.config.js studio3dDevBridgePlugin must spawn via process.execPath'
+  );
+  assert.match(
+    rootVite,
+    /\b5175\b/,
+    'vite.config.js studio3dDevBridgePlugin must target port 5175'
+  );
+  assert.match(
+    rootVite,
+    /dist[\s\S]{0,120}studio-3d-app|studio-3d-app[\s\S]{0,120}dist/,
+    'vite.config.js must include a /studio-3d-app dist fallback'
+  );
+
+  assert.match(
+    studioVite,
+    /allowedHosts\s*:\s*true/,
+    'studio3d/vite.config.js must set allowedHosts: true'
+  );
+});
+
+test('studio3dService.buildStudio3DEditorUrl rewrites loopback URLs to relative /studio-3d-app/ on LAN hosts while preserving non-loopback absolute URLs', async () => {
+  const { buildStudio3DEditorUrl } = await importRepoModule('src', 'services', 'studio3dService.js');
+
+  assert.equal(
+    buildStudio3DEditorUrl({
+      baseUrl: 'http://localhost:5175/studio-3d-app/',
+      sceneId: 's1',
+      currentHostname: '192.168.50.143'
+    }),
+    '/studio-3d-app/?sceneId=s1'
+  );
+
+  assert.equal(
+    buildStudio3DEditorUrl({
+      baseUrl: 'http://127.0.0.1:5175',
+      sceneId: 's1',
+      currentHostname: '192.168.50.143'
+    }),
+    '/studio-3d-app/?sceneId=s1'
+  );
+
+  assert.equal(
+    buildStudio3DEditorUrl({
+      baseUrl: 'https://studio.example.com/studio-3d-app/',
+      sceneId: 's1',
+      currentHostname: '192.168.50.143'
+    }),
+    'https://studio.example.com/studio-3d-app/?sceneId=s1'
+  );
+});
+
+test('ModalShell, PricingSummaryModal, ExportModal, and ConfirmDialog center dialogs on mobile with no items-end or rounded-t-3xl', () => {
+  const modalFiles = [
+    ['src', 'components', 'common', 'ModalShell.jsx'],
+    ['studio3d', 'src', 'components', 'ui', 'PricingSummaryModal.jsx'],
+    ['studio3d', 'src', 'components', 'ui', 'ExportModal.jsx'],
+    ['studio3d', 'src', 'components', 'common', 'ConfirmDialog.jsx']
+  ];
+
+  for (const segments of modalFiles) {
+    const relPath = segments.join('/');
+    const src = readRepoFile(...segments);
+
+    assert.match(
+      src,
+      /fixed\s+inset-0[^\n"']*items-center\s+justify-center/,
+      `${relPath} must center its fixed inset-0 backdrop with items-center justify-center on mobile`
+    );
+    assert.doesNotMatch(
+      src,
+      /\bitems-end\b/,
+      `${relPath} must not align dialog to bottom with items-end`
+    );
+    assert.doesNotMatch(
+      src,
+      /\brounded-t-3xl\b/,
+      `${relPath} must not use bottom-sheet rounded-t-3xl`
+    );
+  }
+});

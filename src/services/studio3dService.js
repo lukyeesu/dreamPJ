@@ -126,6 +126,11 @@ function sanitizeHubReturnUrl(rawReturnUrl) {
   }
 }
 
+function isLoopbackHostname(hostname) {
+  const h = String(hostname || '').trim().toLowerCase();
+  return h === 'localhost' || h === '127.0.0.1' || h === '0.0.0.0' || h === '::1' || h === '[::1]';
+}
+
 /**
  * Builds a clean relative or same-origin URL to launch the Studio 3D editor.
  *
@@ -139,7 +144,8 @@ function sanitizeHubReturnUrl(rawReturnUrl) {
  *   returnUrl?: string,
  *   title?: string,
  *   template?: string,
- *   notes?: string
+ *   notes?: string,
+ *   currentHostname?: string
  * }} [params]
  * @returns {string}
  */
@@ -153,13 +159,24 @@ export function buildStudio3DEditorUrl({
   returnUrl,
   title,
   template,
-  notes
+  notes,
+  currentHostname = typeof window !== 'undefined' ? window.location?.hostname || '' : ''
 } = {}) {
   const cleanBase = String(baseUrl || '/studio-3d-app/').trim() || '/studio-3d-app/';
   const isAbsolute = /^https?:\/\//i.test(cleanBase);
   const url = isAbsolute
     ? new URL(cleanBase)
     : new URL(cleanBase, 'https://flower2u.local');
+
+  const shouldRewriteLoopbackToRelative =
+    isAbsolute &&
+    isLoopbackHostname(url.hostname) &&
+    Boolean(String(currentHostname || '').trim()) &&
+    !isLoopbackHostname(currentHostname);
+
+  if (shouldRewriteLoopbackToRelative && (!url.pathname || url.pathname === '/')) {
+    url.pathname = '/studio-3d-app/';
+  }
 
   const trimmedPath = url.pathname.replace(/\/+$/, '').toLowerCase();
   if (trimmedPath === '/studio3d' || trimmedPath === '/studio-3d') {
@@ -191,7 +208,7 @@ export function buildStudio3DEditorUrl({
     }
   }
 
-  if (isAbsolute) {
+  if (isAbsolute && !shouldRewriteLoopbackToRelative) {
     return url.toString();
   }
   return `${url.pathname}${url.search}${url.hash}`;

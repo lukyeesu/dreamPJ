@@ -12,6 +12,11 @@ function lerp(a, b, t) {
   return a + (b - a) * t;
 }
 
+function positiveOpt(val, fallback) {
+  const n = Number(val);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
 /**
  * Ensures any BufferGeometry (including non-indexed built-ins like ExtrudeGeometry)
  * has a valid index attribute alongside position, uv, and outward normals.
@@ -85,124 +90,239 @@ function createLatheFromPairs(pairs, segments = 56) {
 
 /**
  * 1. Saarinen Minimalist Tulip Pedestal Table (e.g. Ø60x73 cm)
+ * Modular 3-part lathe sharing exact boundary (r, y) rings across base, leg, and top.
  */
-function buildTulipParts(R, H) {
-  const pts = [];
-  const baseR = 0.62 * R;
-  const waistR = 0.085 * R;
-  const waistY = 0.44 * H;
-  const flareTopR = 0.26 * R;
-  const flareTopY = H - 0.026;
+function buildTulipParts(R, H, opts = {}) {
+  const topH = clamp(
+    positiveOpt(opts.topThicknessM, 0.026),
+    0.012,
+    Math.min(0.1, H * 0.25)
+  );
+  const baseR = clamp(positiveOpt(opts.baseRadiusM, 0.62 * R), 0.07, 0.7);
+  const waistR = clamp(
+    positiveOpt(opts.stemRadiusM, 0.085 * R),
+    0.014,
+    Math.min(0.14, R * 0.65, baseR * 0.75)
+  );
+  const baseH = clamp(
+    positiveOpt(opts.baseHeightM, Math.min(0.14 * H, 0.12)),
+    0.025,
+    Math.max(0.03, H - topH - 0.1)
+  );
 
-  // Flat saucer underside & rounded base edge lip
-  pts.push([0, 0]);
-  pts.push([baseR, 0]);
-  pts.push([baseR + 0.004 * R, 0.0025]);
-  pts.push([baseR, 0.0055]);
-  pts.push([0.606 * R, 0.0085]);
+  const flareTopY = H - topH;
+  const waistY = lerp(baseH, flareTopY, 0.42);
+  const flareTopMinR = Math.min(waistR + 0.012, R * 0.82);
+  const flareTopR = clamp(
+    Math.max(waistR * 1.6, 0.26 * R),
+    flareTopMinR,
+    R * 0.82
+  );
 
-  // Smooth saucer & lower stem curving inward via cubic easing to hourglass waist (18 steps)
-  const lowerSteps = 18;
-  for (let i = 1; i <= lowerSteps; i += 1) {
-    const t = i / lowerSteps;
-    const easeR = 1 - Math.pow(1 - t, 3.15);
-    const easeY = Math.pow(t, 1.55);
-    const r = lerp(0.606 * R, waistR, easeR);
-    const y = lerp(0.0085, waistY, easeY);
-    pts.push([r, y]);
+  const lipTopY = 0.0085;
+  const lipTopR = Math.min(baseR, Math.max(waistR * 1.12, baseR * 0.978));
+  const ySpan = Math.max(0.01, waistY - lipTopY);
+  const ratio = clamp((baseH - lipTopY) / ySpan, 0.01, 0.99);
+  const tSeam = Math.pow(ratio, 1 / 1.55);
+  const rawRSeam = lerp(lipTopR, waistR, 1 - Math.pow(1 - tSeam, 3.15));
+  const rSeam = clamp(rawRSeam, Math.min(baseR, waistR * 1.05), baseR);
+  const deltaR = rSeam - rawRSeam;
+
+  // Part 1: Saucer base (y = 0 .. baseH)
+  const basePts = [
+    [0, 0],
+    [baseR, 0],
+    [baseR + 0.004 * R, 0.0025],
+    [baseR, 0.0055],
+    [lipTopR, lipTopY],
+  ];
+  const baseSteps = 12;
+  for (let i = 1; i <= baseSteps; i += 1) {
+    if (i === baseSteps) {
+      basePts.push([rSeam, baseH]);
+    } else {
+      const s = i / baseSteps;
+      const t = s * tSeam;
+      const easeR = 1 - Math.pow(1 - t, 3.15);
+      const easeY = Math.pow(t, 1.55);
+      const r = clamp(
+        lerp(lipTopR, waistR, easeR) + deltaR * s * s,
+        waistR,
+        baseR
+      );
+      const y = lerp(lipTopY, waistY, easeY);
+      basePts.push([r, y]);
+    }
   }
+  basePts.push([0, baseH]);
 
-  // Smooth upper trumpet flaring outward to tabletop underside (14 steps)
+  // Part 2: Tapered stem & upper trumpet leg (y = baseH .. H - topH)
+  const legPts = [
+    [0, baseH],
+    [rSeam, baseH],
+  ];
+  const legLowerSteps = 10;
+  for (let i = 1; i <= legLowerSteps; i += 1) {
+    if (i === legLowerSteps) {
+      legPts.push([waistR, waistY]);
+    } else {
+      const s = i / legLowerSteps;
+      const t = lerp(tSeam, 1, s);
+      const easeR = 1 - Math.pow(1 - t, 3.15);
+      const easeY = Math.pow(t, 1.55);
+      const r = Math.max(
+        waistR,
+        lerp(lipTopR, waistR, easeR) + deltaR * (1 - s) * (1 - s)
+      );
+      const y = lerp(lipTopY, waistY, easeY);
+      legPts.push([r, y]);
+    }
+  }
   const upperSteps = 14;
   for (let i = 1; i <= upperSteps; i += 1) {
     const t = i / upperSteps;
     const easeR = Math.pow(t, 2.35);
     const r = lerp(waistR, flareTopR, easeR);
-    const y = lerp(waistY, flareTopY, t);
-    pts.push([r, y]);
+    const y = i === upperSteps ? flareTopY : lerp(waistY, flareTopY, t);
+    legPts.push([r, y]);
   }
+  legPts.push([0, flareTopY]);
 
-  // Seamless chamfered Saarinen tabletop & subtle top fillet
-  pts.push([0.48 * R, H - 0.0248]);
-  pts.push([0.70 * R, H - 0.0234]);
-  pts.push([0.86 * R, H - 0.022]);
-  pts.push([0.935 * R, H - 0.0165]);
-  pts.push([0.985 * R, H - 0.0115]);
-  pts.push([R, H - 0.009]);
-  pts.push([R, H - 0.004]);
-  pts.push([0.996 * R, H - 0.0012]);
-  pts.push([0.992 * R, H]);
-  pts.push([0, H]);
+  // Part 3: Seamless chamfered Saarinen tabletop (y = H - topH .. H)
+  const topPts = [
+    [0, flareTopY],
+    [flareTopR, flareTopY],
+    [lerp(flareTopR, R, 0.3), H - topH * 0.95],
+    [lerp(flareTopR, R, 0.6), H - topH * 0.9],
+    [lerp(flareTopR, R, 0.81), H - topH * 0.85],
+    [lerp(flareTopR, R, 0.91), H - topH * 0.63],
+    [lerp(flareTopR, R, 0.98), H - topH * 0.44],
+    [R, H - topH * 0.35],
+    [R, H - Math.min(0.004, topH * 0.22)],
+    [0.996 * R, H - Math.min(0.0012, topH * 0.08)],
+    [0.992 * R, H],
+    [0, H],
+  ];
 
   return [
     {
-      key: 'tulip_body',
-      geometry: createLatheFromPairs(pts, 56),
-      role: 'main',
+      key: 'tulip_base',
+      geometry: createLatheFromPairs(basePts, 56),
+      role: 'base',
+    },
+    {
+      key: 'tulip_leg',
+      geometry: createLatheFromPairs(legPts, 56),
+      role: 'leg',
+    },
+    {
+      key: 'tulip_top',
+      geometry: createLatheFromPairs(topPts, 56),
+      role: 'top',
     },
   ];
 }
 
 /**
  * 2. Conical / Hourglass Bar Table (e.g. Ø60x100 cm)
+ * Modular 3-part lathe split cleanly at the real physical waist collar groove and tabletop underside.
  */
-function buildHourglassParts(R, H) {
-  const pts = [];
-  const baseR = 0.42 * R;
-  const waistR = 0.175 * R;
-  const waistY = 0.675 * H;
-  const funnelTopR = 0.45 * R;
-  const funnelTopY = H - 0.022;
+function buildHourglassParts(R, H, opts = {}) {
+  const topH = clamp(
+    positiveOpt(opts.topThicknessM, 0.02),
+    0.01,
+    Math.min(0.1, H * 0.25)
+  );
+  const baseR = clamp(positiveOpt(opts.baseRadiusM, 0.42 * R), 0.07, 0.7);
+  const waistR = clamp(
+    positiveOpt(opts.stemRadiusM, 0.175 * R),
+    0.018,
+    Math.min(0.18, R * 0.68, baseR * 0.92)
+  );
+  const collarY = clamp(
+    positiveOpt(opts.baseHeightM, 0.68 * H),
+    0.1,
+    Math.max(0.12, H - topH - 0.08)
+  );
 
-  // Base resting flush on floor with subtle bevel
-  pts.push([0, 0]);
-  pts.push([baseR, 0]);
-  pts.push([0.425 * R, 0.003]);
-  pts.push([0.425 * R, 0.006]);
-  pts.push([baseR, 0.01]);
+  const funnelTopY = H - topH;
+  const funnelMinR = Math.min(waistR + 0.01, R * 0.88);
+  const funnelTopR = clamp(
+    Math.max(waistR * 1.35, 0.45 * R),
+    funnelMinR,
+    R * 0.88
+  );
+  const grooveR = waistR * 0.94;
+  const grooveBotStep = Math.min(0.005, (collarY - 0.02) * 0.15);
+  const grooveTopStep = Math.min(0.006, (funnelTopY - collarY) * 0.25);
 
-  // Sleek tall conical lower pedestal with subtle architectural taper
+  // Part 1: Conical lower pedestal tapering up to collar groove bottom (y = 0 .. collarY)
+  const basePts = [
+    [0, 0],
+    [baseR, 0],
+    [baseR + 0.005 * R, 0.003],
+    [baseR + 0.005 * R, 0.006],
+    [baseR, 0.01],
+  ];
+  const lowerEndY = collarY - grooveBotStep;
   const lowerSteps = 14;
   for (let i = 1; i <= lowerSteps; i += 1) {
     const t = i / lowerSteps;
-    // Slight concave refinement while staying crisp & conical
     const curveT = t * 0.88 + Math.pow(t, 1.35) * 0.12;
     const r = lerp(baseR, waistR, curveT);
-    const y = lerp(0.01, waistY, t);
-    pts.push([r, y]);
+    const y = lerp(0.01, lowerEndY, t);
+    basePts.push([r, y]);
   }
+  basePts.push([waistR * 0.98, collarY - grooveBotStep * 0.45]);
+  basePts.push([grooveR, collarY]);
+  basePts.push([0, collarY]);
 
-  // Crisp subtle horizontal collar groove/seam
-  pts.push([0.172 * R, 0.678 * H]);
-  pts.push([0.165 * R, 0.682 * H]);
-  pts.push([0.172 * R, 0.685 * H]);
-  pts.push([waistR, 0.688 * H]);
-  pts.push([waistR, 0.69 * H]);
-
-  // Flared upper funnel sweeping outward to tabletop underside
+  // Part 2: Collar groove top & flared upper funnel (y = collarY .. H - topH)
+  const legPts = [
+    [0, collarY],
+    [grooveR, collarY],
+    [waistR * 0.98, collarY + grooveTopStep * 0.5],
+    [waistR, collarY + grooveTopStep],
+  ];
+  const upperStartY = collarY + grooveTopStep;
   const upperSteps = 12;
   for (let i = 1; i <= upperSteps; i += 1) {
     const t = i / upperSteps;
     const easeR = Math.pow(t, 1.45);
     const r = lerp(waistR, funnelTopR, easeR);
-    const y = lerp(0.69 * H, funnelTopY, t);
-    pts.push([r, y]);
+    const y = i === upperSteps ? funnelTopY : lerp(upperStartY, funnelTopY, t);
+    legPts.push([r, y]);
   }
+  legPts.push([0, funnelTopY]);
 
-  // Thin crisp circular tabletop
-  pts.push([0.74 * R, H - 0.0195]);
-  pts.push([0.95 * R, H - 0.017]);
-  pts.push([R, H - 0.016]);
-  pts.push([R, H - 0.004]);
-  pts.push([0.996 * R, H - 0.0012]);
-  pts.push([0.99 * R, H]);
-  pts.push([0, H]);
+  // Part 3: Thin crisp circular tabletop (y = H - topH .. H)
+  const topPts = [
+    [0, funnelTopY],
+    [funnelTopR, funnelTopY],
+    [lerp(funnelTopR, R, 0.52), H - topH * 0.86],
+    [lerp(funnelTopR, R, 0.9), H - topH * 0.75],
+    [R, H - topH * 0.7],
+    [R, H - Math.min(0.004, topH * 0.35)],
+    [0.996 * R, H - Math.min(0.0012, topH * 0.12)],
+    [0.99 * R, H],
+    [0, H],
+  ];
 
   return [
     {
-      key: 'hourglass_body',
-      geometry: createLatheFromPairs(pts, 56),
-      role: 'main',
+      key: 'hourglass_base',
+      geometry: createLatheFromPairs(basePts, 56),
+      role: 'base',
+    },
+    {
+      key: 'hourglass_leg',
+      geometry: createLatheFromPairs(legPts, 56),
+      role: 'leg',
+    },
+    {
+      key: 'hourglass_top',
+      geometry: createLatheFromPairs(topPts, 56),
+      role: 'top',
     },
   ];
 }
@@ -211,12 +331,11 @@ function buildHourglassParts(R, H) {
  * Custom BufferGeometry for the helical 3-flute twisted stem of table_twisted_tray.
  * Guarantees outward CCW winding, clean UVs, and seamless averaged normals along phi=0/2PI.
  */
-function createHelicalTwistedStem(R, H) {
-  const rings = 52;
+function createHelicalTwistedStem(yStart, yEnd, stemR) {
+  const stemLen = Math.max(0.04, yEnd - yStart);
+  const turns = clamp((stemLen / 0.41) * 2.5, 1.5, 5.5);
+  const rings = Math.max(52, Math.round(turns * 24));
   const radialSegs = 36;
-  const yStart = 0.19 * H;
-  const yEnd = H - 0.025;
-  const stemR = Math.max(0.018, 0.125 * R);
 
   const stride = radialSegs + 1;
   const vertCount = (rings + 1) * stride;
@@ -227,7 +346,7 @@ function createHelicalTwistedStem(R, H) {
   for (let j = 0; j <= rings; j += 1) {
     const t = j / rings;
     const y = lerp(yStart, yEnd, t);
-    const twistPhase = t * Math.PI * 5; // 2.5 full graceful turns
+    const twistPhase = t * Math.PI * 2 * turns;
 
     for (let i = 0; i <= radialSegs; i += 1) {
       const u = i / radialSegs;
@@ -283,21 +402,37 @@ function createHelicalTwistedStem(R, H) {
 /**
  * 3. Twisted Spiral Stem Tray Side Table (e.g. Ø38x57 cm)
  */
-function buildTwistedTrayParts(R, H) {
-  // Part 1: Domed Bell Pedestal Base (y = 0 to 0.21*H)
-  const baseH = 0.21 * H;
+function buildTwistedTrayParts(R, H, opts = {}) {
+  const topH = clamp(
+    positiveOpt(opts.topThicknessM, 0.036),
+    0.016,
+    Math.min(0.1, H * 0.28)
+  );
+  const baseR = clamp(positiveOpt(opts.baseRadiusM, 0.56 * R), 0.07, 0.7);
+  const baseH = clamp(
+    positiveOpt(opts.baseHeightM, 0.21 * H),
+    0.04,
+    Math.max(0.05, H - topH - 0.08)
+  );
+  const stemR = clamp(
+    positiveOpt(opts.stemRadiusM, Math.max(0.018, 0.125 * R)),
+    0.012,
+    Math.min(0.12, baseR * 0.68, R * 0.55)
+  );
+
+  // Part 1: Domed Bell Pedestal Base (y = 0 .. baseH)
+  const collarR = Math.min(baseR * 0.92, Math.max(stemR * 1.15, 0.15 * baseR));
   const bellPts = [
     [0, 0],
-    [0.56 * R, 0],
-    [0.564 * R, 0.003],
-    [0.56 * R, 0.007],
+    [baseR, 0],
+    [baseR + 0.004 * R, 0.003],
+    [baseR, 0.007],
   ];
   const bellSteps = 16;
   for (let i = 1; i <= bellSteps; i += 1) {
     const t = i / bellSteps;
-    // Plump hemisphere/bell contour tapering cleanly into collar
     const angle = t * (Math.PI * 0.5);
-    const r = lerp(0.15 * R, 0.56 * R, Math.pow(Math.cos(angle), 0.72));
+    const r = lerp(collarR, baseR, Math.pow(Math.cos(angle), 0.72));
     const y = lerp(0.007, baseH, Math.sin(angle));
     bellPts.push([r, y]);
   }
@@ -305,64 +440,96 @@ function buildTwistedTrayParts(R, H) {
   const bellBase = createLatheFromPairs(bellPts, 48);
 
   // Part 2: Helical 3-Flute Twisted Column
-  const twistedStem = createHelicalTwistedStem(R, H);
+  const recessDepth = clamp(topH * 0.45, 0.008, 0.026);
+  const yStart = Math.max(0.01, baseH - 0.015);
+  const yEnd = Math.min(H - topH + 0.012, H - recessDepth - 0.002);
+  const twistedStem = createHelicalTwistedStem(yStart, yEnd, stemR);
 
-  // Part 3: Raised-Lip Tray Tabletop
+  // Part 3: Raised-Lip Tray Tabletop (y = H - topH .. H)
+  const yBot = H - topH;
+  const yRimShoulder = H - topH * 0.72;
+  const yOuterMid = H - topH * 0.47;
+  const yOuterTop = H - Math.min(0.006, recessDepth * 0.42);
+  const yLipBevel = H - Math.min(0.0018, recessDepth * 0.14);
+  const yInnerMid = H - recessDepth * 0.38;
+  const yInnerLow = H - recessDepth * 0.75;
+  const yFloor = H - recessDepth;
+  const trayHubR = clamp(
+    Math.max(stemR * 1.25, 0.16 * R),
+    0.1 * R,
+    0.72 * R
+  );
+
   const trayPts = [
-    [0, H - 0.036],
-    [0.16 * R, H - 0.036],
+    [0, yBot],
+    [trayHubR, yBot],
   ];
   const bowlSteps = 8;
   for (let i = 1; i <= bowlSteps; i += 1) {
     const t = i / bowlSteps;
-    const r = lerp(0.16 * R, 0.92 * R, Math.pow(t, 0.85));
-    const y = lerp(H - 0.036, H - 0.026, Math.pow(t, 1.35));
+    const r = lerp(trayHubR, 0.92 * R, Math.pow(t, 0.85));
+    const y = lerp(yBot, yRimShoulder, Math.pow(t, 1.35));
     trayPts.push([r, y]);
   }
-  trayPts.push([0.976 * R, H - 0.017]);
-  trayPts.push([R, H - 0.006]);
-  trayPts.push([0.996 * R, H - 0.0018]);
+  trayPts.push([0.976 * R, yOuterMid]);
+  trayPts.push([R, yOuterTop]);
+  trayPts.push([0.996 * R, yLipBevel]);
   trayPts.push([0.985 * R, H]);
-  trayPts.push([0.964 * R, H - 0.0018]);
-  trayPts.push([0.94 * R, H - 0.006]);
-  trayPts.push([0.922 * R, H - 0.012]);
-  trayPts.push([0.9 * R, H - 0.016]);
-  trayPts.push([0, H - 0.016]);
+  trayPts.push([0.964 * R, yLipBevel]);
+  trayPts.push([0.94 * R, yInnerMid]);
+  trayPts.push([0.922 * R, yInnerLow]);
+  trayPts.push([0.9 * R, yFloor]);
+  trayPts.push([0, yFloor]);
 
   const trayTop = createLatheFromPairs(trayPts, 56);
 
   return [
-    { key: 'twisted_bell_base', geometry: bellBase, role: 'main' },
-    { key: 'twisted_spiral_stem', geometry: twistedStem, role: 'main' },
-    { key: 'twisted_tray_top', geometry: trayTop, role: 'main' },
+    { key: 'twisted_bell_base', geometry: bellBase, role: 'base' },
+    { key: 'twisted_spiral_stem', geometry: twistedStem, role: 'leg' },
+    { key: 'twisted_tray_top', geometry: trayTop, role: 'top' },
   ];
 }
 
 /**
  * 4. Nordic 3-Legged Wooden Bar Table with Mid Shelf (e.g. Ø50x88 cm)
  */
-function buildNordicShelfParts(R, H) {
-  // Part 1: Round Beveled Scandinavian Tabletop
+function buildNordicShelfParts(R, H, opts = {}) {
+  const topH = clamp(
+    positiveOpt(opts.topThicknessM, 0.024),
+    0.012,
+    Math.min(0.1, H * 0.22)
+  );
+  const rBot = clamp(positiveOpt(opts.baseRadiusM, 0.84 * R), 0.08, 0.7);
+  const rTop = clamp(0.45 * R, 0.05, Math.max(0.06, R * 0.75));
+  const legTopR = clamp(
+    positiveOpt(opts.stemRadiusM, clamp(0.072 * R, 0.014, 0.028)),
+    0.01,
+    0.055
+  );
+  const legBotR = legTopR * 0.68;
+  const yShelf = clamp(
+    positiveOpt(opts.baseHeightM, 0.44 * H),
+    0.08,
+    Math.max(0.1, H - topH - 0.08)
+  );
+
+  // Part 1: Round Beveled Scandinavian Tabletop (y = H - topH .. H)
   const topPts = [
-    [0, H - 0.024],
-    [0.915 * R, H - 0.024],
-    [0.968 * R, H - 0.017],
-    [R, H - 0.0085],
-    [R, H - 0.003],
+    [0, H - topH],
+    [0.915 * R, H - topH],
+    [0.968 * R, H - topH * 0.71],
+    [R, H - topH * 0.35],
+    [R, H - Math.min(0.003, topH * 0.2)],
     [0.994 * R, H],
     [0, H],
   ];
   const tabletop = createLatheFromPairs(topPts, 48);
 
   // Parts 2, 3, 4: 3 Splayed Tapered Round Legs at 0°, 120°, 240°
-  const rTop = 0.45 * R;
-  const yTop = H - 0.02;
-  const rBot = 0.84 * R;
+  const yTop = H - topH + 0.004;
   const yBot = 0;
-  const legTopR = clamp(0.072 * R, 0.014, 0.028);
-  const legBotR = legTopR * 0.68;
 
-  const parts = [{ key: 'nordic_tabletop', geometry: tabletop, role: 'main' }];
+  const parts = [{ key: 'nordic_tabletop', geometry: tabletop, role: 'top' }];
 
   for (let idx = 0; idx < 3; idx += 1) {
     const angle = (idx * Math.PI * 2) / 3;
@@ -378,24 +545,28 @@ function buildNordicShelfParts(R, H) {
     // Extend slightly below y=0 and into underside so bevel-cut ends sit flush after clamping
     const sinTilt = Math.sqrt(Math.max(0, 1 - dir.y * dir.y));
     const botPad = legBotR * sinTilt + 0.002;
-    const topPad = 0.008;
+    const topPad = Math.min(0.008, topH * 0.4);
     const extBot = botPt.clone().addScaledVector(dir, -botPad);
     const extTop = topPt.clone().addScaledVector(dir, topPad);
-    const mid = new THREE.Vector3().addVectors(extBot, extTop).multiplyScalar(0.5);
+    const mid = new THREE.Vector3()
+      .addVectors(extBot, extTop)
+      .multiplyScalar(0.5);
     const extLen = baseLen + botPad + topPad;
 
     const legGeom = new THREE.CylinderGeometry(legTopR, legBotR, extLen, 18);
     const quat = new THREE.Quaternion().setFromUnitVectors(UP_AXIS, dir);
-    const mat = new THREE.Matrix4().compose(mid, quat, new THREE.Vector3(1, 1, 1));
+    const mat = new THREE.Matrix4().compose(
+      mid,
+      quat,
+      new THREE.Vector3(1, 1, 1)
+    );
     legGeom.applyMatrix4(mat);
     clampGeometryY(legGeom, 0, H - 0.004);
 
-    parts.push({ key: `nordic_leg_${idx}`, geometry: legGeom, role: 'main' });
+    parts.push({ key: `nordic_leg_${idx}`, geometry: legGeom, role: 'leg' });
   }
 
   // Part 5: Mid-Height Circular Shelf nestled cleanly between all 3 splayed legs
-  const shelfT = 0.44;
-  const yShelf = shelfT * H;
   const legMidR = (legTopR + legBotR) * 0.5;
   const legTAtShelf = clamp((yShelf - yBot) / Math.max(0.05, yTop - yBot), 0, 1);
   const rLegAtShelf = lerp(rBot, rTop, legTAtShelf);
@@ -404,10 +575,11 @@ function buildNordicShelfParts(R, H) {
   const shelfGeom = new THREE.CylinderGeometry(rShelf, rShelf, 0.018, 40);
   shelfGeom.translate(0, yShelf, 0);
   shelfGeom.computeVertexNormals();
+  applyPlanarCapUVs(shelfGeom, rShelf);
   shelfGeom.computeBoundingBox();
   shelfGeom.computeBoundingSphere();
 
-  parts.push({ key: 'nordic_mid_shelf', geometry: shelfGeom, role: 'main' });
+  parts.push({ key: 'nordic_mid_shelf', geometry: shelfGeom, role: 'base' });
 
   return parts;
 }
@@ -415,14 +587,52 @@ function buildNordicShelfParts(R, H) {
 /**
  * 5. Curved 3-Legged Rubberwood Vase Table (e.g. Ø45x74 cm)
  */
-function buildCurvedVaseParts(R, H) {
-  // Part 1: Thick Bullnose-Beveled Tabletop (y = H - 0.028 to H)
-  const bullR = 0.014;
+function buildCurvedVaseParts(R, H, opts = {}) {
+  const topH = clamp(
+    positiveOpt(opts.topThicknessM, 0.028),
+    0.014,
+    Math.min(0.1, H * 0.22)
+  );
+  const rFootOuter = clamp(positiveOpt(opts.baseRadiusM, 0.84 * R), 0.1, 0.7);
+  const yWaist = clamp(
+    positiveOpt(opts.baseHeightM, 0.56 * H),
+    0.12,
+    Math.max(0.14, H - topH - 0.12)
+  );
+  const legThickness = clamp(
+    positiveOpt(opts.stemRadiusM, clamp(0.055 * R, 0.014, 0.026)) * 1.5,
+    0.018,
+    0.095
+  );
+  const ribbonBand = clamp(
+    legThickness * 1.15,
+    0.024,
+    Math.min(0.08, R * 0.35)
+  );
+  const rTopOuterMax = R * 0.86;
+  const rTopOuter = clamp(
+    0.52 * R,
+    Math.min(ribbonBand + 0.04, rTopOuterMax),
+    rTopOuterMax
+  );
+  const rTopInner = Math.min(
+    rTopOuter - 0.01,
+    Math.max(0.04, rTopOuter - ribbonBand)
+  );
+  const rWaistInner = clamp(0.065 * R, 0.012, 0.045);
+  const rWaistOuter = rWaistInner + ribbonBand * 0.9;
+  const rFootInner = Math.min(
+    rFootOuter - 0.015,
+    Math.max(rWaistInner + 0.02, rFootOuter - ribbonBand * 1.15)
+  );
+
+  // Part 1: Thick Bullnose-Beveled Tabletop (y = H - topH .. H)
+  const bullR = topH * 0.5;
   const bullCenterR = Math.max(0.05, R - bullR);
   const bullCenterY = H - bullR;
   const topPts = [
-    [0, H - 0.028],
-    [bullCenterR, H - 0.028],
+    [0, H - topH],
+    [bullCenterR, H - topH],
   ];
   const bullSteps = 10;
   for (let i = 1; i <= bullSteps; i += 1) {
@@ -437,39 +647,37 @@ function buildCurvedVaseParts(R, H) {
 
   // Parts 2, 3, 4: 3 Inward-Curving C-Arc Ribbon Legs at 0°, 120°, 240°
   const bevel = Math.min(0.0025, 0.012 * R);
-  const legThickness = clamp(0.11 * R, 0.022, 0.042);
-  const yTop = H - 0.024;
-  const yWaist = 0.56 * H;
+  const yTop = H - topH + 0.004;
   const yFoot = bevel;
 
   const legShape = new THREE.Shape();
   // Start at top outer edge -> pinch smoothly inward to waist -> sweep outward to floor foot
-  legShape.moveTo(0.52 * R, yTop);
+  legShape.moveTo(rTopOuter, yTop);
   legShape.quadraticCurveTo(
-    0.18 * R,
+    rWaistOuter,
     yWaist + (yTop - yWaist) * 0.55,
-    0.18 * R,
+    rWaistOuter,
     yWaist
   );
   legShape.quadraticCurveTo(
-    0.18 * R,
+    rWaistOuter,
     yWaist * 0.45,
-    0.84 * R,
+    rFootOuter,
     yFoot
   );
   // Flat floor foot from outer to inner
-  legShape.lineTo(0.70 * R, yFoot);
+  legShape.lineTo(rFootInner, yFoot);
   // Inner edge: foot -> inward waist -> top inner edge
   legShape.quadraticCurveTo(
-    0.065 * R,
+    rWaistInner,
     yWaist * 0.45,
-    0.065 * R,
+    rWaistInner,
     yWaist
   );
   legShape.quadraticCurveTo(
-    0.065 * R,
+    rWaistInner,
     yWaist + (yTop - yWaist) * 0.55,
-    0.40 * R,
+    rTopInner,
     yTop
   );
   legShape.closePath();
@@ -483,7 +691,7 @@ function buildCurvedVaseParts(R, H) {
     curveSegments: 24,
   };
 
-  const parts = [{ key: 'vase_tabletop', geometry: tabletop, role: 'main' }];
+  const parts = [{ key: 'vase_tabletop', geometry: tabletop, role: 'top' }];
 
   for (let idx = 0; idx < 3; idx += 1) {
     const legGeom = new THREE.ExtrudeGeometry(legShape, extrudeSettings);
@@ -500,17 +708,20 @@ function buildCurvedVaseParts(R, H) {
     clampGeometryY(legGeom, 0, H - 0.004);
     ensureIndexedGeometry(legGeom);
 
-    parts.push({ key: `vase_leg_${idx}`, geometry: legGeom, role: 'main' });
+    parts.push({ key: `vase_leg_${idx}`, geometry: legGeom, role: 'leg' });
   }
 
   // Part 5: Slim Central Waist Hub seamlessly joining all 3 curved legs at the pinch point
-  const hubGeom = new THREE.CylinderGeometry(0.08 * R, 0.08 * R, 0.08 * H, 28);
+  const hubR = rWaistInner + 0.012;
+  const hubH = clamp(0.08 * H, 0.03, 0.09);
+  const hubGeom = new THREE.CylinderGeometry(hubR, hubR, hubH, 28);
   hubGeom.translate(0, yWaist, 0);
   hubGeom.computeVertexNormals();
+  applyPlanarCapUVs(hubGeom, hubR);
   hubGeom.computeBoundingBox();
   hubGeom.computeBoundingSphere();
 
-  parts.push({ key: 'vase_waist_hub', geometry: hubGeom, role: 'accent' });
+  parts.push({ key: 'vase_waist_hub', geometry: hubGeom, role: 'base' });
 
   return parts;
 }
@@ -518,28 +729,31 @@ function buildCurvedVaseParts(R, H) {
 /**
  * Pure Node/Vitest-testable procedural geometry builder for all 5 table silhouettes.
  * Bottom always rests flush at y = 0; top always reaches y = heightM.
+ * Every part carries role: 'top' | 'leg' | 'base' for per-part materials.
  */
-export function buildTableGeometries(shape, radiusM, heightM) {
+export function buildTableGeometries(shape, radiusM, heightM, partOptions = {}) {
   const R = Math.max(0.1, Number(radiusM) || 0.3);
   const H = Math.max(0.2, Number(heightM) || 0.73);
+  const opts =
+    partOptions && typeof partOptions === 'object' ? partOptions : {};
 
   let parts;
   switch (shape) {
     case 'table_hourglass':
-      parts = buildHourglassParts(R, H);
+      parts = buildHourglassParts(R, H, opts);
       break;
     case 'table_twisted_tray':
-      parts = buildTwistedTrayParts(R, H);
+      parts = buildTwistedTrayParts(R, H, opts);
       break;
     case 'table_nordic_shelf':
-      parts = buildNordicShelfParts(R, H);
+      parts = buildNordicShelfParts(R, H, opts);
       break;
     case 'table_curved_vase':
-      parts = buildCurvedVaseParts(R, H);
+      parts = buildCurvedVaseParts(R, H, opts);
       break;
     case 'table_tulip':
     default:
-      parts = buildTulipParts(R, H);
+      parts = buildTulipParts(R, H, opts);
       break;
   }
 
@@ -554,7 +768,8 @@ export function buildTableGeometries(shape, radiusM, heightM) {
 }
 
 /**
- * High-craft 3D procedural table mesh supporting all 5 silhouettes and 4 PBR surface finishes.
+ * High-craft 3D procedural table mesh supporting all 5 silhouettes,
+ * modular per-part proportions, and unified or per-part PBR surface finishes.
  */
 export default function TablePrimitiveMesh({
   shape = 'table_tulip',
@@ -564,13 +779,43 @@ export default function TablePrimitiveMesh({
   surfaceFinish = 'glossy',
   showGoldBorder = false,
   trimColor = '#C99B68',
+  partOptions = null,
+  separatePartMaterials = false,
+  topFinish,
+  topColor,
+  legFinish,
+  legColor,
+  baseFinish,
+  baseColor,
 }) {
   const safeR = Math.max(0.1, Number(radiusM) || 0.3);
   const safeH = Math.max(0.2, Number(heightM) || 0.73);
 
+  const optTopThicknessM = partOptions?.topThicknessM;
+  const optLegHeightM = partOptions?.legHeightM;
+  const optStemRadiusM = partOptions?.stemRadiusM;
+  const optBaseRadiusM = partOptions?.baseRadiusM;
+  const optBaseHeightM = partOptions?.baseHeightM;
+
   const geometryBundle = useMemo(
-    () => buildTableGeometries(shape, safeR, safeH),
-    [shape, safeR, safeH]
+    () =>
+      buildTableGeometries(shape, safeR, safeH, {
+        topThicknessM: optTopThicknessM,
+        legHeightM: optLegHeightM,
+        stemRadiusM: optStemRadiusM,
+        baseRadiusM: optBaseRadiusM,
+        baseHeightM: optBaseHeightM,
+      }),
+    [
+      shape,
+      safeR,
+      safeH,
+      optTopThicknessM,
+      optLegHeightM,
+      optStemRadiusM,
+      optBaseRadiusM,
+      optBaseHeightM,
+    ]
   );
 
   useEffect(() => {
@@ -579,33 +824,65 @@ export default function TablePrimitiveMesh({
     };
   }, [geometryBundle]);
 
-  const matProps = useMemo(
-    () => getSurfaceFinishMaterialProps(surfaceFinish, color),
-    [surfaceFinish, color]
+  const resolvedTopFinish =
+    separatePartMaterials && topFinish ? topFinish : surfaceFinish;
+  const resolvedTopColor =
+    separatePartMaterials && topColor ? topColor : color;
+  const resolvedLegFinish =
+    separatePartMaterials && legFinish ? legFinish : surfaceFinish;
+  const resolvedLegColor =
+    separatePartMaterials && legColor ? legColor : color;
+  const resolvedBaseFinish =
+    separatePartMaterials && baseFinish ? baseFinish : surfaceFinish;
+  const resolvedBaseColor =
+    separatePartMaterials && baseColor ? baseColor : color;
+
+  const topMatProps = useMemo(
+    () => getSurfaceFinishMaterialProps(resolvedTopFinish, resolvedTopColor),
+    [resolvedTopFinish, resolvedTopColor]
+  );
+  const legMatProps = useMemo(
+    () => getSurfaceFinishMaterialProps(resolvedLegFinish, resolvedLegColor),
+    [resolvedLegFinish, resolvedLegColor]
+  );
+  const baseMatProps = useMemo(
+    () => getSurfaceFinishMaterialProps(resolvedBaseFinish, resolvedBaseColor),
+    [resolvedBaseFinish, resolvedBaseColor]
   );
 
-  // Key on textured vs solid mode so Three.js cleanly recompiles USE_MAP/USE_BUMPMAP defines
-  const materialShaderKey = matProps.map ? 'textured' : 'solid';
   const rimTubeR = clamp(safeR * 0.012, 0.0024, 0.0048);
+  const rimY =
+    safeH - Math.min(0.012, positiveOpt(optTopThicknessM, 0.028) * 0.45);
 
   return (
     <group>
-      {geometryBundle.parts.map((part) => (
-        <mesh
-          key={part.key}
-          geometry={part.geometry}
-          position={part.position}
-          rotation={part.rotation}
-          castShadow
-          receiveShadow
-        >
-          <meshPhysicalMaterial key={materialShaderKey} {...matProps} />
-        </mesh>
-      ))}
+      {geometryBundle.parts.map((part) => {
+        const mp =
+          part.role === 'leg'
+            ? legMatProps
+            : part.role === 'base'
+              ? baseMatProps
+              : topMatProps;
+        return (
+          <mesh
+            key={part.key}
+            geometry={part.geometry}
+            position={part.position}
+            rotation={part.rotation}
+            castShadow
+            receiveShadow
+          >
+            <meshPhysicalMaterial
+              key={mp.map ? 'textured' : 'solid'}
+              {...mp}
+            />
+          </mesh>
+        );
+      })}
 
       {showGoldBorder && (
         <mesh
-          position={[0, safeH - 0.012, 0]}
+          position={[0, rimY, 0]}
           rotation={[Math.PI / 2, 0, 0]}
           castShadow
         >

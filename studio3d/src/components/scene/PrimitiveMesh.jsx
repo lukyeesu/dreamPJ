@@ -1,6 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { cmToM, degToRad, isTableShape } from '../../constants/studioCatalog.js';
+import {
+  cmToM,
+  degToRad,
+  isTableShape,
+  resolveTablePartDimensions,
+} from '../../constants/studioCatalog.js';
 import TablePrimitiveMesh from './TablePrimitiveMesh.jsx';
 import { getCarpetTexture } from '../../engine/banknoteTextures.js';
 import {
@@ -665,10 +670,16 @@ export default function PrimitiveMesh({ obj, isSelected, onSelect, registerGroup
 
   const shape = props.shape || 'box';
   const isTable = isTableShape(shape);
+  const tableDims = isTable ? resolveTablePartDimensions(shape, props) : null;
   const widthM = Math.max(0.05, cmToM(props.widthCm || 60));
-  const heightM = Math.max(0.005, cmToM(props.heightCm || (isTable ? 73 : 80)));
+  const heightM = isTable
+    ? Math.max(0.005, cmToM(tableDims.heightCm))
+    : Math.max(0.005, cmToM(props.heightCm || 80));
   const depthM = Math.max(0.01, cmToM(props.depthCm || 60));
-  const radiusM = Math.max(0.04, cmToM(props.diameterCm || (isTable ? 60 : 50)) * 0.5);
+  const radiusM = isTable
+    ? Math.max(0.04, cmToM(tableDims.diameterCm) * 0.5)
+    : Math.max(0.04, cmToM(props.diameterCm || 50) * 0.5);
+  const baseRadiusM = isTable ? cmToM(tableDims.baseDiameterCm) * 0.5 : radiusM;
 
   const color = props.color || '#f5ece0';
   const trimColor = props.trimColor || '#C99B68';
@@ -1271,8 +1282,9 @@ export default function PrimitiveMesh({ obj, isSelected, onSelect, registerGroup
     };
   }, [acrylicEdgesGeo]);
 
-  const selectionRadius =
-    shape === 'cylinder' || isTable
+  const selectionRadius = isTable
+    ? Math.max(radiusM, baseRadiusM) + 0.04
+    : shape === 'cylinder'
       ? radiusM + 0.04
       : Math.max(0.24, Math.hypot(widthM, depthM) * 0.52);
 
@@ -1465,13 +1477,27 @@ export default function PrimitiveMesh({ obj, isSelected, onSelect, registerGroup
         );
       })()}
 
-      {isTableShape(shape) && (
+      {isTable && tableDims && (
         <TablePrimitiveMesh
           shape={shape}
           radiusM={radiusM}
           heightM={heightM}
+          partOptions={{
+            topThicknessM: cmToM(tableDims.topThicknessCm),
+            legHeightM: cmToM(tableDims.legHeightCm),
+            stemRadiusM: cmToM(tableDims.stemThicknessCm) * 0.5,
+            baseRadiusM,
+            baseHeightM: cmToM(tableDims.baseHeightCm),
+          }}
           color={color}
           surfaceFinish={props.surfaceFinish || 'glossy'}
+          separatePartMaterials={Boolean(props.separatePartMaterials)}
+          topFinish={props.topFinish}
+          topColor={props.topColor}
+          legFinish={props.legFinish}
+          legColor={props.legColor}
+          baseFinish={props.baseFinish}
+          baseColor={props.baseColor}
           showGoldBorder={showGoldBorder}
           trimColor={trimColor}
         />
