@@ -8,6 +8,7 @@ import {
 } from '../../constants/studioCatalog.js';
 import { useSceneStore } from '../../store/useSceneStore.js';
 import { getSceneBoundsCm } from '../../engine/snapEngine.js';
+import { resolveRenderProfile } from '../../utils/renderQuality.js';
 import StudioBadgeSprite from './StudioBadgeSprite.jsx';
 import VenueBackdropMesh from './VenueBackdropMesh.jsx';
 
@@ -189,9 +190,10 @@ function HumanReferenceMesh({ heightCm = 168, xCm = -220, isDark = true }) {
   );
 }
 
-export default function StudioEnvironment() {
+export default function StudioEnvironment({ renderProfile = null }) {
   const environment = useSceneStore((s) => s.environment);
   const objects = useSceneStore((s) => s.objects);
+  const profile = renderProfile || resolveRenderProfile('high', false);
 
   const preset =
     ENVIRONMENT_PRESETS[environment?.preset] || ENVIRONMENT_PRESETS.dark_studio;
@@ -238,12 +240,13 @@ export default function StudioEnvironment() {
         args={[roomTint || (isDark ? '#f5e6d8' : '#ffffff'), preset.floorColor, isDark ? 0.34 : 0.62]}
       />
       <directionalLight
+        key={`key-light-${profile.keyShadowMapSize}`}
         position={[4.5, 7.5, 5.5]}
         intensity={preset.keyIntensity}
         color={roomTint || '#ffffff'}
         castShadow
-        shadow-mapSize-width={1024}
-        shadow-mapSize-height={1024}
+        shadow-mapSize-width={profile.keyShadowMapSize}
+        shadow-mapSize-height={profile.keyShadowMapSize}
         shadow-camera-near={0.5}
         shadow-camera-far={26}
         shadow-camera-left={-6.5}
@@ -289,7 +292,9 @@ export default function StudioEnvironment() {
         scale={14}
         blur={2.2}
         far={4}
-        resolution={256}
+        frames={profile.contactShadowsFrames}
+        smooth={profile.contactShadowsSmooth}
+        resolution={profile.contactShadowsResolution}
       />
 
       {/* Optional human scale reference silhouette */}

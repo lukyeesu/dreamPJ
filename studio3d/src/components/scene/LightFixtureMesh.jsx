@@ -37,7 +37,13 @@ function createConeFadeTexture() {
   return tex;
 }
 
-export default function LightFixtureMesh({ obj, isSelected, onSelect, registerGroupRef }) {
+export default function LightFixtureMesh({
+  obj,
+  isSelected,
+  onSelect,
+  registerGroupRef,
+  canCastShadow = true,
+}) {
   const { props = {} } = obj;
   const pos = obj.positionCm || [0, 0, 0];
   const rot = obj.rotationDeg || [0, 0, 0];
@@ -122,7 +128,7 @@ export default function LightFixtureMesh({ obj, isSelected, onSelect, registerGr
                 angle={angleRad}
                 penumbra={0.68}
                 decay={1.2}
-                castShadow
+                castShadow={Boolean(canCastShadow)}
                 shadow-mapSize-width={512}
                 shadow-mapSize-height={512}
                 shadow-bias={-0.0004}

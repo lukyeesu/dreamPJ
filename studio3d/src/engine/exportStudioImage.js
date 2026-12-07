@@ -199,6 +199,7 @@ export function captureSingleView({
 
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld(true);
+    if (gl.shadowMap) gl.shadowMap.needsUpdate = true;
     gl.render(scene, camera);
 
     return gl.domElement.toDataURL('image/png');
@@ -222,6 +223,7 @@ export function captureSingleView({
     gl.setPixelRatio(prevPixelRatio);
     gl.setSize(prevSize.x, prevSize.y, false);
     try {
+      if (gl.shadowMap) gl.shadowMap.needsUpdate = true;
       gl.render(scene, camera);
     } catch {
       // Avoid masking original error if WebGL context was lost during capture
@@ -423,6 +425,7 @@ export function capturePerObjectShowcase({
       node.visible = prevVis;
     }
     try {
+      if (gl.shadowMap) gl.shadowMap.needsUpdate = true;
       gl.render(scene, camera);
     } catch {
       // Avoid masking original error if WebGL context was lost

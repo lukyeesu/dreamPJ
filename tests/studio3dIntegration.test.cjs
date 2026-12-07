@@ -1030,46 +1030,71 @@ test('studio3d/src/components/ui/TopBar.jsx uses mobile overflow menu, hides pri
   );
 });
 
-test('studio3d/src/components/ui/MobileBottomSheet.jsx puts Transform + Undo/Redo on Row 1 (justify-between) and unifies Camera Presets + Quick Toggles on Row 2 with h-8 pills', () => {
+test('studio3d/src/components/ui/MobileBottomSheet.jsx promotes Tablet Camera Presets onto Row 1 (justify-between) and keeps Mobile Camera Presets + Quick Toggles on Row 2 with h-8 pills', () => {
   const sheetSrc = readRepoFile('studio3d', 'src', 'components', 'ui', 'MobileBottomSheet.jsx');
+  const cameraPresetsBlock = extractBlock(
+    sheetSrc,
+    /const\s+renderCameraPresets\b/,
+    /Top Floating Touch Control Strip/
+  );
+
+  assert.ok(
+    cameraPresetsBlock.includes('CAMERA_PRESETS.map'),
+    'MobileBottomSheet.jsx must define CAMERA_PRESETS.map inside renderCameraPresets'
+  );
+  assert.match(
+    cameraPresetsBlock,
+    /\bh-8\b/,
+    'MobileBottomSheet.jsx renderCameraPresets must render compact h-8 pills'
+  );
+
   const hudBlock = extractBlock(
     sheetSrc,
     /Top Floating Touch Control Strip/,
     /GPU-Accelerated Sliding Bottom Drawer/
   );
 
-  assert.match(
-    hudBlock,
-    /\bjustify-between\b/,
-    'MobileBottomSheet.jsx Row 1 must use justify-between to align Transform pills and Undo/Redo'
-  );
-
   const modeIdx = hudBlock.indexOf('MODE_PILLS.map');
+  const tabletCamIdx = hudBlock.indexOf("renderCameraPresets('hidden min-[680px]:flex')");
   const undoIdx = hudBlock.indexOf('onClick={undo}');
-  const camIdx = hudBlock.indexOf('CAMERA_PRESETS.map');
+  const mobileCamIdx = hudBlock.indexOf("renderCameraPresets('flex min-[680px]:hidden')");
   const lockFloorIdx = hudBlock.indexOf('setLockFloorY');
   const dimIdx = hudBlock.indexOf('showDimensions');
 
   assert.ok(modeIdx >= 0, 'MobileBottomSheet.jsx must render MODE_PILLS');
+  assert.ok(
+    tabletCamIdx >= 0,
+    "MobileBottomSheet.jsx must promote tablet Camera Presets on Row 1 via renderCameraPresets('hidden min-[680px]:flex')"
+  );
   assert.ok(undoIdx >= 0, 'MobileBottomSheet.jsx must render Undo button');
-  assert.ok(camIdx >= 0, 'MobileBottomSheet.jsx must render CAMERA_PRESETS');
+  assert.ok(
+    mobileCamIdx >= 0,
+    "MobileBottomSheet.jsx must render mobile-only Camera Presets on Row 2 via renderCameraPresets('flex min-[680px]:hidden')"
+  );
   assert.ok(lockFloorIdx >= 0, 'MobileBottomSheet.jsx must render Floor Y-Lock toggle');
   assert.ok(dimIdx >= 0, 'MobileBottomSheet.jsx must render Dimensions toggle');
 
-  assert.ok(
-    modeIdx < undoIdx && undoIdx < camIdx,
-    'MobileBottomSheet.jsx must place Transform pills + Undo/Redo on Row 1 before Camera Presets on Row 2'
-  );
-  assert.ok(
-    camIdx < lockFloorIdx && camIdx < dimIdx,
-    'MobileBottomSheet.jsx must unify Quick Scene Toggles on Row 2 alongside Camera Presets'
+  const row1Slice = hudBlock.slice(0, mobileCamIdx);
+  assert.match(
+    row1Slice,
+    /\bjustify-between\b/,
+    'MobileBottomSheet.jsx Row 1 must use justify-between to align Transform pills, tablet Camera Presets, and Undo/Redo'
   );
 
-  const row2Slice = hudBlock.slice(camIdx);
+  assert.ok(
+    modeIdx < tabletCamIdx && tabletCamIdx < undoIdx && undoIdx < mobileCamIdx,
+    'MobileBottomSheet.jsx must place MODE_PILLS, tablet Camera Presets, and Undo/Redo on Row 1 before mobile Camera Presets on Row 2'
+  );
+  assert.ok(
+    mobileCamIdx < lockFloorIdx && mobileCamIdx < dimIdx,
+    'MobileBottomSheet.jsx must place Quick Scene Toggles on Row 2 alongside mobile-only Camera Presets'
+  );
+
+  const row2Slice = hudBlock.slice(mobileCamIdx);
   assert.match(
     row2Slice,
     /\bh-8\b/,
-    'MobileBottomSheet.jsx Row 2 must use compact h-8 pills for Camera Presets and Quick Scene Toggles'
+    'MobileBottomSheet.jsx Row 2 must use compact h-8 pills for Quick Scene Toggles'
   );
 });
 

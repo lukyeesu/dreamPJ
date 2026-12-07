@@ -9,6 +9,7 @@ import {
   roundCm,
   wattsToIntensity,
 } from '../constants/studioCatalog.js';
+import { loadSavedQualityMode, saveQualityMode } from '../utils/renderQuality.js';
 
 const MAX_HISTORY = 30;
 const DRAFT_STORAGE_KEY = 'flower2u_studio3d_draft_v1';
@@ -173,6 +174,7 @@ export const useSceneStore = create((set, get) => ({
   lockFloorY: true,
   snapEnabled: true,
   gridStepCm: 5,
+  renderQuality: loadSavedQualityMode(),
 
   undoStack: [],
   redoStack: [],
@@ -317,6 +319,11 @@ export const useSceneStore = create((set, get) => ({
   setLockFloorY: (lock) => set({ lockFloorY: Boolean(lock) }),
 
   setSnapEnabled: (enabled) => set({ snapEnabled: Boolean(enabled) }),
+
+  setRenderQuality: (mode) => {
+    const next = saveQualityMode(mode);
+    set({ renderQuality: next });
+  },
 
   triggerCameraCommand: (type, payload = null) =>
     set((state) => ({

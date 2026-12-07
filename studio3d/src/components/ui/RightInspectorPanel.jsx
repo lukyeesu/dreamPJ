@@ -815,10 +815,12 @@ export default function RightInspectorPanel({
   const selectedId = useSceneStore((s) => s.selectedId);
   const selectedIds = useSceneStore((s) => s.selectedIds);
   const transformMode = useSceneStore((s) => s.transformMode);
+  const renderQuality = useSceneStore((s) => s.renderQuality);
 
   const setMeta = useSceneStore((s) => s.setMeta);
   const setEnvironment = useSceneStore((s) => s.setEnvironment);
   const setTransformMode = useSceneStore((s) => s.setTransformMode);
+  const setRenderQuality = useSceneStore((s) => s.setRenderQuality);
   const setColorPalette = useSceneStore((s) => s.setColorPalette);
   const selectObject = useSceneStore((s) => s.selectObject);
   const toggleSelectObject = useSceneStore((s) => s.toggleSelectObject);
@@ -1084,6 +1086,51 @@ export default function RightInspectorPanel({
             />
           </div>
         </div>
+      </SectionCard>
+
+      {/* 3D Render Quality Mode */}
+      <SectionCard title="โหมดประสิทธิภาพภาพ 3D">
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            data-testid="quality-mode-eco"
+            onClick={() => {
+              setRenderQuality('eco');
+              onNotify?.('เปลี่ยนเป็นโหมดประหยัดเครื่องแล้ว', 'info');
+            }}
+            className={`flex flex-col items-start rounded-xl border px-2.5 py-2 text-left transition-colors ${
+              renderQuality === 'eco'
+                ? 'border-emerald-400/60 bg-emerald-500/18 text-emerald-100'
+                : 'border-white/8 bg-black/25 text-slate-300 hover:border-white/20 hover:text-white'
+            }`}
+          >
+            <span className="text-xs font-semibold">ประหยัดเครื่อง</span>
+            <span className="mt-0.5 text-[10px] leading-snug text-slate-400">
+              ลดความร้อน ประหยัดแบต
+            </span>
+          </button>
+          <button
+            type="button"
+            data-testid="quality-mode-high"
+            onClick={() => {
+              setRenderQuality('high');
+              onNotify?.('เปลี่ยนเป็นโหมดคมชัดสูงสุดแล้ว', 'info');
+            }}
+            className={`flex flex-col items-start rounded-xl border px-2.5 py-2 text-left transition-colors ${
+              renderQuality === 'high'
+                ? 'border-violet-400/60 bg-violet-600/25 text-white'
+                : 'border-white/8 bg-black/25 text-slate-300 hover:border-white/20 hover:text-white'
+            }`}
+          >
+            <span className="text-xs font-semibold">คมชัดสูงสุด</span>
+            <span className="mt-0.5 text-[10px] leading-snug text-slate-400">
+              เงาและความละเอียดเต็มที่
+            </span>
+          </button>
+        </div>
+        <p className="text-[11px] leading-relaxed text-slate-400">
+          การบันทึกรูปและส่งออกใบสเปกยังคงความละเอียดสูงเต็มที่ทั้งสองโหมด
+        </p>
       </SectionCard>
 
       {/* Room Lighting Presets */}

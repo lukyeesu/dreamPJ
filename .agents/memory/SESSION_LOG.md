@@ -50,6 +50,27 @@
 
 ## 3. ประวัติการทำงานและข้อตกลงล่าสุด (Session History)
 
+### [2026-12-07 (เย็น) - ลดภาระ GPU และแก้ปัญหาเครื่องร้อนบน Mobile & Tablet ใน Studio 3D (`frameloop="demand"` + Baked Shadows + โหมดประหยัดเครื่อง)]
+- **สิ่งที่แก้ไข**:
+  1. **ระบบโปรไฟล์ประสิทธิภาพและตัวตรวจจับ Mobile/Tablet ([`renderQuality.js`](file:///D:/WebappDreame/Flower2U/studio3d/src/utils/renderQuality.js), [`useSceneStore.js`](file:///D:/WebappDreame/Flower2U/studio3d/src/store/useSceneStore.js))**:
+     - เพิ่ม `detectPortableDevice()` ครอบคลุมทั้งมือถือและแท็บเล็ต/iPad (`< 1024px`, `pointer: coarse`, `iPadOS MacIntel + maxTouchPoints > 1`) ตั้งค่าเริ่มต้นเป็นโหมด **`eco` (`ประหยัดเครื่อง`)** (`dpr: [1, 1.25]`, `powerPreference: 'low-power'`, เงาไฟหลัก `512×512`, จำกัดสปอตไลท์ที่สร้างเงาเรียลไทม์ไม่เกิน `1` ดวง, `ContactShadows` `128px / frames=1 / smooth=false`) และเก็บแยกต่ออุปกรณ์ใน `localStorage` ไม่รั่วเข้า `scene_json`
+  2. **เรนเดอร์ตามการใช้งานและ Bake เงาเฉพาะตอนฉากเปลี่ยน ([`StudioCanvas.jsx`](file:///D:/WebappDreame/Flower2U/studio3d/src/components/scene/StudioCanvas.jsx), [`StudioEnvironment.jsx`](file:///D:/WebappDreame/Flower2U/studio3d/src/components/scene/StudioEnvironment.jsx), [`LightFixtureMesh.jsx`](file:///D:/WebappDreame/Flower2U/studio3d/src/components/scene/LightFixtureMesh.jsx))**:
+     - เปลี่ยน `<Canvas>` เป็น **`frameloop="demand"`** + **`preserveDrawingBuffer: false`** + **`gl.shadowMap.autoUpdate = false`** พร้อมต่อ `invalidate()` และ `shadowMap.needsUpdate = true` ครบทุกจังหวะ (OrbitControls, TransformControls ลากสด, แอนิเมชันมุมกล้อง, เปลี่ยนวัตถุ/ไฟ/โหมด, Video Studio)
+     - ล็อก `<ContactShadows frames={1} />` แทน `frames={Infinity}` ตัดการเรนเดอร์เบลอเงาซ้ำ 5 รอบ/เฟรมทิ้งถาวร
+  3. **รักษาความคมชัดภาพส่งออก + ป้องกันวิดีโอค้างโหมด `always` ([`exportStudioImage.js`](file:///D:/WebappDreame/Flower2U/studio3d/src/engine/exportStudioImage.js), [`videoExporter.js`](file:///D:/WebappDreame/Flower2U/studio3d/src/engine/videoExporter.js), [`VideoStudioOverlay.jsx`](file:///D:/WebappDreame/Flower2U/studio3d/src/components/ui/VideoStudioOverlay.jsx))**:
+     - สั่ง `gl.shadowMap.needsUpdate = true` ก่อน `gl.render()` ทุกจุดจับภาพ/ส่งออก และเปลี่ยนทุกจุดคืนค่า `setFrameloop('always')` เป็น `setFrameloop('demand')`
+  4. **ลด Blur มือถือ + เพิ่มปุ่มสลับโหมดในแผง `ห้อง/ไฟ` + จัดแถบปุ่มแท็บเล็ตแนวตั้ง ([`MobileBottomSheet.jsx`](file:///D:/WebappDreame/Flower2U/studio3d/src/components/ui/MobileBottomSheet.jsx), [`TopBar.jsx`](file:///D:/WebappDreame/Flower2U/studio3d/src/components/ui/TopBar.jsx), [`RightInspectorPanel.jsx`](file:///D:/WebappDreame/Flower2U/studio3d/src/components/ui/RightInspectorPanel.jsx))**:
+     - ถอด `backdrop-blur-xl` ออกจากแถบลอยและหัวจอบนมือถือ/แท็บเล็ต (`lg:backdrop-blur-xl` บนจอคอม) และเพิ่มการ์ด **`โหมดประสิทธิภาพภาพ 3D`** (`ประหยัดเครื่อง` / `คมชัดสูงสุด`) ในแผง `ห้อง/ไฟ`
+     - ย้ายชุดปุ่มมุมกล้อง (`พอดีจอ / หน้าตรง / ซ้าย / ขวา / บน`) ขึ้นไปแทรกบนแถว 1 ข้างแถบโหมดควบคุมสำหรับแท็บเล็ตแนวตั้ง (`min-[680px]:flex` ถึง `< lg`) พร้อมปรับความสูงปุ่ม `ย้อนกลับ/ทำซ้ำ` เป็น `h-8` เท่ากันทั้งแถว ทำให้ไม่มีช่องว่างกลางแถว 1 และปุ่มสลับฉากทั้ง 6 ตัวบนแถว 2 แสดงครบไม่ตัดขอบ (`768px` / `680px` / `375px` ผ่านครบ)
+  5. เพิ่มชุดทดสอบ [`studio3d/tests/renderQuality.test.mjs`](file:///D:/WebappDreame/Flower2U/studio3d/tests/renderQuality.test.mjs) (`9/9 PASS`)
+- **ผลการตรวจสอบ**:
+  - `studio3d` unit tests **99/99 PASS**, `tests/studio3dIntegration.test.cjs` **35/35 PASS**, Unified `npm run build` **PASS** (exit code 0)
+  - Live Chrome DevTools MCP วัด WebGL draw call จริงบน `375×812` (Mobile) และ `768×1024` (Tablet):
+    - **ตอนอยู่เฉยๆ 1.5 วินาที**: `clearDelta: 0`, `drawDelta: 0` (**0 FPS จริง**)
+    - **ตอนกดเปลี่ยนมุมกล้อง `หน้าตรง`**: เรนเดอร์ลื่น (`14,800 draw calls`) แล้วหยุดกลับเป็น `0` ทันทีเมื่อกล้องนิ่ง
+    - **ตอนกด `จับภาพพรีวิว` ใน `ExportModal`**: ได้ภาพ Full HD **`1920×1080`** คมชัดไม่ดำแม้ปิด `preserveDrawingBuffer`
+    - **สลับ `ประหยัดเครื่อง` ↔ `คมชัดสูงสุด`**: DPR สลับสด `1.25 ↔ 2.0` โดยไม่หลุด WebGL และ Console Errors = `0`
+
 ### [2026-12-07 (บ่าย) - แก้เปิด Studio 3D บน LAN HTTPS (`:5174`) อัตโนมัติ + จัด Modal ทุกตัวให้อยู่กลางจอบนมือถือ]
 - **ต้นเหตุที่พบ**:
   1. `package.json` `"dev": "vite"` รันเฉพาะเว็บหลักบนพอร์ต `5174` ขณะที่ `vite.config.js` proxy `/studio-3d-app` ไปยัง `http://127.0.0.1:5175` เมื่อไม่ได้เปิดเทอร์มินัลรัน `studio3d` แยก ทำให้เปิด `https://192.168.50.143:5174/` เข้าหน้าเว็บหลักได้ แต่กดเปิดแก้ไข 3D แล้ว `ECONNREFUSED`

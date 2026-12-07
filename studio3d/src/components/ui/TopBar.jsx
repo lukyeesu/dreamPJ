@@ -192,7 +192,7 @@ export default function TopBar({
   };
 
   return (
-    <header className="relative z-40 flex h-12 shrink-0 items-center justify-between gap-1.5 border-b border-white/10 bg-[#16131e]/95 px-2 backdrop-blur-xl sm:gap-2 sm:px-2.5 lg:h-14 lg:px-3.5">
+    <header className="relative z-40 flex h-12 shrink-0 items-center justify-between gap-1.5 border-b border-white/10 bg-[#16131e]/96 px-2 lg:backdrop-blur-xl sm:gap-2 sm:px-2.5 lg:h-14 lg:px-3.5">
       {/* Left Section: Back + Editable Title + Template Switcher */}
       <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden sm:flex-none sm:overflow-visible lg:gap-2">
         <button

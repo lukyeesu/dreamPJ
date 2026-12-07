@@ -206,7 +206,8 @@ export default function VideoStudioOverlay({
     exportBridgeRef?.current?.setFrameloop?.('never');
     return () => {
       if (!exportAbortRef.current) {
-        exportBridgeRef?.current?.setFrameloop?.('always');
+        exportBridgeRef?.current?.setFrameloop?.('demand');
+        exportBridgeRef?.current?.invalidate?.();
       }
     };
   }, [open, isExportModalOpen, isExporting, exportBridgeRef]);

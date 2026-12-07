@@ -1073,6 +1073,7 @@ export async function exportKeyframeVideo({
   if (typeof setFrameloop === 'function') {
     setFrameloop('never');
   }
+  if (gl.shadowMap) gl.shadowMap.needsUpdate = true;
   if (controls && typeof controls.enabled === 'boolean') {
     controls.enabled = false;
   }
@@ -1148,12 +1149,13 @@ export async function exportKeyframeVideo({
     gl.setPixelRatio(prevPixelRatio);
     gl.setSize(prevSize.x, prevSize.y, false);
     try {
+      if (gl.shadowMap) gl.shadowMap.needsUpdate = true;
       gl.render(scene, camera);
     } catch {
       // Avoid masking original error if WebGL context was lost
     }
     if (typeof setFrameloop === 'function') {
-      setFrameloop('always');
+      setFrameloop('demand');
     }
   }
 }

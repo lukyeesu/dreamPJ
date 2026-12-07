@@ -19,6 +19,7 @@ import {
   getActiveCatalogDrag,
   getCatalogItemMeta,
 } from '../../utils/catalogItems.js';
+import { detectPortableDevice, resolveRenderProfile } from '../../utils/renderQuality.js';
 
 import StudioEnvironment from './StudioEnvironment.jsx';
 import PngBoardMesh from './PngBoardMesh.jsx';
@@ -45,7 +46,7 @@ function getSceneBoundsM(objects) {
  * and registers the export bridge onto `exportBridgeRef`.
  */
 function CameraAndExportController({ orbitRef, exportBridgeRef, floorRaycastRef }) {
-  const { gl, scene, camera, size, setFrameloop } = useThree();
+  const { gl, scene, camera, size, setFrameloop, invalidate } = useThree();
   const cameraCommand = useSceneStore((s) => s.cameraCommand);
 
   const animRef = useRef({
@@ -113,6 +114,7 @@ function CameraAndExportController({ orbitRef, exportBridgeRef, floorRaycastRef 
       gl,
       scene,
       camera,
+      invalidate,
       get controls() {
         return orbitRef.current;
       },
@@ -151,6 +153,7 @@ function CameraAndExportController({ orbitRef, exportBridgeRef, floorRaycastRef 
             camera.lookAt(tx, ty, tz);
           }
         }
+        invalidate();
       },
       setVideoControlLock: (locked) => {
         if (locked) {
@@ -165,6 +168,9 @@ function CameraAndExportController({ orbitRef, exportBridgeRef, floorRaycastRef 
           animRef.current.active = false;
         }
         setFrameloop(mode);
+        if (mode !== 'never') {
+          invalidate();
+        }
       },
     };
     return () => {
@@ -172,20 +178,34 @@ function CameraAndExportController({ orbitRef, exportBridgeRef, floorRaycastRef 
         exportBridgeRef.current = null;
       }
     };
-  }, [exportBridgeRef, gl, scene, camera, orbitRef, raycastFloorFromClientPoint, setFrameloop]);
+  }, [
+    exportBridgeRef,
+    gl,
+    scene,
+    camera,
+    orbitRef,
+    raycastFloorFromClientPoint,
+    setFrameloop,
+    invalidate,
+  ]);
 
-  // Cancel smooth camera lerp whenever the user manually orbits/zooms
+  // Cancel smooth camera lerp whenever the user manually orbits/zooms & request frames on demand
   useEffect(() => {
     const controls = orbitRef.current;
     if (!controls) return undefined;
     const handleStart = () => {
       animRef.current.active = false;
     };
+    const handleChange = () => {
+      invalidate();
+    };
     controls.addEventListener('start', handleStart);
+    controls.addEventListener('change', handleChange);
     return () => {
       controls.removeEventListener('start', handleStart);
+      controls.removeEventListener('change', handleChange);
     };
-  }, [orbitRef]);
+  }, [orbitRef, invalidate]);
 
   // Consume cameraCommand from store and adapt automatically to current viewport aspect (PC / Mobile)
   useEffect(() => {
@@ -213,7 +233,8 @@ function CameraAndExportController({ orbitRef, exportBridgeRef, floorRaycastRef 
       animRef.current.targetLookAt.set(pose.target[0], pose.target[1], pose.target[2]);
       animRef.current.active = true;
     }
-  }, [cameraCommand, camera, orbitRef, size.width, size.height]);
+    invalidate();
+  }, [cameraCommand, camera, orbitRef, size.width, size.height, invalidate]);
 
   useFrame((_, delta) => {
     if (!animRef.current.active) return;
@@ -239,7 +260,11 @@ function CameraAndExportController({ orbitRef, exportBridgeRef, floorRaycastRef 
         orbitRef.current.update();
       }
       animRef.current.active = false;
+      invalidate();
+      return;
     }
+
+    invalidate();
   });
 
   return null;
@@ -316,8 +341,11 @@ function SceneContent({
   isDraggingRef,
   isShiftDown,
   shiftDownRef,
+  renderProfile,
 }) {
+  const { gl, invalidate } = useThree();
   const objects = useSceneStore((s) => s.objects);
+  const environment = useSceneStore((s) => s.environment);
   const selectedId = useSceneStore((s) => s.selectedId);
   const selectedIds = useSceneStore((s) => s.selectedIds);
   const transformMode = useSceneStore((s) => s.transformMode);
@@ -389,6 +417,32 @@ function SceneContent({
     [objects, selectedId]
   );
 
+  const shadowSpotLightIds = useMemo(() => {
+    const limit = Math.max(0, Number(renderProfile?.maxShadowSpotLights ?? 4));
+    const ids = new Set();
+    if (limit === 0) return ids;
+    for (const obj of objects) {
+      if (ids.size >= limit) break;
+      if (
+        obj &&
+        obj.visible !== false &&
+        obj.type === 'light' &&
+        obj.props?.enabled !== false &&
+        obj.props?.lightType === 'overhead_spot'
+      ) {
+        ids.add(obj.id);
+      }
+    }
+    return ids;
+  }, [objects, renderProfile]);
+
+  useEffect(() => {
+    if (gl?.shadowMap) {
+      gl.shadowMap.needsUpdate = true;
+    }
+    invalidate();
+  }, [objects, environment, renderProfile, gl, invalidate]);
+
   // Sync active Three.js Group reference when selection or mode changes
   useEffect(() => {
     if (!selectedId) {
@@ -418,7 +472,9 @@ function SceneContent({
     rotatePivotGroup.updateMatrixWorld();
 
     pivotStateRef.current = { offsetLocal };
-  }, [transformMode, selectedObj, selectedGroup, rotatePivotGroup, isDraggingRef]);
+    if (gl?.shadowMap) gl.shadowMap.needsUpdate = true;
+    invalidate();
+  }, [transformMode, selectedObj, selectedGroup, rotatePivotGroup, isDraggingRef, gl, invalidate]);
 
   // Sync centered group pivot whenever multi-selection, transforms, or mode change
   useEffect(() => {
@@ -443,7 +499,9 @@ function SceneContent({
     groupPivotGroup.quaternion.set(0, 0, 0, 1);
     groupPivotGroup.scale.set(1, 1, 1);
     groupPivotGroup.updateMatrixWorld();
-  }, [isMultiSelect, transformMode, movableSelected, groupPivotGroup, isDraggingRef]);
+    if (gl?.shadowMap) gl.shadowMap.needsUpdate = true;
+    invalidate();
+  }, [isMultiSelect, transformMode, movableSelected, groupPivotGroup, isDraggingRef, gl, invalidate]);
 
   const activeControlObject = isMultiSelect
     ? groupPivotGroup
@@ -509,6 +567,8 @@ function SceneContent({
     if (orbitRef.current) {
       orbitRef.current.enabled = true;
     }
+    if (gl?.shadowMap) gl.shadowMap.needsUpdate = true;
+    invalidate();
     // Defer clearing drag flag slightly so pointerMissed doesn't deselect on release
     window.setTimeout(() => {
       isDraggingRef.current = false;
@@ -523,6 +583,8 @@ function SceneContent({
     groupPivotGroup,
     orbitRef,
     isDraggingRef,
+    gl,
+    invalidate,
   ]);
 
   // Pause OrbitControls automatically while dragging TransformControls (mouse + touch)
@@ -666,6 +728,8 @@ function SceneContent({
         }
         pendingPatchRef.current = { kind: 'batch', patchesById };
       }
+      if (gl?.shadowMap) gl.shadowMap.needsUpdate = true;
+      invalidate();
       return;
     }
 
@@ -786,6 +850,8 @@ function SceneContent({
         };
       }
     }
+    if (gl?.shadowMap) gl.shadowMap.needsUpdate = true;
+    invalidate();
   }, [
     isMultiSelect,
     groupPivotGroup,
@@ -798,6 +864,8 @@ function SceneContent({
     snapEnabled,
     gridStepCm,
     shiftDownRef,
+    gl,
+    invalidate,
   ]);
 
   const handleSelect = useCallback(
@@ -813,7 +881,7 @@ function SceneContent({
 
   return (
     <>
-      <StudioEnvironment />
+      <StudioEnvironment renderProfile={renderProfile} />
 
       {/* Scene object dispatcher */}
       {objects.map((obj) => {
@@ -836,7 +904,13 @@ function SceneContent({
           case 'floral':
             return <FloralClusterMesh key={obj.id} {...commonProps} />;
           case 'light':
-            return <LightFixtureMesh key={obj.id} {...commonProps} />;
+            return (
+              <LightFixtureMesh
+                key={obj.id}
+                {...commonProps}
+                canCastShadow={shadowSpotLightIds.has(obj.id)}
+              />
+            );
           default:
             return null;
         }
@@ -912,12 +986,17 @@ function SceneContent({
   );
 }
 
-export default function StudioCanvas({ exportBridgeRef = null, onNotify = null }) {
+export default function StudioCanvas({
+  exportBridgeRef = null,
+  onNotify = null,
+  isMobile: isMobileProp = false,
+}) {
   const selectObject = useSceneStore((s) => s.selectObject);
   const transformMode = useSceneStore((s) => s.transformMode);
   const setTransformMode = useSceneStore((s) => s.setTransformMode);
   const selectedId = useSceneStore((s) => s.selectedId);
   const selectedIds = useSceneStore((s) => s.selectedIds);
+  const renderQuality = useSceneStore((s) => s.renderQuality);
   const activeSelectedCount =
     Array.isArray(selectedIds) && selectedIds.length > 0
       ? selectedIds.length
@@ -931,8 +1010,11 @@ export default function StudioCanvas({ exportBridgeRef = null, onNotify = null }
   const shiftDownRef = useRef(false);
 
   const [isShiftDown, setIsShiftDown] = useState(false);
-  const [isMobile, setIsMobile] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth < 768 : false
+  const [isPortable, setIsPortable] = useState(() => detectPortableDevice());
+  const isMobile = isPortable || Boolean(isMobileProp);
+  const renderProfile = useMemo(
+    () => resolveRenderProfile(renderQuality, isPortable),
+    [renderQuality, isPortable]
   );
   const [contextLost, setContextLost] = useState(false);
   const [canvasKey, setCanvasKey] = useState(0);
@@ -983,7 +1065,7 @@ export default function StudioCanvas({ exportBridgeRef = null, onNotify = null }
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
     const handleResize = () => {
-      setIsMobile(window.innerWidth < 768);
+      setIsPortable(detectPortableDevice());
     };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
@@ -999,6 +1081,10 @@ export default function StudioCanvas({ exportBridgeRef = null, onNotify = null }
   }, []);
 
   const handleCreated = useCallback(({ gl }) => {
+    if (gl?.shadowMap) {
+      gl.shadowMap.autoUpdate = false;
+      gl.shadowMap.needsUpdate = true;
+    }
     if (cleanupContextRef.current) {
       cleanupContextRef.current();
     }
@@ -1121,12 +1207,13 @@ export default function StudioCanvas({ exportBridgeRef = null, onNotify = null }
     >
       <Canvas
         key={canvasKey}
+        frameloop="demand"
         shadows
-        dpr={isMobile ? [1, 1.5] : [1, 2]}
+        dpr={renderProfile.dpr}
         gl={{
-          preserveDrawingBuffer: true,
-          antialias: true,
-          powerPreference: 'high-performance',
+          preserveDrawingBuffer: false,
+          antialias: renderProfile.antialias,
+          powerPreference: renderProfile.powerPreference,
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: 1.15,
         }}
@@ -1143,6 +1230,7 @@ export default function StudioCanvas({ exportBridgeRef = null, onNotify = null }
           isDraggingRef={isDraggingRef}
           isShiftDown={isShiftDown}
           shiftDownRef={shiftDownRef}
+          renderProfile={renderProfile}
         />
       </Canvas>
 
