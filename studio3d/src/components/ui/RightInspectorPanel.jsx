@@ -181,7 +181,13 @@ function parseTierRolls(diameterCm, denom) {
   }
 }
 
-function NumberStepper({
+const parseDraftNumber = (raw) => {
+  const cleaned = String(raw ?? '').trim().replace(/,/g, '');
+  if (!cleaned) return NaN;
+  return parseFloat(cleaned);
+};
+
+export function NumberStepper({
   label,
   value,
   onChange,
@@ -192,6 +198,11 @@ function NumberStepper({
   compact = false,
 }) {
   const safeVal = Number.isFinite(Number(value)) ? Number(value) : 0;
+  const [isEditing, setIsEditing] = useState(false);
+  const [draft, setDraft] = useState(() => String(safeVal));
+  const inputRef = useRef(null);
+  const isEditingRef = useRef(false);
+  const draftRef = useRef(String(safeVal));
   const valRef = useRef(safeVal);
   const onChangeRef = useRef(onChange);
   const minRef = useRef(min);
@@ -238,7 +249,38 @@ function NumberStepper({
   const applyValue = (next, opts = {}) => {
     const clamped = Math.min(maxRef.current, Math.max(minRef.current, roundCm(next, 1)));
     valRef.current = clamped;
+    draftRef.current = String(clamped);
+    if (isEditingRef.current) {
+      setDraft(String(clamped));
+    }
     onChangeRef.current(clamped, opts);
+    return clamped;
+  };
+
+  const commitDraft = () => {
+    if (!isEditingRef.current) return;
+    isEditingRef.current = false;
+    setIsEditing(false);
+    const parsed = parseDraftNumber(draftRef.current);
+    if (Number.isFinite(parsed)) {
+      const clamped = Math.min(maxRef.current, Math.max(minRef.current, roundCm(parsed, 1)));
+      draftRef.current = String(clamped);
+      setDraft(String(clamped));
+      if (clamped !== valRef.current) {
+        valRef.current = clamped;
+        onChangeRef.current(clamped, {});
+      }
+    } else {
+      draftRef.current = String(valRef.current);
+      setDraft(String(valRef.current));
+    }
+  };
+
+  const cancelDraft = () => {
+    isEditingRef.current = false;
+    setIsEditing(false);
+    draftRef.current = String(valRef.current);
+    setDraft(String(valRef.current));
   };
 
   const startHold = (direction) => (e) => {
@@ -259,8 +301,19 @@ function NumberStepper({
     window.addEventListener('pointercancel', stopHold);
     window.addEventListener('blur', stopHold);
 
+    let baseVal = valRef.current;
+    if (isEditingRef.current) {
+      const parsed = parseDraftNumber(draftRef.current);
+      if (Number.isFinite(parsed)) {
+        baseVal = Math.min(maxRef.current, Math.max(minRef.current, roundCm(parsed, 1)));
+      }
+      isEditingRef.current = false;
+      setIsEditing(false);
+      inputRef.current?.blur();
+    }
+
     useSceneStore.getState().recordUndoSnapshot?.();
-    applyValue(valRef.current + direction * stepRef.current, { continuous: true });
+    applyValue(baseVal + direction * stepRef.current, { continuous: true });
 
     let ticks = 0;
     holdTimeoutRef.current = window.setTimeout(() => {
@@ -306,14 +359,46 @@ function NumberStepper({
           −
         </button>
         <input
-          type="number"
-          value={safeVal}
-          step={step}
-          onChange={(e) => {
-            const parsed = parseFloat(e.target.value);
-            if (!Number.isNaN(parsed)) applyValue(parsed);
+          ref={inputRef}
+          type="text"
+          inputMode={min < 0 ? 'text' : 'decimal'}
+          aria-label={label || 'ค่าตัวเลข'}
+          autoComplete="off"
+          spellCheck={false}
+          value={isEditing ? draft : String(safeVal)}
+          onFocus={() => {
+            isEditingRef.current = true;
+            draftRef.current = String(valRef.current);
+            setDraft(String(valRef.current));
+            setIsEditing(true);
           }}
-          className={`h-full w-full min-w-0 bg-transparent text-center font-semibold tabular-nums text-white outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${
+          onChange={(e) => {
+            if (!isEditingRef.current) {
+              isEditingRef.current = true;
+              setIsEditing(true);
+            }
+            const nextDraft = e.target.value;
+            draftRef.current = nextDraft;
+            setDraft(nextDraft);
+          }}
+          onBlur={commitDraft}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              commitDraft();
+              e.currentTarget.blur();
+            } else if (e.key === 'Escape') {
+              e.preventDefault();
+              cancelDraft();
+              e.currentTarget.blur();
+            } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+              e.preventDefault();
+              const parsed = isEditingRef.current ? parseDraftNumber(draftRef.current) : NaN;
+              const base = Number.isFinite(parsed) ? parsed : valRef.current;
+              applyValue(base + (e.key === 'ArrowUp' ? 1 : -1) * stepRef.current);
+            }
+          }}
+          className={`h-full w-full min-w-0 bg-transparent text-center font-semibold tabular-nums text-white outline-none focus:bg-white/[0.06] ${
             compact ? 'px-0 text-[11px]' : 'px-0.5 text-xs'
           }`}
         />
@@ -718,6 +803,44 @@ function WattagePickerBlock({
   );
   const lumens = wattsToLumens(safeW, lightType);
 
+  const [isEditing, setIsEditing] = useState(false);
+  const [draft, setDraft] = useState(() => String(safeW));
+  const isEditingRef = useRef(false);
+  const draftRef = useRef(String(safeW));
+  const safeWRef = useRef(safeW);
+  const maxWRef = useRef(spec.maxW);
+  const onChangeRef = useRef(onChange);
+
+  safeWRef.current = safeW;
+  maxWRef.current = spec.maxW;
+  onChangeRef.current = onChange;
+
+  const commitDraft = () => {
+    if (!isEditingRef.current) return;
+    isEditingRef.current = false;
+    setIsEditing(false);
+    const parsed = parseDraftNumber(draftRef.current);
+    if (Number.isFinite(parsed)) {
+      const clamped = Math.min(maxWRef.current, Math.max(1, Math.round(parsed)));
+      draftRef.current = String(clamped);
+      setDraft(String(clamped));
+      if (clamped !== safeWRef.current) {
+        safeWRef.current = clamped;
+        onChangeRef.current?.(clamped, { continuous: false });
+      }
+    } else {
+      draftRef.current = String(safeWRef.current);
+      setDraft(String(safeWRef.current));
+    }
+  };
+
+  const cancelDraft = () => {
+    isEditingRef.current = false;
+    setIsEditing(false);
+    draftRef.current = String(safeWRef.current);
+    setDraft(String(safeWRef.current));
+  };
+
   return (
     <div className="space-y-2 rounded-xl border border-white/8 bg-black/25 p-2.5">
       <div className="flex items-center justify-between gap-2 text-[11px]">
@@ -728,19 +851,40 @@ function WattagePickerBlock({
         <span className="flex shrink-0 items-center gap-1.5">
           <span className="flex items-center gap-0.5">
             <input
-              type="number"
-              min={1}
-              max={spec.maxW}
-              step={1}
-              value={safeW}
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              spellCheck={false}
+              value={isEditing ? draft : String(safeW)}
+              onFocus={() => {
+                isEditingRef.current = true;
+                draftRef.current = String(safeWRef.current);
+                setDraft(String(safeWRef.current));
+                setIsEditing(true);
+              }}
               onChange={(e) => {
-                const n = Math.round(Number(e.target.value));
-                if (Number.isFinite(n) && n >= 1) {
-                  onChange?.(Math.min(spec.maxW, Math.max(1, n)), { continuous: false });
+                if (!isEditingRef.current) {
+                  isEditingRef.current = true;
+                  setIsEditing(true);
+                }
+                const nextDraft = e.target.value;
+                draftRef.current = nextDraft;
+                setDraft(nextDraft);
+              }}
+              onBlur={commitDraft}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  commitDraft();
+                  e.currentTarget.blur();
+                } else if (e.key === 'Escape') {
+                  e.preventDefault();
+                  cancelDraft();
+                  e.currentTarget.blur();
                 }
               }}
               aria-label={`${label} (วัตต์)`}
-              className="h-6 w-12 rounded-md border border-white/12 bg-black/45 px-1 text-right text-[11px] font-bold tabular-nums text-amber-200 outline-none focus:border-amber-400 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+              className="h-6 w-12 rounded-md border border-white/12 bg-black/45 px-1 text-right text-[11px] font-bold tabular-nums text-amber-200 outline-none focus:border-amber-400"
             />
             <span className="text-[11px] font-bold text-amber-200">W</span>
           </span>

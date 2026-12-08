@@ -400,17 +400,24 @@ export async function uploadImageDataUrlToDrive(
       : 'jpg';
   const safeFileName = String(fileName || `studio3d_${Date.now()}.${ext}`).trim();
 
+  const canonicalDataUrl = `data:${parsed.mimeType};base64,${parsed.base64}`;
   const result = await postAppsScriptJson(uploadScriptUrl.trim(), {
     action: 'uploadAsset',
     data: {
       folderId: cleanFolderId,
-      fileData: parsed.base64,
+      fileData: canonicalDataUrl,
       fileName: safeFileName,
       mimeType: parsed.mimeType,
     },
   });
 
   if (result?.status !== 'success') {
+    console.warn('Studio 3D image upload rejected:', {
+      status: result?.status,
+      message: result?.message,
+      mimeType: parsed.mimeType,
+      fileName: safeFileName,
+    });
     throw new Error('ไม่สามารถอัปโหลดรูปภาพได้ กรุณาลองใหม่อีกครั้ง');
   }
 

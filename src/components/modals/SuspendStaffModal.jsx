@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useId } from 'react';
+import { createPortal } from 'react-dom';
 import StatusDropdown from '../common/StatusDropdown';
 import {
   ShieldAlert,
@@ -120,7 +121,7 @@ export default function SuspendStaffModal({
     };
   }, [selectedPreset, customValue, customUnit]);
 
-  if (!isOpen || !staff) return null;
+  if (!isOpen || !staff || typeof document === 'undefined' || !document.body) return null;
 
   const handleApplySuspend = () => {
     if (isSelf) return;
@@ -140,7 +141,7 @@ export default function SuspendStaffModal({
     });
   };
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[260] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn">
       <div
         ref={dialogRef}
@@ -350,6 +351,7 @@ export default function SuspendStaffModal({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

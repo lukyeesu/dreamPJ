@@ -608,15 +608,16 @@ describe('mediaCacheService — extractDriveFolderId & uploadImageDataUrlToDrive
     assert.equal(extractDriveFolderId(null), '');
   });
 
-  it('sends raw base64 (without data:image/ prefix) and normalized raw folderId to uploadAsset', async () => {
+  it('sends canonical full Data URL (preserving data:<mime>;base64,) and normalized raw folderId to uploadAsset for PNG and WebP', async () => {
     const originalFetch = globalThis.fetch;
     const rawFolderId = '1FolderIdAbCdEfGhIjKlMn';
-    let capturedUrl = '';
-    let capturedPayload = null;
+    const capturedCalls = [];
 
     globalThis.fetch = async (url, options) => {
-      capturedUrl = url;
-      capturedPayload = JSON.parse(options.body);
+      capturedCalls.push({
+        url,
+        payload: JSON.parse(options.body),
+      });
       return {
         ok: true,
         json: async () => ({
@@ -628,27 +629,37 @@ describe('mediaCacheService — extractDriveFolderId & uploadImageDataUrlToDrive
 
     try {
       const uploadScriptUrl = 'https://script.google.com/macros/s/AKfycbx91234567890abcdef/exec';
-      const uploaded = await uploadImageDataUrlToDrive(SAMPLE_DATA_URL, {
+      const uploadedPng = await uploadImageDataUrlToDrive(SAMPLE_DATA_URL, {
         fileName: 'thumb_front.png',
         folderId: `https://drive.google.com/drive/folders/${rawFolderId}?usp=sharing`,
         uploadScriptUrl,
       });
 
-      assert.equal(capturedUrl, uploadScriptUrl);
-      assert.equal(capturedPayload.action, 'uploadAsset');
-      assert.equal(capturedPayload.data.folderId, rawFolderId);
-      assert.equal(capturedPayload.data.fileName, 'thumb_front.png');
-      assert.equal(capturedPayload.data.mimeType, 'image/png');
-      assert.equal(
-        capturedPayload.data.fileData.startsWith('data:image/'),
-        false,
-        'fileData sent to Apps Script must be raw base64 without data:image/ prefix'
-      );
-      assert.equal(
-        capturedPayload.data.fileData,
-        SAMPLE_DATA_URL.replace(/^data:image\/png;base64,/, '')
-      );
-      assert.equal(uploaded.driveFileId, SAMPLE_DRIVE_ID);
+      const webpDataUrl = 'data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=';
+      const uploadedWebp = await uploadImageDataUrlToDrive(webpDataUrl, {
+        fileName: 'ชิ้นหลัก-400x240cm.png',
+        folderId: rawFolderId,
+        uploadScriptUrl,
+      });
+
+      assert.equal(capturedCalls.length, 2);
+
+      // 1) PNG upload
+      assert.equal(capturedCalls[0].url, uploadScriptUrl);
+      assert.equal(capturedCalls[0].payload.action, 'uploadAsset');
+      assert.equal(capturedCalls[0].payload.data.folderId, rawFolderId);
+      assert.equal(capturedCalls[0].payload.data.fileName, 'thumb_front.png');
+      assert.equal(capturedCalls[0].payload.data.mimeType, 'image/png');
+      assert.equal(capturedCalls[0].payload.data.fileData, SAMPLE_DATA_URL);
+      assert.equal(uploadedPng.driveFileId, SAMPLE_DRIVE_ID);
+
+      // 2) Transparent WebP upload with Thai filename
+      assert.equal(capturedCalls[1].payload.action, 'uploadAsset');
+      assert.equal(capturedCalls[1].payload.data.folderId, rawFolderId);
+      assert.equal(capturedCalls[1].payload.data.fileName, 'ชิ้นหลัก-400x240cm.png');
+      assert.equal(capturedCalls[1].payload.data.mimeType, 'image/webp');
+      assert.equal(capturedCalls[1].payload.data.fileData, webpDataUrl);
+      assert.equal(uploadedWebp.driveFileId, SAMPLE_DRIVE_ID);
     } finally {
       globalThis.fetch = originalFetch;
     }

@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import HeaderFilterPortal from './components/common/HeaderFilterPortal';
 import {
   Users,
@@ -1252,7 +1253,7 @@ function Staff({
   };
 
   return (
-    <div className="flex flex-col gap-6 pb-24 md:pb-12 animate-fadeIn max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+    <div className="flex flex-col gap-6 pb-24 md:pb-12 max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pt-4">
       {/* Top Segmented Switcher: Staff Directory vs Time Attendance */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="inline-flex items-center p-1 rounded-2xl bg-slate-100/90 border border-slate-200/80 shadow-2xs">
@@ -1818,7 +1819,7 @@ function Staff({
 
       {/* 5. Create / Edit Staff Modal */}
       {modalCloseConfirmDialog}
-      {isModalOpen && (
+      {isModalOpen && typeof document !== 'undefined' && document.body && createPortal((
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4">
           {/* Backdrop */}
           <div
@@ -1826,6 +1827,8 @@ function Staff({
           />
 
           <div
+            role="dialog"
+            aria-modal="true"
             className="bg-white w-full max-w-4xl rounded-2xl sm:rounded-3xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[92dvh] modal-animate-in"
             onClick={(e) => e.stopPropagation()}
           >
@@ -2405,7 +2408,7 @@ function Staff({
             </form>
           </div>
         </div>
-      )}
+      ), document.body)}
 
       {/* 6. Staff Detail Dossier Modal */}
       {isDetailModalOpen && selectedStaff && (() => {
@@ -2443,7 +2446,7 @@ function Staff({
 
         const activeDetailTab = viewerPerms.canManageCash ? detailModalTab : 'profile';
 
-        return (
+        return typeof document !== 'undefined' && document.body ? createPortal((
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4">
             {/* Backdrop */}
             <div
@@ -2452,6 +2455,8 @@ function Staff({
             />
 
             <div
+              role="dialog"
+              aria-modal="true"
               className={`bg-white w-full ${
                 activeDetailTab === 'payroll' ? 'max-w-3xl' : 'max-w-2xl'
               } rounded-2xl sm:rounded-3xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[90dvh] modal-animate-in transition-[max-width] duration-200`}
@@ -3477,7 +3482,7 @@ function Staff({
               </div>
             </div>
           </div>
-        );
+        ), document.body) : null;
       })()}
 
       {/* One-Time Password Reset Link + QR Modal */}

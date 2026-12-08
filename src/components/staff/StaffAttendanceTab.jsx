@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
@@ -630,7 +631,7 @@ export default function StaffAttendanceTab({
   }, [watchedClockIn, watchedClockOut]);
 
   return (
-    <div className="flex flex-col gap-6 animate-fadeIn">
+    <div className="flex flex-col gap-6">
       {/* SECTION A: Today's Quick Clock-In / Clock-Out Board */}
       <section className="bg-white rounded-3xl border border-slate-100 shadow-sm p-4 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
@@ -1135,13 +1136,15 @@ export default function StaffAttendanceTab({
       </section>
 
       {/* MODAL 1: Edit / Add Attendance (react-hook-form + Zod) */}
-      {editModalMeta.isOpen && (
+      {editModalMeta.isOpen && typeof document !== 'undefined' && document.body && createPortal((
         <div className="fixed inset-0 z-[110] flex items-center justify-center p-3 sm:p-4">
           <div
             className="fixed inset-0 bg-slate-900/60 backdrop-blur-md backdrop-animate-in"
             onClick={() => !editModalMeta.isSaving && setEditModalMeta((prev) => ({ ...prev, isOpen: false }))}
           />
           <div
+            role="dialog"
+            aria-modal="true"
             className="bg-white w-full max-w-lg rounded-2xl sm:rounded-3xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[90dvh] modal-animate-in"
             onClick={(e) => e.stopPropagation()}
           >
@@ -1390,16 +1393,18 @@ export default function StaffAttendanceTab({
             </form>
           </div>
         </div>
-      )}
+      ), document.body)}
 
       {/* MODAL 2: 1-Click Payroll Sync Modal (react-hook-form + Zod) */}
-      {payrollModalMeta.isOpen && payrollModalMeta.record && (
+      {payrollModalMeta.isOpen && payrollModalMeta.record && typeof document !== 'undefined' && document.body && createPortal((
         <div className="fixed inset-0 z-[110] flex items-center justify-center p-3 sm:p-4">
           <div
             className="fixed inset-0 bg-slate-900/60 backdrop-blur-md backdrop-animate-in"
             onClick={() => !payrollModalMeta.isSaving && setPayrollModalMeta((prev) => ({ ...prev, isOpen: false }))}
           />
           <div
+            role="dialog"
+            aria-modal="true"
             className="bg-white w-full max-w-md rounded-2xl sm:rounded-3xl shadow-2xl relative z-10 overflow-hidden border border-slate-100 flex flex-col max-h-[90dvh] modal-animate-in"
             onClick={(e) => e.stopPropagation()}
           >
@@ -1527,7 +1532,7 @@ export default function StaffAttendanceTab({
             </form>
           </div>
         </div>
-      )}
+      ), document.body)}
 
       {/* Delete Confirmation Dialog */}
       <ConfirmDialog
