@@ -191,6 +191,8 @@ export default function TopBar({
     setEditingTitle(false);
   };
 
+  const hasUnsavedChanges = !loadingCloudScene && cloudMeta?.syncStatus !== 'synced';
+
   return (
     <header className="relative z-40 flex h-12 shrink-0 items-center justify-between gap-1.5 border-b border-white/10 bg-[#16131e]/96 px-2 lg:backdrop-blur-xl sm:gap-2 sm:px-2.5 lg:h-14 lg:px-3.5">
       {/* Left Section: Back + Editable Title + Template Switcher */}
@@ -475,9 +477,9 @@ export default function TopBar({
           title={
             savingCloud
               ? 'กำลังบันทึกงาน...'
-              : cloudMeta?.syncStatus === 'synced'
-                ? 'บันทึกงานแล้ว (กดเพื่อบันทึกอีกครั้ง • Ctrl+S)'
-                : 'บันทึกงาน (Ctrl+S)'
+              : hasUnsavedChanges
+                ? 'มีการแก้ไขที่ยังไม่ได้บันทึก (กดเพื่อบันทึก • Ctrl+S)'
+                : 'บันทึกงานล่าสุดแล้ว (กดเพื่อบันทึกอีกครั้ง • Ctrl+S)'
           }
           className="relative flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-sky-400/25 bg-sky-500/12 text-xs font-semibold text-sky-100 transition-colors hover:bg-sky-500/20 disabled:opacity-60 sm:w-auto sm:px-2.5 lg:px-3"
         >
@@ -487,8 +489,9 @@ export default function TopBar({
             <Save className="h-3.5 w-3.5 shrink-0 text-sky-300" />
           )}
           <span className="hidden sm:inline">{savingCloud ? 'กำลังบันทึก' : 'บันทึก'}</span>
-          {!savingCloud && cloudMeta?.syncStatus === 'synced' ? (
+          {!savingCloud && hasUnsavedChanges ? (
             <span
+              data-testid="save-unsaved-dot"
               className="absolute right-1.5 top-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400 sm:static"
               aria-hidden="true"
             />

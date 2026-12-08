@@ -1262,3 +1262,57 @@ test('ModalShell, PricingSummaryModal, ExportModal, and ConfirmDialog center dia
     );
   }
 });
+
+// ---------------------------------------------------------------------------
+// 12. Save Unsaved-Dot Inversion & Cloud Save Meta Ordering
+// ---------------------------------------------------------------------------
+test('TopBar shows save-unsaved-dot only for unsaved changes and studio3d/src/App.jsx syncs sceneCode before setCloudMeta', () => {
+  const topBarSrc = readRepoFile('studio3d', 'src', 'components', 'ui', 'TopBar.jsx');
+
+  assert.match(
+    topBarSrc,
+    /const\s+hasUnsavedChanges\s*=\s*!loadingCloudScene\s*&&\s*cloudMeta\?\.syncStatus\s*!==\s*['"]synced['"]\s*;/,
+    'TopBar.jsx must compute hasUnsavedChanges = !loadingCloudScene && cloudMeta?.syncStatus !== "synced"'
+  );
+
+  const saveButtonBlock = extractBlock(
+    topBarSrc,
+    /onClick=\{onSaveCloud\}/,
+    /<\/button>/
+  );
+
+  assert.match(
+    saveButtonBlock,
+    /\{!savingCloud\s*&&\s*hasUnsavedChanges\s*\?\s*\([\s\S]*?data-testid=["']save-unsaved-dot["']/,
+    'TopBar.jsx must render data-testid="save-unsaved-dot" only when !savingCloud && hasUnsavedChanges'
+  );
+  assert.doesNotMatch(
+    saveButtonBlock,
+    /!savingCloud\s*&&\s*cloudMeta\?\.syncStatus\s*===\s*['"]synced['"]/,
+    'TopBar.jsx must not show the green dot when cloudMeta?.syncStatus === "synced"'
+  );
+
+  const appSrc = readRepoFile('studio3d', 'src', 'App.jsx');
+  const saveOkBlock = extractBlock(appSrc, /if\s*\(\s*res\?\.ok\s*\)\s*\{/, /saveDraftToLocal\s*\(\s*\)\s*;/);
+
+  const setMetaIdx = saveOkBlock.indexOf('setMeta({ sceneCode: res.scene.scene_code })');
+  const setCloudMetaIdx = saveOkBlock.indexOf('setCloudMeta(res.cloudMeta)');
+
+  assert.ok(setMetaIdx >= 0, 'studio3d/src/App.jsx must call setMeta({ sceneCode: res.scene.scene_code }) on cloud save');
+  assert.ok(setCloudMetaIdx >= 0, 'studio3d/src/App.jsx must call setCloudMeta(res.cloudMeta) on cloud save');
+  assert.ok(
+    setMetaIdx < setCloudMetaIdx,
+    'studio3d/src/App.jsx must call setMeta({ sceneCode: res.scene.scene_code }) BEFORE setCloudMeta(res.cloudMeta)'
+  );
+
+  assert.match(
+    appSrc,
+    /populatedStarterObjects\s*=\s*Array\.isArray\(tpl\.objects\)\s*&&\s*tpl\.objects\.length\s*>\s*0/,
+    'studio3d/src/App.jsx must track populatedStarterObjects when hydrating empty cloud scene with starter objects'
+  );
+  assert.match(
+    appSrc,
+    /cloudMeta:\s*populatedStarterObjects[\s\S]*?syncStatus:\s*['"]dirty['"][\s\S]*?:\s*res\.cloudMeta/,
+    'studio3d/src/App.jsx must mark hydrated starter objects cloudMeta as dirty'
+  );
+});

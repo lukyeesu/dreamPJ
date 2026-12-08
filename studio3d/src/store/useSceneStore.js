@@ -154,6 +154,15 @@ function loadInitialScene() {
 
 const initialScene = loadInitialScene();
 
+const VIEW_ONLY_ENV_KEYS = new Set(['showDimensions', 'showHumanRef', 'showGrid']);
+
+function markCloudDirty(state) {
+  if (state.cloudMeta?.syncStatus === 'synced') {
+    return { cloudMeta: { ...state.cloudMeta, syncStatus: 'dirty' } };
+  }
+  return {};
+}
+
 export const useSceneStore = create((set, get) => ({
   meta: initialScene.meta,
   environment: initialScene.environment,
@@ -182,17 +191,26 @@ export const useSceneStore = create((set, get) => ({
   // Triggered commands consumed by StudioCanvas camera & export controllers
   cameraCommand: { type: 'fit', seq: 1 },
 
-  setMeta: (partial) =>
+  setMeta: (partial, { markDirty = true } = {}) =>
     set((state) => ({
+      ...(markDirty ? markCloudDirty(state) : {}),
       meta: { ...state.meta, ...partial, updatedAt: new Date().toISOString() },
     })),
 
   setEnvironment: (partial) =>
-    set((state) => ({
-      environment: { ...state.environment, ...partial },
-    })),
+    set((state) => {
+      const touchesScene = Object.keys(partial || {}).some((k) => !VIEW_ONLY_ENV_KEYS.has(k));
+      return {
+        ...(touchesScene ? markCloudDirty(state) : {}),
+        environment: { ...state.environment, ...partial },
+      };
+    }),
 
-  setColorPalette: (palette) => set({ colorPalette: palette }),
+  setColorPalette: (palette) =>
+    set((state) => ({
+      ...markCloudDirty(state),
+      colorPalette: palette,
+    })),
 
   setPricingRates: (partial) =>
     set((state) => ({
@@ -340,6 +358,7 @@ export const useSceneStore = create((set, get) => ({
       if (!target) return state;
       return {
         ...pushUndoSnapshot(state),
+        ...markCloudDirty(state),
         objects: state.objects.map((item) => {
           if (item.id !== id) return item;
           if (item.type === 'light') {
@@ -379,6 +398,7 @@ export const useSceneStore = create((set, get) => ({
       const nextOn = Boolean(enabled);
       return {
         ...pushUndoSnapshot(state),
+        ...markCloudDirty(state),
         objects: state.objects.map((item) => {
           if (item.type === 'light') {
             return {
@@ -431,6 +451,7 @@ export const useSceneStore = create((set, get) => ({
       const historyPatch = recordHistory ? pushUndoSnapshot(state) : {};
       return {
         ...historyPatch,
+        ...markCloudDirty(state),
         objects: state.objects.map((item) => {
           if (item.type === 'light') {
             return {
@@ -474,6 +495,7 @@ export const useSceneStore = create((set, get) => ({
       const historyPatch = recordHistory ? pushUndoSnapshot(state) : {};
       return {
         ...historyPatch,
+        ...markCloudDirty(state),
         objects: state.objects.map((item) => {
           if (item.type === 'light') {
             return {
@@ -515,6 +537,7 @@ export const useSceneStore = create((set, get) => ({
   addObject: (obj, { select = true } = {}) =>
     set((state) => ({
       ...pushUndoSnapshot(state),
+      ...markCloudDirty(state),
       objects: [...state.objects, obj],
       selectedId: select ? obj.id : state.selectedId,
       selectedIds: select ? [obj.id] : state.selectedIds,
@@ -526,6 +549,7 @@ export const useSceneStore = create((set, get) => ({
       const historyPatch = recordHistory ? pushUndoSnapshot(state) : {};
       return {
         ...historyPatch,
+        ...markCloudDirty(state),
         objects: state.objects.map((item) =>
           item.id === id ? { ...item, ...patch } : item
         ),
@@ -538,6 +562,7 @@ export const useSceneStore = create((set, get) => ({
       const historyPatch = recordHistory ? pushUndoSnapshot(state) : {};
       return {
         ...historyPatch,
+        ...markCloudDirty(state),
         objects: state.objects.map((item) =>
           item.id === id
             ? { ...item, props: { ...item.props, ...propsPatch } }
@@ -566,6 +591,7 @@ export const useSceneStore = create((set, get) => ({
       const historyPatch = recordHistory ? pushUndoSnapshot(state) : {};
       return {
         ...historyPatch,
+        ...markCloudDirty(state),
         objects: state.objects.map((item) => {
           if (!idSet.has(item.id) || item.locked) return item;
           const nextPos = [
@@ -606,6 +632,7 @@ export const useSceneStore = create((set, get) => ({
       const historyPatch = recordHistory ? pushUndoSnapshot(state) : {};
       return {
         ...historyPatch,
+        ...markCloudDirty(state),
         objects: state.objects.map((item) => {
           if (!Object.prototype.hasOwnProperty.call(patchesById, item.id) || !patchesById[item.id]) {
             return item;
@@ -645,6 +672,7 @@ export const useSceneStore = create((set, get) => ({
       const historyPatch = recordHistory ? pushUndoSnapshot(state) : {};
       return {
         ...historyPatch,
+        ...markCloudDirty(state),
         objects: state.objects.map((item) => {
           if (!idSet.has(item.id) || item.locked) return item;
           const ox = Number(item.positionCm?.[0]) || 0;
@@ -689,6 +717,7 @@ export const useSceneStore = create((set, get) => ({
       }
       return {
         ...pushUndoSnapshot(state),
+        ...markCloudDirty(state),
         objects: state.objects.map((item) =>
           item.id === id ? { ...item, props: nextProps } : item
         ),
@@ -702,6 +731,7 @@ export const useSceneStore = create((set, get) => ({
   applyFloralPalette: (palette, targetId = null) =>
     set((state) => ({
       ...pushUndoSnapshot(state),
+      ...markCloudDirty(state),
       objects: state.objects.map((item) => {
         if (item.type !== 'floral') return item;
         if (targetId && item.id !== targetId) return item;
@@ -734,6 +764,7 @@ export const useSceneStore = create((set, get) => ({
       ];
       return {
         ...pushUndoSnapshot(state),
+        ...markCloudDirty(state),
         objects: [...state.objects, copy],
         selectedId: copy.id,
         selectedIds: [copy.id],
@@ -761,6 +792,7 @@ export const useSceneStore = create((set, get) => ({
       const newIds = copies.map((c) => c.id);
       return {
         ...pushUndoSnapshot(state),
+        ...markCloudDirty(state),
         objects: [...state.objects, ...copies],
         selectedIds: newIds,
         selectedId: newIds[newIds.length - 1],
@@ -779,6 +811,7 @@ export const useSceneStore = create((set, get) => ({
           : state.selectedId;
       return {
         ...pushUndoSnapshot(state),
+        ...markCloudDirty(state),
         objects: state.objects.filter((item) => item.id !== id),
         selectedIds: nextSelectedIds,
         selectedId: nextSelectedId,
@@ -806,6 +839,7 @@ export const useSceneStore = create((set, get) => ({
             : null;
       return {
         ...pushUndoSnapshot(state),
+        ...markCloudDirty(state),
         objects: nextObjects,
         selectedIds: nextSelectedIds,
         selectedId: nextSelectedId,
@@ -821,6 +855,7 @@ export const useSceneStore = create((set, get) => ({
       const nextRedo = [...state.redoStack, cloneObjects(state.objects)];
       const selection = syncSelectionWithObjects(previous, state.selectedIds, state.selectedId);
       return {
+        ...markCloudDirty(state),
         objects: previous,
         undoStack: nextUndo,
         redoStack: nextRedo,
@@ -836,6 +871,7 @@ export const useSceneStore = create((set, get) => ({
       const nextUndo = [...state.undoStack, cloneObjects(state.objects)];
       const selection = syncSelectionWithObjects(next, state.selectedIds, state.selectedId);
       return {
+        ...markCloudDirty(state),
         objects: next,
         undoStack: nextUndo,
         redoStack: nextRedo,
@@ -899,7 +935,9 @@ export const useSceneStore = create((set, get) => ({
               lastSyncedAt: null,
               ...options.cloudMeta,
             }
-          : state.cloudMeta;
+          : state.cloudMeta?.syncStatus === 'synced'
+            ? { ...state.cloudMeta, syncStatus: 'dirty' }
+            : state.cloudMeta;
 
       const incomingMeta = sceneData.meta && typeof sceneData.meta === 'object' ? sceneData.meta : {};
       const nextMeta = {

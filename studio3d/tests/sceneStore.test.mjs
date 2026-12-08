@@ -793,4 +793,95 @@ describe('useSceneStore (Scene State, Undo/Redo, Duplicate, Placeholder PNG Repl
     assert.equal('notes' in nextMeta, false);
     assert.equal('starterTemplate' in nextMeta, false);
   });
+
+  it('tracks cloudMeta.syncStatus dirty-state transitions across UI-only and scene-mutating actions', () => {
+    const hydrateSynced = () => {
+      const base = buildStarterTemplate('midnight_backdrop');
+      useSceneStore.getState().importSceneJson(base, {
+        cloudMeta: { id: 'uuid-1', version: 2, syncStatus: 'synced' },
+      });
+    };
+
+    // 1. Hydrating from cloud keeps syncStatus === 'synced'
+    hydrateSynced();
+    assert.equal(useSceneStore.getState().cloudMeta.id, 'uuid-1');
+    assert.equal(useSceneStore.getState().cloudMeta.version, 2);
+    assert.equal(useSceneStore.getState().cloudMeta.syncStatus, 'synced');
+
+    // 2. Non-mutating UI actions keep syncStatus === 'synced'
+    const firstObj = useSceneStore.getState().objects[0];
+    assert.ok(firstObj);
+    useSceneStore.getState().selectObject(firstObj.id);
+    useSceneStore.getState().setTransformMode('translate');
+    useSceneStore.getState().triggerCameraCommand('fit');
+    useSceneStore.getState().setRenderQuality('balanced');
+    useSceneStore.getState().recordUndoSnapshot();
+    useSceneStore.getState().setEnvironment({
+      showGrid: false,
+      showHumanRef: false,
+      showDimensions: false,
+    });
+    useSceneStore.getState().setMeta({ title: 'Silent Sync Update' }, { markDirty: false });
+    assert.equal(useSceneStore.getState().cloudMeta.syncStatus, 'synced');
+
+    // 3. Scene-mutating actions flip syncStatus from 'synced' to 'dirty'
+    const resetSynced = () => {
+      useSceneStore.getState().setCloudMeta({ syncStatus: 'synced' });
+      assert.equal(useSceneStore.getState().cloudMeta.syncStatus, 'synced');
+    };
+
+    resetSynced();
+    useSceneStore.getState().updateObject(firstObj.id, { name: 'ป้ายปรับชื่อ' });
+    assert.equal(useSceneStore.getState().cloudMeta.syncStatus, 'dirty');
+
+    resetSynced();
+    useSceneStore.getState().updateObjectProps(firstObj.id, { edgeColor: '#123456' });
+    assert.equal(useSceneStore.getState().cloudMeta.syncStatus, 'dirty');
+
+    resetSynced();
+    useSceneStore.getState().moveObjectsByDelta([firstObj.id], [10, 0, 0]);
+    assert.equal(useSceneStore.getState().cloudMeta.syncStatus, 'dirty');
+
+    resetSynced();
+    const added = createPngBoardObject({ id: 'dirty_test_obj', name: 'ป้ายทดสอบ', positionCm: [20, 0, 20] });
+    useSceneStore.getState().addObject(added);
+    assert.equal(useSceneStore.getState().cloudMeta.syncStatus, 'dirty');
+
+    resetSynced();
+    useSceneStore.getState().duplicateObject('dirty_test_obj');
+    assert.equal(useSceneStore.getState().cloudMeta.syncStatus, 'dirty');
+
+    resetSynced();
+    useSceneStore.getState().removeObject('dirty_test_obj');
+    assert.equal(useSceneStore.getState().cloudMeta.syncStatus, 'dirty');
+
+    resetSynced();
+    useSceneStore.getState().setMeta({ title: 'เปลี่ยนชื่อฉาก' });
+    assert.equal(useSceneStore.getState().cloudMeta.syncStatus, 'dirty');
+
+    resetSynced();
+    useSceneStore.getState().setEnvironment({ venueScene: 'ballroom' });
+    assert.equal(useSceneStore.getState().cloudMeta.syncStatus, 'dirty');
+
+    resetSynced();
+    useSceneStore.getState().undo();
+    assert.equal(useSceneStore.getState().cloudMeta.syncStatus, 'dirty');
+
+    resetSynced();
+    useSceneStore.getState().redo();
+    assert.equal(useSceneStore.getState().cloudMeta.syncStatus, 'dirty');
+
+    // 4. setCloudMeta restores 'synced'; local unsaved scene stays 'local' when edited
+    useSceneStore.getState().setCloudMeta({ syncStatus: 'synced' });
+    assert.equal(useSceneStore.getState().cloudMeta.syncStatus, 'synced');
+
+    useSceneStore.getState().loadTemplate('blank_studio');
+    assert.equal(useSceneStore.getState().cloudMeta.syncStatus, 'local');
+    useSceneStore.getState().setMeta({ title: 'งานใหม่ในเครื่อง' });
+    useSceneStore.getState().addObject(
+      createPngBoardObject({ id: 'local_only_obj', name: 'ป้ายโลคัล', positionCm: [0, 0, 0] })
+    );
+    useSceneStore.getState().setEnvironment({ venueScene: 'hotel_ballroom' });
+    assert.equal(useSceneStore.getState().cloudMeta.syncStatus, 'local');
+  });
 });

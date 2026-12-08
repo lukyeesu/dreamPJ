@@ -407,11 +407,11 @@ export default function App() {
           if (Array.isArray(res.uploadedAssetRefs) && res.uploadedAssetRefs.length > 0) {
             applyUploadedAssetRefs(res.uploadedAssetRefs);
           }
-          if (res.cloudMeta) {
-            setCloudMeta(res.cloudMeta);
-          }
           if (res.scene?.scene_code && res.scene.scene_code !== state.meta?.sceneCode) {
             setMeta({ sceneCode: res.scene.scene_code });
+          }
+          if (res.cloudMeta) {
+            setCloudMeta(res.cloudMeta);
           }
 
           saveDraftToLocal();
@@ -519,6 +519,7 @@ export default function App() {
             if (notesParam && !res.sceneData.meta.notes) {
               res.sceneData.meta.notes = notesParam;
             }
+            let populatedStarterObjects = false;
             if (!Array.isArray(res.sceneData.objects) || res.sceneData.objects.length === 0) {
               const starterId = VALID_STARTER_TEMPLATES.has(templateParam)
                 ? templateParam
@@ -527,6 +528,7 @@ export default function App() {
                   : 'blank_studio';
               const tpl = buildStarterTemplate(starterId);
               res.sceneData.objects = tpl.objects;
+              populatedStarterObjects = Array.isArray(tpl.objects) && tpl.objects.length > 0;
               if (!res.sceneData.environment) {
                 res.sceneData.environment = tpl.environment;
               }
@@ -537,7 +539,11 @@ export default function App() {
                 res.sceneData.colorPalette = tpl.colorPalette;
               }
             }
-            importSceneJson(res.sceneData, { cloudMeta: res.cloudMeta });
+            importSceneJson(res.sceneData, {
+              cloudMeta: populatedStarterObjects
+                ? { ...res.cloudMeta, syncStatus: 'dirty' }
+                : res.cloudMeta,
+            });
             if (res.missingAssetsCount > 0) {
               notify(
                 `เปิดงานเรียบร้อยแล้ว แต่มีรูปภาพ ${res.missingAssetsCount} รูปที่โหลดไม่สำเร็จ`,
