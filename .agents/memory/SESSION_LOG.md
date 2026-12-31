@@ -50,6 +50,22 @@
 
 ## 3. ประวัติการทำงานและข้อตกลงล่าสุด (Session History)
 
+### [2026-12-31 - เชื่อมบันทึกช่องรายละเอียดเงินสนับสนุนศิลปิน (`project_customer_support.detail`) + แก้จุดคลาดเคลื่อน Project Modal + รวมสคริปต์ SQL ทั้งหมดเป็นไฟล์เดียว]
+- **สิ่งที่แก้ไขและพัฒนา**:
+  1. **เชื่อมบันทึก/อ่านฟิลด์ `detail` ของเงินสนับสนุนศิลปิน (Money Order) ครบทั้งระบบ**:
+     - [`src/schemas/projectSchema.js`](file:///D:/WebApp/WebappDreame/Flower2U/src/schemas/projectSchema.js): เพิ่มฟิลด์ `detail` ใน `projectCustomerSupportItemSchema` (รองรับ `null`/`undefined` แปลงเป็น `''`)
+     - [`src/services/syncService.js`](file:///D:/WebApp/WebappDreame/Flower2U/src/services/syncService.js): เพิ่ม `detail` ใน `SUPPORT_COLUMNS` (พร้อม `SUPPORT_LEGACY_COLUMNS` และ `isMissingSupportDetailColumnError` fallback สำหรับ `42703`/`PGRST204` ไม่ให้พังก่อนรัน SQL), ส่ง `detail` ใน `transformUiToSupabase` / `saveProjectSync`, อ่านกลับครบทั้ง 3 จุด (`fetchChildItemsForProjects`, `subscribeToRealtimeProjects`, `fetchProjectDetailOnDemand`), และเพิ่ม `.order('sort_order', { ascending: true })` ให้ทั้ง 3 ตารางลูกของโปรเจกต์
+     - [`src/App.jsx`](file:///D:/WebApp/WebappDreame/Flower2U/src/App.jsx): เติม `detail: ''` ในค่าเริ่มต้น/ตัว map ของ `customerSupportItems`, ใส่ `hasTime={false}` + ตัด `YYYY-MM-DD` ให้ `paymentDate` ตรงกับคอลัมน์ `DATE`, และเติม `address` กับ `note` ใน payload ของปุ่ม `แชร์` ภายใน Project Modal
+  2. **รวมสคริปต์ฐานข้อมูลที่อาจยังไม่รัน + อัปเดตคอลัมน์ `project_customer_support.detail` เป็นไฟล์เดียวพร้อมรันครั้งเดียว**:
+     - [`database_scripts/sync_all_latest_schemas_once.sql`](file:///D:/WebApp/WebappDreame/Flower2U/database_scripts/sync_all_latest_schemas_once.sql): ไฟล์ Idempotent 100% (1 transaction `BEGIN...COMMIT` + `NOTIFY pgrst, 'reload schema'`) รวม 6 ส่วนตามลำดับพึ่งพา: (1) `project_customer_support.detail` + `save_project_with_items` ล่าสุด, (2) Custom Roles / Action Guards / Staff Auth Trigger & Provision RPC, (3) Employee Payroll / Staff Attendance / Self-Read RLS / Attendance Approval Guard / Realtime, (4) Studio 3D Scenes & Settings, (5) Work Hub System (รวม `fix_cancel_waiting_payout` + `add_work_assignment_daily_wage_link`), (6) Products Catalog + `tutorials.item_type` + `verify_staff_login`
+     - อัปเดตไฟล์อ้างอิงให้ตรงกัน: [`database_scripts/supabase_master_schema.sql`](file:///D:/WebApp/WebappDreame/Flower2U/database_scripts/supabase_master_schema.sql), [`database_scripts/save_project_with_items.sql`](file:///D:/WebApp/WebappDreame/Flower2U/database_scripts/save_project_with_items.sql), [`database_scripts/add_employee_payroll_system.sql`](file:///D:/WebApp/WebappDreame/Flower2U/database_scripts/add_employee_payroll_system.sql)
+- **ผลการตรวจสอบ**:
+  - PGlite SQL & Unit Tests: [`tests/supportDetailAndCombinedSql.test.cjs`](file:///D:/WebApp/WebappDreame/Flower2U/tests/supportDetailAndCombinedSql.test.cjs) **2/2 PASS** (รัน `sync_all_latest_schemas_once.sql` ซ้ำ 2 รอบผ่าน + ทดสอบ `save_project_with_items` บันทึก `detail` + ตรวจทุกโมดูลที่รวม), [`tests/workHubSql.test.cjs`](file:///D:/WebApp/WebappDreame/Flower2U/tests/workHubSql.test.cjs) **9/9 PASS**, [`tests/productsCatalogAndSql.test.cjs`](file:///D:/WebApp/WebappDreame/Flower2U/tests/productsCatalogAndSql.test.cjs) **8/8 PASS**, [`tests/syncService.test.cjs`](file:///D:/WebApp/WebappDreame/Flower2U/tests/syncService.test.cjs) **48/49 PASS** (เทสใหม่ `customerSupport detail` + `sort_order` + `42703/PGRST204` fallback ผ่าน; 1 เคสเดิมที่ไม่เกี่ยวกับงานนี้คือ `syncService.test.cjs:359` ขาด stub `pendingPreUploadedSlipIdsRef`)
+  - ESLint บรรทัดที่แก้ไขทั้งหมด: **0 errors, 0 warnings**; `npm run build:main`: **PASS (exit code 0)**
+- **ขั้นตอนฝั่ง Infrastructure (รัน 1 ครั้ง)**:
+  1. รัน [`database_scripts/sync_all_latest_schemas_once.sql`](file:///D:/WebApp/WebappDreame/Flower2U/database_scripts/sync_all_latest_schemas_once.sql) ใน Supabase SQL Editor (รันไฟล์นี้ไฟล์เดียวจบทุก schema ที่ค้างอยู่ + ช่องรายละเอียดเงินศิลปิน)
+  2. หากยังไม่เคย deploy Edge Function: `npx supabase functions deploy notifications-dispatch`
+
 ### [2026-12-17 - ปลดล็อกแก้/ลบงานทุกสถานะพร้อมประวัติ + ค่าตอบแทนรายวันจับคู่เวลาเข้างาน + ปรับ UX มือถือ/PC + หน้าแรกเพิ่มงานว่าง + ช่องติ๊กลงงานไว้รอจ่ายงาน]
 - **สิ่งที่แก้ไขและพัฒนา**:
   1. **แก้/ลบงานได้ทุกสถานะ (รวม `จ่ายแล้ว`/`ยกเลิก`) พร้อมลงประวัติการแก้ไขใน `work_assignment_logs`**:

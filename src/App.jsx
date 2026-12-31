@@ -2066,7 +2066,7 @@ const App = () => {
   };
   const [expenses, setExpenses] = useState([{ category: '', detail: '', price: 0 }]);
   const [quotationItems, setQuotationItems] = useState([{ category: '', detail: '', price: 0 }]);
-  const [customerSupportItems, setCustomerSupportItems] = useState([{ denomination: 20, quantity: 0, price: 0 }]);
+  const [customerSupportItems, setCustomerSupportItems] = useState([{ denomination: 20, quantity: 0, price: 0, detail: '' }]);
   
   const [allActivities, setAllActivities] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -5388,7 +5388,7 @@ const App = () => {
       setProjectName(activity.name || '');
       setProjectCategory(activity.category || '');
       setProjectDateTime(activity.rawDateTime || '');
-      setPaymentDate(activity.paymentDate || ''); // [ADDED]
+      setPaymentDate(activity.paymentDate ? String(activity.paymentDate).slice(0, 10) : ''); // [ADDED]
       setArtistName(activity.artist || '');
       setCustomerName(activity.customer || '');
       if (activity.customerInfo) {
@@ -5446,7 +5446,7 @@ const App = () => {
           if (detail.name) setProjectName(detail.name);
           if (detail.category) setProjectCategory(detail.category);
           if (detail.rawDateTime) setProjectDateTime(detail.rawDateTime);
-          if (detail.paymentDate) setPaymentDate(detail.paymentDate);
+          if (detail.paymentDate) setPaymentDate(String(detail.paymentDate).slice(0, 10));
           if (detail.artist) setArtistName(detail.artist);
           if (detail.customer) setCustomerName(detail.customer);
           if (detail.customerInfo) {
@@ -5490,8 +5490,8 @@ const App = () => {
           if (detail.customerSupport && detail.customerSupport.length > 0) {
             const mappedSupport = detail.customerSupport.map((item) =>
               item.denomination !== undefined
-                ? { ...item, date: item.date || detailFallbackDate }
-                : { denomination: 1, quantity: item.price, price: item.price, date: item.date || detailFallbackDate }
+                ? { ...item, detail: item.detail || '', date: item.date || detailFallbackDate }
+                : { denomination: 1, quantity: item.price, price: item.price, detail: item.detail || '', date: item.date || detailFallbackDate }
             );
             setCustomerSupportItems(mappedSupport);
           }
@@ -5540,16 +5540,16 @@ const App = () => {
       if (activity.customerSupport && activity.customerSupport.length > 0) {
           const fallbackDate = activity.paymentDate || activity.rawDateTime || getNowDateString();
           const mappedSupport = activity.customerSupport.map(item => {
-              if (item.denomination !== undefined) return { ...item, date: item.date || fallbackDate };
-              return { denomination: 1, quantity: item.price, price: item.price, date: item.date || fallbackDate }; 
+              if (item.denomination !== undefined) return { ...item, detail: item.detail || '', date: item.date || fallbackDate };
+              return { denomination: 1, quantity: item.price, price: item.price, detail: item.detail || '', date: item.date || fallbackDate }; 
           });
           setCustomerSupportItems(mappedSupport);
       } else if ((parseFloat(activity.customerSupportTotal || activity.customer_support_total) || 0) > 0) {
           const fallbackDate = activity.paymentDate || activity.rawDateTime || getNowDateString();
           const supTotal = parseFloat(activity.customerSupportTotal || activity.customer_support_total) || 0;
-          setCustomerSupportItems([{ denomination: 1000, quantity: Math.floor(supTotal / 1000) || 1, price: supTotal, date: fallbackDate }]);
+          setCustomerSupportItems([{ denomination: 1000, quantity: Math.floor(supTotal / 1000) || 1, price: supTotal, detail: '', date: fallbackDate }]);
       } else {
-          setCustomerSupportItems([{ denomination: 20, quantity: 0, price: 0, date: getNowDateString() }]);
+          setCustomerSupportItems([{ denomination: 20, quantity: 0, price: 0, detail: '', date: getNowDateString() }]);
       }
 
       // [MODIFIED] Load Expenses with quantity check and date
@@ -5619,7 +5619,7 @@ const App = () => {
       setDeliveryFee(0); 
       setExpenses([{ id: makeClientUuid(), category: '', detail: '', quantity: 1, unitPrice: 0, price: 0, date: todayDateStr }]); // [MODIFIED] Init
       setQuotationItems([{ category: '', detail: '', quantity: 1, unitPrice: 0, price: 0, date: todayDateStr }]); // [MODIFIED] Init
-      setCustomerSupportItems([{ denomination: 1000, quantity: 0, price: 0, date: todayDateStr }]); 
+      setCustomerSupportItems([{ denomination: 1000, quantity: 0, price: 0, detail: '', date: todayDateStr }]); 
       setPaymentStatus(paymentStatuses.length > 0 ? paymentStatuses[0].value : 'unpaid');
       setDepositAmount(0); 
       setDealStatus(dealStatuses.length > 0 ? dealStatuses[0].value : ''); 
@@ -5755,7 +5755,7 @@ const App = () => {
       },
       date: displayDate,
       rawDateTime: projectDateTime,
-      paymentDate: paymentDate, // [ADDED]
+      paymentDate: paymentDate ? String(paymentDate).trim().slice(0, 10) : '', // [ADDED]
       paymentStatus: paymentStatus || 'unpaid', // [ADDED]
       depositAmount: preserveExistingPricing ? (parseFloat(existingProject.depositAmount) || 0) : (parseFloat(depositAmount) || 0), // [ADDED]
       deliveryDate: displayDeliveryDate,
@@ -6455,7 +6455,7 @@ const App = () => {
 
   const handleAddSupportItem = () => {
     if (!rolePermissions.canEditPricing) return;
-    setCustomerSupportItems([...customerSupportItems, { denomination: 1000, quantity: 1, price: 1000, date: getNowDateString() }]);
+    setCustomerSupportItems([...customerSupportItems, { denomination: 1000, quantity: 1, price: 1000, detail: '', date: getNowDateString() }]);
   };
 
   const handleRemoveSupportItem = (index) => {
@@ -8979,7 +8979,7 @@ const App = () => {
                                 id: currentId,
                                 name: projectName,
                                 rawDateTime: projectDateTime,
-                                paymentDate: paymentDate, // [ADDED]
+                                paymentDate: paymentDate ? String(paymentDate).trim().slice(0, 10) : '', // [ADDED]
                                 artist: artistName,
                                 customer: customerName,
                                 // [MODIFIED] Add customerInfo object to ensure contact details appear in print
@@ -8988,7 +8988,8 @@ const App = () => {
                                     line: customerLine,
                                     phone: customerPhone,
                                     email: customerEmail,
-                                    taxId: customerTaxId // [FIX] Added missing Tax ID
+                                    taxId: customerTaxId, // [FIX] Added missing Tax ID
+                                    address: customerAddress
                                 },
                                 rawDeliveryStart: deliveryStart,
                                 rawDeliveryEnd: deliveryEnd,
@@ -9002,6 +9003,7 @@ const App = () => {
                                 wage: wage,
                                 quotationItems: quotationItems, 
                                 customerSupport: customerSupportItems,
+                                note: note,
                                 dealStatus: dealStatus, 
                                 transportStatus: transportStatus
                             };
@@ -9085,6 +9087,7 @@ const App = () => {
                                 value={paymentDate} 
                                 onChange={(e) => setPaymentDate(e.target.value)} 
                                 placeholder="เลือกวันที่รับเงิน (เว้นว่างไว้จะใช้ตามวันที่เปิดโปรเจค)" 
+                                hasTime={false}
                                 disabled={viewOnlyMode} 
                              />
                            </div>

@@ -30,7 +30,8 @@ export const projectCustomerSupportItemSchema = z.object({
   name: z.string().default(''),
   denomination: z.coerce.number().min(0).default(0),
   quantity: z.coerce.number().min(0).default(0),
-  price: z.coerce.number().min(0).default(0)
+  price: z.coerce.number().min(0).default(0),
+  detail: z.preprocess((v) => (v === null || v === undefined ? '' : String(v)), z.string()).optional().default('')
 }).passthrough();
 
 /**

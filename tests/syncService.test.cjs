@@ -1165,3 +1165,133 @@ test('deleteProjectSync deletes on Supabase first, year/all caps at 2 pages safe
   assert.equal(await hStaff.db.staff.get('2611002'), undefined);
   assert.equal(staffEvents[1].eventType, 'DELETE');
 });
+
+test('customerSupport detail persists through saveProjectSync, reads across all 3 paths with sort_order, and falls back on missing detail column (42703/PGRST204)', async () => {
+  // 1. saveProjectSync sends detail inside p_customer_support and persists it in db.projects
+  let savedRpc = null;
+  const hSave = await harness([], q => {
+    if (q.op === 'rpc' && q.table === 'save_project_with_items') {
+      savedRpc = q.payload;
+      return { data: null, error: null };
+    }
+    return { data: [], error: null };
+  });
+
+  await hSave.api.saveProjectSync({
+    id: 'P-SUP-1',
+    name: 'Support Detail Save',
+    customerSupport: [
+      { denomination: 1000, quantity: 5, price: 5000, date: '2026-11-20', detail: 'พับดอกกุหลาบแบงก์พัน' },
+      { denomination: 500, quantity: 2, price: 1000, detail: null }
+    ]
+  });
+
+  assert.equal(savedRpc.p_customer_support.length, 2);
+  assert.equal(savedRpc.p_customer_support[0].detail, 'พับดอกกุหลาบแบงก์พัน');
+  assert.equal(savedRpc.p_customer_support[1].detail, '');
+  const cached = await hSave.db.projects.get('P-SUP-1');
+  assert.equal(cached.customerSupport[0].detail, 'พับดอกกุหลาบแบงก์พัน');
+  assert.equal(cached.customerSupport[1].detail, '');
+
+  // 2. isMissingSupportDetailColumnError unit checks
+  assert.equal(hSave.api.isMissingSupportDetailColumnError({ code: '42703', message: 'column detail does not exist' }), true);
+  assert.equal(hSave.api.isMissingSupportDetailColumnError({ code: 'PGRST204', message: "Could not find the 'detail' column of 'project_customer_support' in the schema cache" }), true);
+  assert.equal(hSave.api.isMissingSupportDetailColumnError({ code: '42703', message: 'column is_voided does not exist' }), false);
+
+  const assertChildSortOrder = (reqs) => {
+    for (const tbl of ['project_quotation_items', 'project_customer_support', 'project_expenses']) {
+      const tableReqs = reqs.filter(r => r.table === tbl);
+      assert(tableReqs.length > 0, `expected queries for ${tbl}`);
+      for (const r of tableReqs) {
+        assert.deepEqual(clone(r.orderArgs), ['sort_order', { ascending: true }], `expected sort_order ASC on ${tbl}`);
+      }
+    }
+  };
+
+  // 3. Normal read paths: fetchProjectDetailOnDemand (cached), loadProjectsByMonth(includeDetails: true), subscribeToRealtimeProjects
+  const sampleCsRow = { id: 'cs-1', project_id: 'P-SUP-2', denomination: 1000, quantity: 3, price: 3000, item_date: '2026-11-21', detail: 'ซองขาวผูกโบว์' };
+  const hRead = await harness([local('P-SUP-2', { customerSupport: [{ id: 'cs-old', price: 100 }] })], q => {
+    if (q.table === 'projects') {
+      return q.maybeSingleArgs
+        ? { data: { id: 'P-SUP-2', images: [], slips: [], updated_at: '2026-11-21T10:00:00Z' }, error: null }
+        : { data: [remote('P-SUP-2')], count: 1, error: null };
+    }
+    if (q.table === 'project_customer_support') return { data: [sampleCsRow], error: null };
+    return { data: [], error: null };
+  });
+
+  // 3a. fetchProjectDetailOnDemand (cached row)
+  const reqIdx0 = hRead.requests.length;
+  const detailRes = await hRead.api.fetchProjectDetailOnDemand('P-SUP-2');
+  assert.equal(detailRes.customerSupport[0].detail, 'ซองขาวผูกโบว์');
+  assertChildSortOrder(hRead.requests.slice(reqIdx0));
+
+  // 3b. loadProjectsByMonth(..., { includeDetails: true })
+  const reqIdx1 = hRead.requests.length;
+  const monthRes = await hRead.api.loadProjectsByMonth('2026-11', null, { includeDetails: true });
+  assert.equal(monthRes[0].customerSupport[0].detail, 'ซองขาวผูกโบว์');
+  assertChildSortOrder(hRead.requests.slice(reqIdx1));
+
+  // 3c. subscribeToRealtimeProjects
+  let rtItems = null;
+  hRead.api.subscribeToRealtimeProjects(items => { rtItems = items; });
+  const rtListener = hRead.listeners.find(l => l.filter?.table === 'projects');
+  const reqIdx2 = hRead.requests.length;
+  await rtListener.cb({ eventType: 'UPDATE', new: remote('P-SUP-2', { name: 'RT Updated' }) });
+  assert.equal(rtItems.find(p => p.id === 'P-SUP-2').customerSupport[0].detail, 'ซองขาวผูกโบว์');
+  assertChildSortOrder(hRead.requests.slice(reqIdx2));
+
+  // 4. Fallback on 42703 and PGRST204 across all 3 read paths
+  for (const missingErr of [
+    { code: '42703', message: 'column detail does not exist' },
+    { code: 'PGRST204', message: "Could not find the 'detail' column" }
+  ]) {
+    const hFallback = await harness([local('P-FB', { customerSupport: [{ id: 'cs-old', price: 100 }] })], q => {
+      if (q.table === 'projects') {
+        return q.maybeSingleArgs
+          ? { data: { id: 'P-FB', images: [], slips: [], updated_at: '2026-11-22T10:00:00Z' }, error: null }
+          : { data: [remote('P-FB')], count: 1, error: null };
+      }
+      if (q.table === 'project_customer_support') {
+        if (String(q.selectArgs?.[0] || '').includes('detail')) {
+          return { data: null, error: missingErr };
+        }
+        return { data: [{ id: 'cs-fb', project_id: 'P-FB', denomination: 500, quantity: 4, price: 2000, item_date: '2026-11-22' }], error: null };
+      }
+      return { data: [], error: null };
+    });
+
+    // 4a. fetchProjectDetailOnDemand fallback
+    const f0 = hFallback.requests.length;
+    const fbDetail = await hFallback.api.fetchProjectDetailOnDemand('P-FB');
+    assert.equal(fbDetail.customerSupport[0].price, 2000);
+    assert.equal(fbDetail.customerSupport[0].detail, '');
+    const csReqs0 = hFallback.requests.slice(f0).filter(r => r.table === 'project_customer_support');
+    assert.equal(csReqs0.length, 2);
+    assert.equal(csReqs0[1].selectArgs[0], hFallback.api.SUPPORT_LEGACY_COLUMNS);
+    assert.deepEqual(clone(csReqs0[1].orderArgs), ['sort_order', { ascending: true }]);
+
+    // 4b. loadProjectsByMonth(..., { includeDetails: true }) fallback
+    const f1 = hFallback.requests.length;
+    const fbMonth = await hFallback.api.loadProjectsByMonth('2026-11', null, { includeDetails: true });
+    assert.equal(fbMonth[0].customerSupport[0].price, 2000);
+    assert.equal(fbMonth[0].customerSupport[0].detail, '');
+    const csReqs1 = hFallback.requests.slice(f1).filter(r => r.table === 'project_customer_support');
+    assert.equal(csReqs1.length, 2);
+    assert.equal(csReqs1[1].selectArgs[0], hFallback.api.SUPPORT_LEGACY_COLUMNS);
+    assert.deepEqual(clone(csReqs1[1].orderArgs), ['sort_order', { ascending: true }]);
+
+    // 4c. subscribeToRealtimeProjects fallback
+    let fbRtItems = null;
+    hFallback.api.subscribeToRealtimeProjects(items => { fbRtItems = items; });
+    const fbRtListener = hFallback.listeners.find(l => l.filter?.table === 'projects');
+    const f2 = hFallback.requests.length;
+    await fbRtListener.cb({ eventType: 'UPDATE', new: remote('P-FB', { name: 'RT Fallback' }) });
+    assert.equal(fbRtItems.find(p => p.id === 'P-FB').customerSupport[0].price, 2000);
+    assert.equal(fbRtItems.find(p => p.id === 'P-FB').customerSupport[0].detail, '');
+    const csReqs2 = hFallback.requests.slice(f2).filter(r => r.table === 'project_customer_support');
+    assert.equal(csReqs2.length, 2);
+    assert.equal(csReqs2[1].selectArgs[0], hFallback.api.SUPPORT_LEGACY_COLUMNS);
+    assert.deepEqual(clone(csReqs2[1].orderArgs), ['sort_order', { ascending: true }]);
+  }
+});

@@ -66,7 +66,8 @@ export const PROJECT_SLIPS_COLUMNS = 'id,slips,updated_at';
 
 export const QUOTATION_LEGACY_COLUMNS = 'id,project_id,category,detail,quantity,unit_price,price,item_date';
 export const QUOTATION_COLUMNS = 'id,project_id,category,detail,quantity,unit_price,price,item_date,is_voided';
-export const SUPPORT_COLUMNS = 'id,project_id,denomination,quantity,price,item_date';
+export const SUPPORT_LEGACY_COLUMNS = 'id,project_id,denomination,quantity,price,item_date';
+export const SUPPORT_COLUMNS = 'id,project_id,denomination,quantity,price,item_date,detail';
 export const EXPENSE_LEGACY_COLUMNS = 'id,project_id,category,detail,quantity,unit_price,price,item_date';
 export const EXPENSE_COLUMNS = 'id,project_id,category,detail,quantity,unit_price,price,item_date,is_voided,helper_staff_id,payout_status,settlement_id';
 export const LOCATION_COLUMNS = 'id,name,zone,gate_info,parking_height_limit,dock_contact_phone,default_map_link,loading_dock_map_link,delivery_tips,is_active';
@@ -188,6 +189,19 @@ export const isMissingIsVoidedColumnError = (error) => {
     return !msg.trim() || hasMissingColKeyword;
   }
   return hasMissingColKeyword && (
+    msg.includes('does not exist') ||
+    msg.includes('schema cache') ||
+    msg.includes('could not find')
+  );
+};
+
+export const isMissingSupportDetailColumnError = (error) => {
+  if (!error) return false;
+  const msg = `${error.message || ''} ${error.details || ''} ${error.hint || ''}`.toLowerCase();
+  if (error.code === '42703' || error.code === 'PGRST204') {
+    return !msg.trim() || msg.includes('detail');
+  }
+  return msg.includes('detail') && (
     msg.includes('does not exist') ||
     msg.includes('schema cache') ||
     msg.includes('could not find')
@@ -335,7 +349,8 @@ export function transformSupabaseProjectToUi(row, childItems = {}, existing = {}
     denomination: Number(cs.denomination) || 0,
     quantity: Number(cs.quantity) || 0,
     price: Number(cs.price) || 0,
-    date: cs.item_date || ''
+    date: cs.item_date || '',
+    detail: cs.detail || ''
   }));
 
   const expenses = (childItems.expenses || []).map(ex => ({
@@ -553,6 +568,7 @@ export function transformUiToSupabase(activityData) {
     quantity: Math.round(Number(cs.quantity)) || 0,
     price: Number(cs.price) || 0,
     item_date: cs.date || cs.item_date || null,
+    detail: cs.detail || '',
     sort_order: idx
   }));
 
@@ -595,20 +611,24 @@ export function getMonthDateBounds(yearMonth) {
 async function fetchChildItemsForProjects(client, projects) {
   const projectIds = projects.map(p => p.id);
   let [qRes, csRes, exRes] = await Promise.all([
-    client.from('project_quotation_items').select(QUOTATION_COLUMNS).in('project_id', projectIds),
-    client.from('project_customer_support').select(SUPPORT_COLUMNS).in('project_id', projectIds),
-    client.from('project_expenses').select(EXPENSE_COLUMNS).in('project_id', projectIds)
+    client.from('project_quotation_items').select(QUOTATION_COLUMNS).in('project_id', projectIds).order('sort_order', { ascending: true }),
+    client.from('project_customer_support').select(SUPPORT_COLUMNS).in('project_id', projectIds).order('sort_order', { ascending: true }),
+    client.from('project_expenses').select(EXPENSE_COLUMNS).in('project_id', projectIds).order('sort_order', { ascending: true })
   ]);
-  if (isMissingIsVoidedColumnError(qRes.error) || isMissingIsVoidedColumnError(exRes.error)) {
-    const [qFallback, exFallback] = await Promise.all([
+  if (isMissingIsVoidedColumnError(qRes.error) || isMissingSupportDetailColumnError(csRes.error) || isMissingIsVoidedColumnError(exRes.error)) {
+    const [qFallback, csFallback, exFallback] = await Promise.all([
       isMissingIsVoidedColumnError(qRes.error)
-        ? client.from('project_quotation_items').select(QUOTATION_LEGACY_COLUMNS).in('project_id', projectIds)
+        ? client.from('project_quotation_items').select(QUOTATION_LEGACY_COLUMNS).in('project_id', projectIds).order('sort_order', { ascending: true })
         : Promise.resolve(qRes),
+      isMissingSupportDetailColumnError(csRes.error)
+        ? client.from('project_customer_support').select(SUPPORT_LEGACY_COLUMNS).in('project_id', projectIds).order('sort_order', { ascending: true })
+        : Promise.resolve(csRes),
       isMissingIsVoidedColumnError(exRes.error)
-        ? client.from('project_expenses').select(EXPENSE_LEGACY_COLUMNS).in('project_id', projectIds)
+        ? client.from('project_expenses').select(EXPENSE_LEGACY_COLUMNS).in('project_id', projectIds).order('sort_order', { ascending: true })
         : Promise.resolve(exRes)
     ]);
     qRes = qFallback;
+    csRes = csFallback;
     exRes = exFallback;
   }
   for (const result of [qRes, csRes, exRes]) {
@@ -888,7 +908,8 @@ export async function saveProjectSync(activityData) {
     })),
     customerSupport: (validated.customerSupport || []).map((cs, idx) => ({
       ...cs,
-      id: customerSupport[idx]?.id || cs.id
+      id: customerSupport[idx]?.id || cs.id,
+      detail: cs.detail || ''
     })),
     expenses: (validated.expenses || []).map((ex, idx) => ({
       ...ex,
@@ -990,20 +1011,24 @@ export function subscribeToRealtimeProjects(onUpdate) {
             }
 
             let [qRes, csRes, exRes] = await Promise.all([
-              client.from('project_quotation_items').select(QUOTATION_COLUMNS).eq('project_id', row.id),
-              client.from('project_customer_support').select(SUPPORT_COLUMNS).eq('project_id', row.id),
-              client.from('project_expenses').select(EXPENSE_COLUMNS).eq('project_id', row.id)
+              client.from('project_quotation_items').select(QUOTATION_COLUMNS).eq('project_id', row.id).order('sort_order', { ascending: true }),
+              client.from('project_customer_support').select(SUPPORT_COLUMNS).eq('project_id', row.id).order('sort_order', { ascending: true }),
+              client.from('project_expenses').select(EXPENSE_COLUMNS).eq('project_id', row.id).order('sort_order', { ascending: true })
             ]);
-            if (isMissingIsVoidedColumnError(qRes.error) || isMissingIsVoidedColumnError(exRes.error)) {
-              const [qFallback, exFallback] = await Promise.all([
+            if (isMissingIsVoidedColumnError(qRes.error) || isMissingSupportDetailColumnError(csRes.error) || isMissingIsVoidedColumnError(exRes.error)) {
+              const [qFallback, csFallback, exFallback] = await Promise.all([
                 isMissingIsVoidedColumnError(qRes.error)
-                  ? client.from('project_quotation_items').select(QUOTATION_LEGACY_COLUMNS).eq('project_id', row.id)
+                  ? client.from('project_quotation_items').select(QUOTATION_LEGACY_COLUMNS).eq('project_id', row.id).order('sort_order', { ascending: true })
                   : Promise.resolve(qRes),
+                isMissingSupportDetailColumnError(csRes.error)
+                  ? client.from('project_customer_support').select(SUPPORT_LEGACY_COLUMNS).eq('project_id', row.id).order('sort_order', { ascending: true })
+                  : Promise.resolve(csRes),
                 isMissingIsVoidedColumnError(exRes.error)
-                  ? client.from('project_expenses').select(EXPENSE_LEGACY_COLUMNS).eq('project_id', row.id)
+                  ? client.from('project_expenses').select(EXPENSE_LEGACY_COLUMNS).eq('project_id', row.id).order('sort_order', { ascending: true })
                   : Promise.resolve(exRes)
               ]);
               qRes = qFallback;
+              csRes = csFallback;
               exRes = exFallback;
             }
             for (const result of [qRes, csRes, exRes]) {
@@ -2177,21 +2202,25 @@ export async function fetchProjectDetailOnDemand(projectId) {
 
     let [detailRes, qRes, csRes, exRes] = await Promise.all([
       client.from('projects').select(PROJECT_DETAIL_COLUMNS).eq('id', projectId).maybeSingle(),
-      client.from('project_quotation_items').select(QUOTATION_COLUMNS).eq('project_id', projectId),
-      client.from('project_customer_support').select(SUPPORT_COLUMNS).eq('project_id', projectId),
-      client.from('project_expenses').select(EXPENSE_COLUMNS).eq('project_id', projectId)
+      client.from('project_quotation_items').select(QUOTATION_COLUMNS).eq('project_id', projectId).order('sort_order', { ascending: true }),
+      client.from('project_customer_support').select(SUPPORT_COLUMNS).eq('project_id', projectId).order('sort_order', { ascending: true }),
+      client.from('project_expenses').select(EXPENSE_COLUMNS).eq('project_id', projectId).order('sort_order', { ascending: true })
     ]);
 
-    if (isMissingIsVoidedColumnError(qRes.error) || isMissingIsVoidedColumnError(exRes.error)) {
-      const [qFallback, exFallback] = await Promise.all([
+    if (isMissingIsVoidedColumnError(qRes.error) || isMissingSupportDetailColumnError(csRes.error) || isMissingIsVoidedColumnError(exRes.error)) {
+      const [qFallback, csFallback, exFallback] = await Promise.all([
         isMissingIsVoidedColumnError(qRes.error)
-          ? client.from('project_quotation_items').select(QUOTATION_LEGACY_COLUMNS).eq('project_id', projectId)
+          ? client.from('project_quotation_items').select(QUOTATION_LEGACY_COLUMNS).eq('project_id', projectId).order('sort_order', { ascending: true })
           : Promise.resolve(qRes),
+        isMissingSupportDetailColumnError(csRes.error)
+          ? client.from('project_customer_support').select(SUPPORT_LEGACY_COLUMNS).eq('project_id', projectId).order('sort_order', { ascending: true })
+          : Promise.resolve(csRes),
         isMissingIsVoidedColumnError(exRes.error)
-          ? client.from('project_expenses').select(EXPENSE_LEGACY_COLUMNS).eq('project_id', projectId)
+          ? client.from('project_expenses').select(EXPENSE_LEGACY_COLUMNS).eq('project_id', projectId).order('sort_order', { ascending: true })
           : Promise.resolve(exRes)
       ]);
       qRes = qFallback;
+      csRes = csFallback;
       exRes = exFallback;
     }
 
@@ -2214,7 +2243,8 @@ export async function fetchProjectDetailOnDemand(projectId) {
       denomination: Number(cs.denomination) || 0,
       quantity: Number(cs.quantity) || 0,
       price: Number(cs.price) || 0,
-      date: cs.item_date || ''
+      date: cs.item_date || '',
+      detail: cs.detail || ''
     }));
 
     const exItems = (exRes.data || []).map(ex => ({
